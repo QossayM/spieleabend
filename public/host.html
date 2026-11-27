@@ -434,13 +434,13 @@ function renderLobby(st){
       const oc = opt("Kategorien", cats); oc.classList.add("wide"); box.appendChild(oc);
     } }));
 
-  gs.appendChild(gameTile("leo", { title:"Leopardy", tag:"Feld wählen, buzzern, antworten. 6 von 12 Themen pro Spiel.", color:"var(--t2)", need:"2+ Teams",
+  gs.appendChild(gameTile("leo", { title:"Leopardy", tag:"Feld wählen, alle Teams antworten gleichzeitig. 6 von 12 Themen pro Spiel.", color:"var(--t2)", need:"2+ Teams",
     summary:[opts.leo.input === "tippen" ? "Eintippen" : "Rausrufen", opts.leo.board === "kurz" ? "24 Felder" : "48 Felder"].join(" · "),
     start:() => host("start", { game:"leo", opts:opts.leo }),
     settings:box => {
       box.append(opt("Antworten", seg(["tippen","rufen"], opts.leo.input, m => m === "tippen" ? "Eintippen" : "Rausrufen", m => opts.leo.input = m)),
                  opt("Brett", seg(["kurz","voll"], opts.leo.board, x => x === "kurz" ? "Kurz, 24 Felder" : "Voll, 48 Felder", x => opts.leo.board = x)));
-      note(box, opts.leo.input === "tippen" ? "Das Team tippt die Antwort am Handy ein. Tippfehler sind egal, die KI erkennt auch Umschreibungen." : "Das Team ruft die Antwort laut, du entscheidest hier mit Richtig oder Falsch.");
+      note(box, opts.leo.input === "tippen" ? "Kein Buzzer: Alle Teams tippen gleichzeitig eine Antwort. Das schnellste richtige Team bekommt die vollen Punkte und wählt das nächste Feld, andere richtige Teams die Hälfte. Falsch kostet nichts. Tippfehler sind egal, die KI erkennt auch Umschreibungen." : "Mit Buzzer: Wer zuerst buzzert, ruft die Antwort laut, du entscheidest hier mit Richtig oder Falsch.");
     } }));
 
   gs.appendChild(gameTile("act", { title:"Erklären, Pantomime & Zeichnen", tag:"Einer erklärt, spielt vor oder zeichnet, das eigene Team rät.", color:"var(--draw)", need:"2+ Teams",
@@ -531,6 +531,35 @@ function renderLeo(st){
     const w = el("div", "wrongs");
     c.wrongs.forEach(x => { const s = el("span", "chip", tn(x.team) + ": „" + x.text + "“ ✗"); s.style.setProperty("--c", TC(x.team)); w.appendChild(s); });
     st.appendChild(w);
+  }
+  if (V.phase === "all"){
+    st.appendChild(el("p", "verdict", c.waiting ? "Zeit um, die KI prüft noch …" : "Alle Teams: Antwort eintippen!"));
+    if (V.endAt) st.append(countdown(V.endAt), timebar(V.endAt, 40));
+    const ch = el("div", "chips");
+    c.ans.forEach(x => { const s = el("span", "chip" + (x.done ? " done" : ""), V.teams[x.team].name + (x.done ? " ✓ nach " + String(x.sec).replace(".", ",") + " s" : " überlegt …")); s.style.setProperty("--c", TC(x.team)); ch.appendChild(s); });
+    st.appendChild(ch);
+    st.appendChild(el("p", "muted", "Schnellstes richtiges Team: " + c.value + " Punkte, alle anderen richtigen: " + Math.round(c.value / 2) + ". Falsch kostet nichts."));
+    const ct = el("div", "ctrl");
+    if (c.canSwap){ const s = el("button", "btn", "Andere Frage"); s.onclick = () => host("swap"); ct.appendChild(s); }
+    const r = el("button", "btn", "Jetzt auflösen"); r.onclick = () => host("reveal"); ct.appendChild(r);
+    st.appendChild(ct);
+  }
+  if (V.phase === "result" && c.ans){
+    const a = el("p", "ans", c.answer); if (c.note) a.appendChild(el("small", null, c.note)); st.appendChild(a);
+    const list = el("div", "slf-cells"); list.style.justifyContent = "center";
+    c.ans.slice().sort((x, y) => (y.done - x.done) || (x.ok === y.ok ? x.sec - y.sec : x.ok ? -1 : 1)).forEach(x => {
+      if (!x.done){ list.appendChild(el("span", "slf-ans empty", V.teams[x.team].name + ": keine Antwort")); return; }
+      const b = el("button", "slf-ans " + (x.ok ? "ok" : "bad")); b.style.setProperty("--c", TC(x.team));
+      b.title = x.ok ? "Klicken, um als falsch zu werten" : "Klicken, um als richtig zu werten";
+      b.append(el("b", null, V.teams[x.team].name + ": "), "„" + x.text + "“ ", el("span", "pts", x.ok ? " +" + x.pts : " ✗"), el("small", null, String(x.sec).replace(".", ",") + " s" + (x.byHost ? " · vom Host geändert" : "")));
+      b.onclick = () => host("leoToggle", { team:x.team }); list.appendChild(b);
+    });
+    st.appendChild(list);
+    st.appendChild(el("p", "muted", c.ok ? V.teams[c.winner].name + " war am schnellsten und wählt das nächste Feld. Antwort anklicken, um ein Urteil umzudrehen." : "Keiner hatte recht. Antwort anklicken, um sie doch gelten zu lassen."));
+    const ct = el("div", "ctrl");
+    const nx = el("button", "big", "Weiter "); nx.appendChild(countdown(V.endAt)); nx.onclick = () => host("next"); ct.appendChild(nx);
+    st.appendChild(ct);
+    return;
   }
   if (V.phase === "buzz"){
     st.appendChild(el("p", "verdict", c.wrongs.length ? "Andere Teams: jetzt buzzern!" : "Buzzer offen!"));

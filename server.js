@@ -125,7 +125,59 @@ function leoPick(r, ci, lv){
   const g = r.g; const k = ci+"-"+lv;
   if (g.phase !== "board" || !g.rows.includes(lv) || !(ci >= 0 && ci < g.cats.length) || g.used[k] !== undefined) return;
   g.cur = { ci, lv, v:LEO_VALUES[lv], tried:[], wrongs:[], buzzTeam:null, buzzPlayer:null, ok:null, winner:-1 };
-  leoBuzzOpen(r, BUZZ_MS);
+  if (g.input === "tippen") leoAllOpen(r); else leoBuzzOpen(r, BUZZ_MS);
+}
+/* Eintippen ohne Buzzer: alle Teams antworten gleichzeitig, eine Antwort pro Team.
+   Schnellstes richtiges Team volle Punkte, andere richtige die Hälfte, falsch kostet nichts. */
+const ALL_MS = 40000;
+function leoAllOpen(r){
+  const g = r.g, c = g.cur;
+  g.phase = "all"; c.ans = {}; c.pts = {}; c.waitEnd = false; c.startAt = Date.now(); g.endAt = Date.now() + ALL_MS;
+  setTimer(r, ALL_MS, () => leoAllEnd(r));
+}
+function leoAllAnswer(r, p, text){
+  const g = r.g, c = g.cur;
+  if (g.phase !== "all" || c.waitEnd || c.ans[p.team] || !activeTeams(r).includes(p.team)) return;
+  text = String(text || "").replace(/\s+/g, " ").trim().slice(0, 120); if (!text) return;
+  const e = { text, by:p.id, at:Date.now() - c.startAt, ok:null, pend:false }; c.ans[p.team] = e;
+  const [q, a] = leoEntry(r);
+  if (isCorrect(text, a, LEO.alt[a])) e.ok = true;
+  else if (!aiOn(r)) e.ok = false;
+  else {
+    // Tippfehler-Check sagt nein: die KI darf noch auf Synonyme und Umschreibungen prüfen
+    e.pend = true;
+    const done = res => { if (r.g !== g || g.cur !== c || !e.pend) return; e.pend = false; e.ok = !!(res && res.ok); leoAllMaybeEnd(r); broadcast(r); };
+    setTimeout(() => done(null), 7000);
+    guessChecker.check("leo|" + hk(q) + "|" + slfNorm(text), { frage:q, loesung:a, eingabe:text }, done);
+  }
+  leoAllMaybeEnd(r);
+}
+function leoAllMaybeEnd(r){
+  const g = r.g, c = g.cur; if (g.phase !== "all") return;
+  const ans = Object.values(c.ans);
+  if (ans.some(e => e.pend)) return;                                   // noch KI-Prüfung offen
+  if (c.waitEnd || activeTeams(r).every(t => c.ans[t])) leoAllEnd(r);
+}
+function leoAllEnd(r){
+  const g = r.g, c = g.cur; if (g.phase !== "all") return;
+  clearTimer(r);
+  if (Object.values(c.ans).some(e => e.pend)){ c.waitEnd = true; g.endAt = null; return; }   // auf die KI warten (höchstens 7 s)
+  leoAllScore(r); leoResult(r);
+}
+// Punkte (neu) verteilen; vorher vergebene werden zurückgenommen, damit der Host Urteile umdrehen kann
+function leoAllScore(r){
+  const g = r.g, c = g.cur;
+  const right = Object.keys(c.ans).map(Number).filter(t => c.ans[t].ok).sort((x, y) => c.ans[x].at - c.ans[y].at);
+  const pts = {}; right.forEach((t, i) => pts[t] = i === 0 ? c.v : Math.round(c.v / 2));
+  for (const t of new Set([...Object.keys(c.pts), ...Object.keys(pts)])) g.teamScores[t] += (pts[t] || 0) - (c.pts[t] || 0);
+  c.pts = pts; c.ok = right.length > 0; c.winner = right.length ? right[0] : -1;
+  if (c.winner >= 0) g.turn = c.winner;
+}
+function leoAllToggle(r, team){
+  const g = r.g, c = g.cur; if (g.phase !== "result" || !c.ans || !c.ans[team]) return;
+  c.ans[team].ok = !c.ans[team].ok; c.ans[team].byHost = true;
+  leoAllScore(r); g.used[c.ci+"-"+c.lv] = c.winner;
+  g.endAt = Date.now() + RESULT_MS; setTimer(r, RESULT_MS, () => leoContinue(r));
 }
 function leoBuzzOpen(r, ms){
   const g = r.g; g.phase = "buzz"; g.cur.buzzTeam = null; g.cur.buzzPlayer = null; g.endAt = Date.now() + ms;
@@ -189,10 +241,12 @@ function leoOverride(r, ok){
   g.endAt = Date.now() + RESULT_MS; setTimer(r, RESULT_MS, () => leoContinue(r));
 }
 function leoSwap(r){
-  const g = r.g, c = g.cur; if (g.phase !== "buzz" || c.wrongs.length) return;
+  const g = r.g, c = g.cur;
+  if (!(g.phase === "buzz" && !c.wrongs.length) && !(g.phase === "all" && !Object.keys(c.ans).length)) return;
   const n = leoCat(g, c.ci).lv[c.lv].length, k = c.ci+"-"+c.lv;
   const opts = [...Array(n).keys()].filter(i => i !== g.picks[k]);
-  g.picks[k] = pickRand(opts); leoBuzzOpen(r, BUZZ_MS);
+  g.picks[k] = pickRand(opts);
+  if (g.phase === "all") leoAllOpen(r); else leoBuzzOpen(r, BUZZ_MS);
 }
 
 /* ---------------- Activity: Erklären, Pantomime, Zeichnen ---------------- */
@@ -468,7 +522,14 @@ function view(r, me, host){
       v.cur = { cat:leoCat(g, c.ci).name, value:c.v, checking:!!c.checking, q, tried:c.tried, wrongs:c.wrongs, buzzTeam:c.buzzTeam,
                 buzzName: c.buzzPlayer ? nameOf(c.buzzPlayer) : null, answerSec:c.answerSec || 30, ok:c.ok, winner:c.winner,
                 answer: g.phase === "result" ? a : null, note: g.phase === "result" ? (note || "") : null,
-                canSwap: g.phase === "buzz" && !c.wrongs.length,
+                canSwap: (g.phase === "buzz" && !c.wrongs.length) || (g.phase === "all" && !Object.keys(c.ans).length),
+                waiting: !!c.waitEnd,
+                // Alle-antworten-Modus: wer schon geantwortet hat; Texte sieht nur das eigene Team, alle erst bei der Auflösung
+                ans: c.ans ? activeTeams(r).map(t => { const e = c.ans[t], res = g.phase === "result";
+                  if (!e) return { team:t, done:false };
+                  const show = res || (me && me.team === t);
+                  return { team:t, done:true, text:show ? e.text : null, by:show ? nameOf(e.by) : null, pend:e.pend,
+                           ok:res ? e.ok : null, sec:Math.round(e.at / 100) / 10, pts:res ? (c.pts[t] || 0) : 0, byHost:!!e.byHost }; }) : null,
                 peek: host && g.input === "rufen" && g.phase === "answer" ? a : null };
     }
   }
@@ -608,7 +669,7 @@ const server = http.createServer(async (req, res) => {
         break;
       case "lobby":   clearTimer(r); if (g && g.phase === "end") r.lastResult = { kind:k, ranking:g.ranking }; r.g = null; break;
       case "finish":  if (g) finish(r); break;
-      case "reveal":  if (k === "sch") schReveal(r); if (k === "leo" && (g.phase === "buzz" || g.phase === "answer")){ clearTimer(r); leoResult(r); } break;
+      case "reveal":  if (k === "sch") schReveal(r); if (k === "leo" && (g.phase === "buzz" || g.phase === "answer")){ clearTimer(r); leoResult(r); } if (k === "leo" && g.phase === "all") leoAllEnd(r); break;
       case "next":    if (k === "sch") schNext(r); if (k === "leo") leoContinue(r); if (k === "act") actNext(r); if (k === "slf") slfNext(r); break;
       case "slfToggle": if (k === "slf") slfToggle(r, String(b.id), +b.ci); break;
       case "slfStop":   if (k === "slf") slfStop(r, null); break;
@@ -618,6 +679,7 @@ const server = http.createServer(async (req, res) => {
       case "swap":    if (k === "leo") leoSwap(r); break;
       case "judge":   if (k === "leo" && g.input === "rufen" && g.phase === "answer") leoResolve(r, !!b.ok, b.ok ? "laut gerufen" : "laut gerufen, falsch"); break;
       case "override":if (k === "leo") leoOverride(r, !!b.ok); break;
+      case "leoToggle": if (k === "leo") leoAllToggle(r, +b.team); break;
       case "skipExp": if (k === "act" && g.phase !== "result" && g.phase !== "run"){ g.explainer = null; g.level = null; g.word = null; g.phase = "who"; } break;
       case "actGot":  if (k === "act") actMark(r, b.team == null ? null : +b.team); break;
       case "actEnd":  if (k === "act") actEnd(r); break;
@@ -639,7 +701,7 @@ const server = http.createServer(async (req, res) => {
       case "pick":   if (k === "leo" && p.team === g.turn) leoPick(r, +b.ci, +b.lv); break;
       case "slfAns": if (k === "slf") slfAnswer(r, p, +b.ci, b.text, !!b.draft, b.seq); break;
       case "buzz":   if (k === "leo") leoBuzz(r, p); break;
-      case "answer": if (k === "leo") leoAnswer(r, p, String(b.text || "").slice(0, 120)); break;
+      case "answer": if (k === "leo"){ if (g.phase === "all") leoAllAnswer(r, p, b.text); else leoAnswer(r, p, String(b.text || "").slice(0, 120)); } break;
       case "claim":  if (k === "act" && g.phase === "who" && p.team === g.turn){ g.explainer = p.id; g.phase = "choose"; } break;
       case "unclaim":if (k === "act" && (g.phase === "choose" || g.phase === "ready") && p.id === g.explainer){ g.explainer = null; g.level = null; g.word = null; g.phase = "who"; } break;
       case "diff":   if (k === "act" && g.phase === "choose" && p.id === g.explainer && [1,2,3].includes(+b.level)){ g.level = g.base = +b.level; actNewWord(r); g.phase = "ready"; } break;
