@@ -50,13 +50,19 @@ Gut zu wissen beim Gratis-Plan:
 - Schläft er doch ein oder wird neu gestartet, sind die Räume weg: dann einfach den neuen QR-Code scannen.
 - Jede Gruppe hat ihren eigenen Raum-Code, mehrere Spieleabende gleichzeitig sind kein Problem.
 
-## KI-Helfer (optional, über Groq)
-Mit einem kostenlosen Groq-Schlüssel hilft eine KI in allen Spielen mit:
+## KI-Helfer (optional, über Google Gemini oder Groq)
+Mit einem kostenlosen Gemini- oder Groq-Schlüssel hilft eine KI in allen Spielen mit:
 - **Stadt-Land-Fluss:** prüft jede Antwort sofort (gibt es das, passt es zur Kategorie?).
 - **Leopardy und Erklären/Pantomime/Zeichnen (Eintippen):** erkennt richtige Antworten, die anders geschrieben sind (Synonyme, Kurzformen, englische Namen).
 - **KI-Moderator:** ein lockerer Satz nach jeder Schätz-Auflösung, jeder Stadt-Land-Fluss-Runde und am Spielende.
 
-Einrichten:
+Einrichten mit Gemini (empfohlen):
+1. Auf https://aistudio.google.com/apikey mit dem Google-Konto anmelden → „Create API key“ → Schlüssel kopieren.
+2. Bei Render: Dienst „spieleabend“ → „Environment“ → `GEMINI_API_KEY` mit dem Schlüssel eintragen → speichern.
+3. Lokal: `GEMINI_API_KEY=dein_schlüssel node server.js`.
+Ist ein Gemini-Modell überlastet, nimmt das Spiel automatisch das nächste. Anderes Modell: `GEMINI_MODEL` setzen.
+
+Einrichten mit Groq (falls kein Gemini-Schlüssel gesetzt ist):
 1. Auf https://console.groq.com anmelden → „API Keys“ → neuen Schlüssel erstellen und kopieren.
 2. Bei Render: Dienst „spieleabend“ → „Environment“ → `GROQ_API_KEY` mit dem Schlüssel eintragen → speichern (Render startet neu).
 3. Lokal: `GROQ_API_KEY=dein_schlüssel node server.js` (Windows: `set GROQ_API_KEY=dein_schlüssel && node server.js`).
