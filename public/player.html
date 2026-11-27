@@ -227,7 +227,7 @@ function renderSch(c){
 function renderLeo(c){
   const my = V.you.team, cur = V.cur, tn = i => V.teams[i].name;
   if (V.phase === "board"){
-    if (V.turn !== my){ c.appendChild(el("p", "q", tn(V.turn) + " wählt ein Feld …")); c.appendChild(el("p", "wait", "Halte den Finger bereit. Sobald die Frage kommt, wird gebuzzert.")); return; }
+    if (V.turn !== my){ c.appendChild(el("p", "q", tn(V.turn) + " wählt ein Feld …")); c.appendChild(el("p", "wait", V.input === "tippen" ? "Gleich kommt die Frage. Dann tippen alle Teams ihre Antwort, das schnellste richtige Team bekommt die vollen Punkte." : "Halte den Finger bereit. Sobald die Frage kommt, wird gebuzzert.")); return; }
     c.appendChild(el("p", "q", "Ihr seid dran! Wählt ein Feld."));
     const bd = el("div", "board"); bd.style.gridTemplateColumns = `repeat(${V.board.cats.length}, minmax(0,1fr))`;
     V.board.cats.forEach(n => bd.appendChild(el("div", "cat", n)));
@@ -240,6 +240,30 @@ function renderLeo(c){
   }
   c.appendChild(el("p", "eyebrow", cur.cat + " · " + cur.value));
   c.appendChild(el("p", "q", cur.q));
+  if (V.phase === "all"){
+    const mine = (cur.ans || []).find(x => x.team === my);
+    if (mine && mine.done){
+      c.appendChild(el("p", "result", "Eure Antwort: „" + mine.text + "“"));
+      c.appendChild(el("p", "wait", (mine.by === V.you.name ? "Abgeschickt nach " : mine.by + " hat geantwortet, nach ") + String(mine.sec).replace(".", ",") + " s. Warte auf die anderen Teams …"));
+    } else if (cur.waiting){
+      c.appendChild(el("p", "wait", "Die Zeit ist um, die KI prüft noch die letzten Antworten …"));
+    } else {
+      c.appendChild(el("p", "eyebrow", "Eine Antwort pro Team. Schnell sein lohnt sich: das schnellste richtige Team bekommt die vollen Punkte, alle anderen richtigen die Hälfte."));
+      const f = el("form"); f.style.cssText = "display:flex;flex-direction:column;gap:10px";
+      const i = el("input", "text"); i.id = "leoall-" + cur.q.length + "-" + cur.value; i.autocomplete = "off"; i.autocapitalize = "off"; i.spellcheck = false; i.placeholder = "Antwort für dein Team";
+      const b = el("button", "big full", "Antwort senden"); f.append(i, b);
+      const aid = i.id;
+      f.onsubmit = e => { e.preventDefault(); const v = $(aid).value; if (v.trim()) act("answer", { text:v }); };
+      c.appendChild(f);
+      c.appendChild(el("p", "secret", "Wer im Team zuerst abschickt, antwortet für alle. Tippfehler sind kein Problem, falsche Antworten kosten nichts."));
+      focusOnce(aid);
+    }
+    const st = el("div", "mates");
+    (cur.ans || []).forEach(x => { const ch = el("span", "chip" + (x.done ? " done" : ""), tn(x.team) + (x.done ? " ✓" : " …")); ch.style.setProperty("--c", TC(x.team)); st.appendChild(ch); });
+    c.appendChild(st);
+    if (V.endAt){ const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, 40)); c.appendChild(l); }
+    return;
+  }
   if (V.phase === "buzz"){
     if (cur.tried.includes(my)){ c.appendChild(el("p", "wait", "Euer Team hat schon geantwortet. Jetzt sind die anderen dran.")); }
     else { const b = el("button", "buzz", "BUZZ"); b.onclick = () => { buzzFeel(); act("buzz"); }; c.appendChild(b); }
@@ -262,6 +286,13 @@ function renderLeo(c){
       focusOnce(aid);
     } else c.appendChild(el("p", "wait", tn(cur.buzzTeam) + " war schneller und antwortet gerade …"));
     const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, cur.answerSec)); c.appendChild(l);
+  }
+  if (V.phase === "result" && cur.ans){
+    const mine = cur.ans.find(x => x.team === my);
+    c.appendChild(el("p", "result", !mine || !mine.done ? "Ihr habt nicht geantwortet" : mine.ok ? "Richtig! +" + mine.pts + (cur.winner === my ? ", ihr wart am schnellsten!" : ", halbe Punkte") : "Leider falsch („" + mine.text + "“)"));
+    c.appendChild(el("p", "ans", cur.answer));
+    if (cur.ok && cur.winner !== my) c.appendChild(el("p", "wait", tn(cur.winner) + " war am schnellsten und wählt das nächste Feld."));
+    return;
   }
   if (V.phase === "result"){
     c.appendChild(el("p", "result", cur.ok ? (cur.winner === my ? "Richtig! +" + cur.value + " für euch" : tn(cur.winner) + " hatte recht") : "Keiner wusste es"));
