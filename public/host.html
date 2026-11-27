@@ -192,11 +192,14 @@ function joinUrl(){
   const base = local && V.urls.length ? V.urls[0] : location.origin;
   return base + "/?r=" + V.code;
 }
+// QR-Code nur einmal pro Adresse berechnen, nicht bei jedem Update
+const qrCache = new Map();
 function qrImg(text, cell){
-  const q = qrcode(0, "M"); q.addData(text); q.make();
-  const i = new Image(); i.src = q.createDataURL(cell || 8, 2); i.alt = "QR-Code zum Beitreten"; return i;
+  const k = (cell || 8) + "|" + text;
+  if (!qrCache.has(k)){ const q = qrcode(0, "M"); q.addData(text); q.make(); qrCache.set(k, q.createDataURL(cell || 8, 2)); }
+  const i = new Image(); i.src = qrCache.get(k); i.alt = "QR-Code zum Beitreten"; return i;
 }
-function flash(msg){ const p = el("p", "err", msg); $("stage").prepend(p); setTimeout(() => p.remove(), 4000); }
+function flash(msg){ const p = el("p", "err", msg); p.style.textAlign = "center"; $("stage").before(p); setTimeout(() => p.remove(), 4000); }
 
 /* Hintergrundmusik: nur hier am Host, in Dauerschleife. Browser erlauben Ton erst nach dem ersten Klick. */
 const music = new Audio("/music.mp3"); music.loop = true; music.volume = 0.35; music.preload = "none";
@@ -285,17 +288,20 @@ function updateSeen(d){
 }
 
 /* ---------- Render ---------- */
+// Nur Unterschiede übernehmen, damit Klicks und Eingaben bei häufigen Updates nicht verloren gehen
 function render(){
-  const ae = document.activeElement, fid = ae && ae.tagName === "INPUT" ? ae.id : null, fval = fid ? ae.value : null;
-  _render();
-  if (fid && $(fid)){ $(fid).value = fval; $(fid).focus(); }
-}
-function _render(){
   $("code").textContent = V.code;
   const inGame = !!V.game;
-  const mq = $("miniqr"); mq.hidden = !inGame; mq.innerHTML = "";
-  if (inGame){ const d = el("div", "q"); d.appendChild(qrImg(joinUrl(), 3)); mq.append(d, el("span", null, "Später dazukommen? Scannen.")); }
-  const tb = $("topBtns"); tb.innerHTML = "";
+  patchInto($("miniqr"), mq => { mq.hidden = !inGame;
+    if (inGame){ const d = el("div", "q"); d.appendChild(qrImg(joinUrl(), 3)); mq.append(d, el("span", null, "Später dazukommen? Scannen.")); } });
+  patchInto($("topBtns"), tb => renderTop(tb, inGame));
+  const live = $("stage"), pk = [V.game, V.phase, V.round, V.cur && [V.cur.q, V.cur.ci, V.cur.lv].join("/"), V.explainer, V.turn].join("|");
+  patchInto(live, st => { st.className = "stage"; renderStage(st, inGame); });
+  if (pk !== lastPhase){ lastPhase = pk; live.classList.remove("enter"); void live.offsetWidth; live.classList.add("enter"); clearTimeout(render.t); render.t = setTimeout(() => live.classList.remove("enter"), 700); }
+  patchInto($("scores"), renderScores);
+  mountCanvas("board-wrap", board);
+}
+function renderTop(tb, inGame){
   if (inGame && V.phase !== "end"){
     if (!confirmEnd){ const b = el("button", "btn", "Spiel beenden"); b.onclick = () => { confirmEnd = true; render(); }; tb.appendChild(b); }
     else {
@@ -313,10 +319,8 @@ function _render(){
     md.onclick = () => host("mod", { on:!V.ai.mod }); tb.appendChild(md);
   }
   const fs = el("button", "btn", "Vollbild"); fs.onclick = () => document.documentElement.requestFullscreen?.().catch(() => {}); tb.appendChild(fs);
-
-  const st = $("stage"); st.innerHTML = ""; st.className = "stage";
-  const pk = [V.game, V.phase, V.round, V.cur && [V.cur.q, V.cur.ci, V.cur.lv].join("/"), V.explainer, V.turn].join("|");
-  if (pk !== lastPhase){ lastPhase = pk; st.classList.add("enter"); setTimeout(() => st.classList.remove("enter"), 700); }
+}
+function renderStage(st, inGame){
   if (inGame) newRoomNote = "";
   if (!inGame) renderLobby(st);
   else if (V.phase === "end") renderEnd(st);
@@ -324,11 +328,9 @@ function _render(){
   else if (V.game === "leo") renderLeo(st);
   else if (V.game === "act") renderAct(st);
   else if (V.game === "slf") renderSlf(st);
-  renderScores();
 }
 
-function renderScores(){
-  const s = $("scores"); s.innerHTML = "";
+function renderScores(s){
   if (!V.game) return;
   if (V.game === "slf"){
     const list = V.prog.map((p, i) => ({ ...p, c:PC[i % PC.length], score:(V.scores[p.id] || 0) + (V.roundPts ? V.roundPts[p.id] || 0 : 0) })).sort((a, b) => b.score - a.score);
@@ -403,7 +405,7 @@ function renderLobby(st){
   V.teams.forEach((t, i) => {
     const c = el("div", "tcol"); c.style.setProperty("--c", TC(i));
     const nm = el("input"); nm.id = "tname-" + i; nm.value = t.name; nm.maxLength = 20; nm.setAttribute("aria-label", "Teamname");
-    nm.onchange = () => host("rename", { team:i, name:nm.value });
+    nm.onchange = e => host("rename", { team:i, name:e.target.value });
     c.appendChild(nm);
     if (!t.members.length) c.appendChild(el("div", "empty", "noch leer"));
     t.members.forEach(m => {
@@ -548,9 +550,11 @@ function renderLeo(st){
       const ct = el("div", "ctrl");
       const y = el("button", "big", "Richtig"); y.style.setProperty("--c", "var(--ok)"); y.onclick = () => host("judge", { ok:true });
       const n = el("button", "big", "Falsch"); n.style.setProperty("--c", "var(--bad)"); n.onclick = () => host("judge", { ok:false });
-      const pk = el("button", "btn", "Lösung gedrückt halten"); const sp = el("span", "muted");
-      const on = e => { e.preventDefault(); sp.textContent = c.peek; }, off = () => { sp.textContent = ""; };
-      pk.addEventListener("pointerdown", on); ["pointerup","pointerleave","pointercancel"].forEach(ev => pk.addEventListener(ev, off));
+      const pk = el("button", "btn", "Lösung gedrückt halten"); const sp = el("span", "muted"); sp.id = "peek"; sp.dataset.keep = "1";
+      const peek = c.peek;
+      pk.onpointerdown = e => { e.preventDefault(); const x = $("peek"); if (x) x.textContent = peek; };
+      pk.onpointerup = pk.onpointerleave = pk.onpointercancel = () => { const x = $("peek"); if (x) x.textContent = ""; };
+      pk.oncontextmenu = e => e.preventDefault();
       ct.append(y, n, pk, sp); st.appendChild(ct);
     } else {
       st.appendChild(el("p", "muted", c.buzzName + " tippt die Antwort ein …"));
@@ -597,8 +601,7 @@ function renderAct(st){
       const r = el("div", "dh-score"); r.append(el("span", "lvl", "Stufe " + V.level), el("span", "lvlpts", V.pts + (V.pts === 1 ? " Punkt" : " Punkte") + " pro Begriff"), el("span", "muted", V.guessed + " erraten"));
       head.append(l, c, r); st.appendChild(head);
       if (board.n !== V.drawN) board.reset(V.drawN);
-      const wrap = el("div", "board-wrap"); wrap.appendChild(board.cv); st.appendChild(wrap);
-      requestAnimationFrame(board.fit);
+      const wrap = el("div", "board-wrap"); wrap.id = "board-wrap"; wrap.dataset.keep = "1"; st.appendChild(wrap);   // Zeichenfläche hängt render() ein
       st.appendChild(el("p", "muted", V.all ? "Alle Teams raten laut!" : tn + " rät " + (V.input === "tippen" ? "am Handy" : "laut") + "!"));
     } else {
       who.append(nb, verb); st.appendChild(who);

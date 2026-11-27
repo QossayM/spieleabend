@@ -101,7 +101,7 @@ form.row .big{padding:16px 20px}
 const qs = new URLSearchParams(location.search);
 let room = (qs.get("r") || store.get("spieleabend-room") || "").toUpperCase();
 let token = room ? (store.get("spieleabend-token-" + room) || "") : "";
-let V = null, sse = null, lastKey = "", draft = {};
+let V = null, sse = null, lastKey = "", autoFocused = "";
 const act = (what, data) => post("act", { room, token, do:what, ...(data||{}) }).catch(e => { if (e.status === 404) roomGone(); else if (e.status === 401){ store.del("spieleabend-token-" + room); token = ""; render(); } else toast(e.message); });
 // Raum ist weg (z. B. Server neu gestartet): zurück zur Code-Eingabe statt auf der alten Frage hängen zu bleiben
 function roomGone(){
@@ -111,8 +111,11 @@ function roomGone(){
   try { history.replaceState(null, "", "/"); } catch(e){}
   renderCode("Der Raum ist weg, z. B. weil der Server neu gestartet wurde. Scanne den neuen QR-Code am Fernseher oder gib den neuen Code ein.");
 }
+let connOk = true;
 const buzzFeel = () => { try { navigator.vibrate && navigator.vibrate(60); } catch(e){} };
-function toast(m){ const p = el("p", "err", m); $("card").prepend(p); setTimeout(() => p.remove(), 3500); }
+function toast(m){ const p = el("p", "err", m); $("card").before(p); setTimeout(() => p.remove(), 3500); }   // außerhalb der Karte, sonst überschreibt das nächste Update die Meldung
+// Feld einmalig fokussieren, wenn es neu erscheint (nicht bei jedem Update erneut)
+function focusOnce(id){ if (autoFocused === id) return; autoFocused = id; setTimeout(() => { const x = $(id); if (x && document.activeElement !== x) x.focus(); }, 50); }
 
 function start(){
   if (!room){ renderCode(); return; }
@@ -124,19 +127,11 @@ function start(){
     if (key !== lastKey && V){ if ((v.phase === "buzz" && v.cur) || (v.game === "act" && v.isExplainer && v.phase === "choose") || (v.game === "leo" && v.phase === "board" && v.you && v.turn === v.you.team)) buzzFeel(); }
     const fresh = key !== lastKey; lastKey = key; V = v; render();
     if (fresh){ const cd = $("card"); cd.classList.add("enter"); setTimeout(() => cd.classList.remove("enter"), 700); }
-  }, ok => { const c = document.querySelector(".head .conn"); if (c) c.textContent = ok ? "" : "offline"; },
+  }, ok => { connOk = ok; const c = document.querySelector(".head .conn"); if (c) c.textContent = ok ? "" : "offline"; },
   (t, d) => { if (t === "drawsync" && V && V.isExplainer && !pad.B.strokes.length) pad.B.sync(d); },
   roomGone);
 }
 
-/* Eingaben bei Updates behalten */
-function keepInputs(fn){
-  const a = document.activeElement, id = a && a.id;
-  document.querySelectorAll("input[id]").forEach(i => draft[i.id] = i.value);
-  fn();
-  document.querySelectorAll("input[id]").forEach(i => { if (draft[i.id] != null && !i.dataset.fresh) i.value = draft[i.id]; });
-  if (id && $(id)) $(id).focus();
-}
 
 function renderCode(msg){
   $("head").innerHTML = "";
@@ -149,21 +144,26 @@ function renderCode(msg){
   c.appendChild(f);
 }
 
-function render(){ keepInputs(_render); }
-function _render(){
-  const c = $("card"); c.innerHTML = ""; c.style.removeProperty("--c"); c.style.removeProperty("--mc");
-  const h = $("head"); h.innerHTML = "";
+// Nur Unterschiede übernehmen: Eingabefelder, Buzzer und Zeichenfläche bleiben beim Update dieselben Elemente
+function render(){
+  let h0 = null;
+  patchInto($("card"), c => { c.style.removeProperty("--c"); c.style.removeProperty("--mc"); h0 = _render(c); });
+  patchInto($("head"), h => { if (h0) h0(h); });
+  mountCanvas("padwrap", pad.B);
+}
+function _render(c){
   if (!V.you){ renderJoin(c); return; }
   const me = V.you, myT = V.teams[me.team];
-  h.append(el("span", "me", me.name), el("span", "conn"));
-  const tc = el("span", "chip team", myT ? myT.name : ""); tc.style.setProperty("--c", TC(me.team)); h.appendChild(tc);
+  const head = h => { h.append(el("span", "me", me.name), el("span", "conn", connOk ? "" : "offline"));
+    const tc = el("span", "chip team", myT ? myT.name : ""); tc.style.setProperty("--c", TC(me.team)); h.appendChild(tc); };
   c.style.setProperty("--c", TC(me.team));
-  if (!V.game) return renderLobby(c);
-  if (V.phase === "end") return renderEnd(c);
-  if (V.game === "sch") renderSch(c);
-  if (V.game === "leo") renderLeo(c);
-  if (V.game === "act") renderAct(c);
-  if (V.game === "slf") renderSlf(c);
+  if (!V.game) renderLobby(c);
+  else if (V.phase === "end") renderEnd(c);
+  else if (V.game === "sch") renderSch(c);
+  else if (V.game === "leo") renderLeo(c);
+  else if (V.game === "act") renderAct(c);
+  else if (V.game === "slf") renderSlf(c);
+  return head;
 }
 
 function renderJoin(c){
@@ -173,11 +173,12 @@ function renderJoin(c){
   const i = el("input", "text"); i.id = "name"; i.maxLength = 20; i.placeholder = "Dein Name"; i.autocomplete = "nickname";
   const b = el("button", "big full", "Mitspielen"); const err = el("p", "err");
   f.append(i, b, err);
+  err.id = "joinerr";
   f.onsubmit = async e => { e.preventDefault();
-    try { const r = await post("join", { room, name:i.value, token }); token = r.token; store.set("spieleabend-token-" + room, token); start(); }
-    catch(x){ err.textContent = x.message; } };
+    try { const r = await post("join", { room, name:$("name").value, token }); token = r.token; store.set("spieleabend-token-" + room, token); start(); }
+    catch(x){ const er = $("joinerr"); if (er) er.textContent = x.message; } };
   c.appendChild(f);
-  setTimeout(() => i.focus(), 50);
+  focusOnce("name");
 }
 
 function renderLobby(c){
@@ -200,11 +201,12 @@ function renderSch(c){
     const f = el("form"); f.style.cssText = "display:flex;flex-direction:column;gap:10px";
     const fl = el("div", "field"); const i = el("input"); i.id = "guess-" + V.round; i.inputMode = "decimal"; i.autocomplete = "off";
     i.placeholder = Q.year ? "Jahr" : "Deine Schätzung"; fl.append(i, el("span", "unit", Q.unit));
-    const b = el("button", "big full", mine.submitted ? "Ändern" : "Abschicken"); const err = el("p", "err");
+    const b = el("button", "big full", mine.submitted ? "Ändern" : "Abschicken"); const err = el("p", "err"); err.id = "guesserr";
     f.append(fl, b, err);
-    f.onsubmit = e => { e.preventDefault(); const n = parseNum(i.value);
-      if (isNaN(n)){ err.textContent = "Bitte eine Zahl eingeben, z. B. 2850, 3,05 oder 1,8 Mio."; return; }
-      act("guess", { value:n }); i.blur(); };
+    const gid = i.id;
+    f.onsubmit = e => { e.preventDefault(); const inp = $(gid), er = $("guesserr"); const n = parseNum(inp.value);
+      if (isNaN(n)){ er.textContent = "Bitte eine Zahl eingeben, z. B. 2850, 3,05 oder 1,8 Mio."; return; }
+      er.textContent = ""; act("guess", { value:n }); inp.blur(); };
     c.appendChild(f);
     if (mine.submitted) c.appendChild(el("p", "wait", "Abgeschickt: " + (Q.year ? mine.value : fmt(mine.value) + " " + Q.unit) + ". Du kannst bis zur Auflösung ändern."));
     const left = V.guesses.filter(p => !p.submitted).length;
@@ -253,10 +255,11 @@ function renderLeo(c){
       const f = el("form"); f.style.cssText = "display:flex;flex-direction:column;gap:10px";
       const i = el("input", "text"); i.id = "answer-" + cur.q.length + "-" + cur.wrongs.length; i.autocomplete = "off"; i.autocapitalize = "off"; i.spellcheck = false; i.placeholder = "Antwort";
       const b = el("button", "big full", "Antwort senden"); f.append(i, b);
-      f.onsubmit = e => { e.preventDefault(); if (i.value.trim()) act("answer", { text:i.value }); };
+      const aid = i.id;
+      f.onsubmit = e => { e.preventDefault(); const v = $(aid).value; if (v.trim()) act("answer", { text:v }); };
       c.appendChild(f);
       c.appendChild(el("p", "secret", "Kleine Tippfehler sind kein Problem."));
-      setTimeout(() => { if (document.activeElement !== i) i.focus(); }, 50);
+      focusOnce(aid);
     } else c.appendChild(el("p", "wait", tn(cur.buzzTeam) + " war schneller und antwortet gerade …"));
     const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, cur.answerSec)); c.appendChild(l);
   }
@@ -352,7 +355,7 @@ function renderAct(c){
       c.appendChild(wl);
       if (V.mode === "draw"){
         if (pad.B.n !== V.drawN){ pad.B.reset(V.drawN); pad.pending.clear(); }
-        const w = el("div", "padwrap"); w.appendChild(pad.B.cv); c.appendChild(w); requestAnimationFrame(pad.B.fit);
+        const w = el("div", "padwrap"); w.id = "padwrap"; w.dataset.keep = "1"; c.appendChild(w);   // Zeichenfläche hängt render() ein
         c.appendChild(padTools());
       }
       if (V.input === "tippen"){
@@ -361,11 +364,11 @@ function renderAct(c){
       } else if (V.all){
         c.appendChild(el("p", "eyebrow", "Wer hat's erraten?"));
         const r = el("div", "row");
-        V.teams.forEach((t, i) => { if (!t.members.length) return; const b = el("button", "big", t.name); b.style.setProperty("--c", TC(i)); b.onclick = () => { buzzFeel(); act("got", { team:i }); }; r.appendChild(b); });
+        V.teams.forEach((t, i) => { if (!t.members.length) return; const b = el("button", "big", t.name); b.style.setProperty("--c", TC(i)); b.onclick = () => { buzzFeel(); act("got", { team:i, wn:V.wn }); }; r.appendChild(b); });
         c.appendChild(r);
-      } else { const b = el("button", "big full", "Richtig! +" + V.pts); b.style.setProperty("--c", "var(--ok)"); b.onclick = () => { buzzFeel(); act("got"); }; c.appendChild(b); }
+      } else { const b = el("button", "big full", "Richtig! +" + V.pts); b.style.setProperty("--c", "var(--ok)"); b.onclick = () => { buzzFeel(); act("got", { wn:V.wn }); }; c.appendChild(b); }
       const r2 = el("div", "row two");
-      const sk = el("button", "btn", "Überspringen"); sk.onclick = () => act("skip");
+      const sk = el("button", "btn", "Überspringen"); sk.onclick = () => act("skip", { wn:V.wn });
       const f = el("button", "btn", "Runde beenden"); f.onclick = () => act("fail");
       r2.append(sk, f); c.appendChild(r2);
       c.appendChild(el("p", "secret", V.guessed + " erraten. Überspringen kostet nichts, die Stufe bleibt gleich."));
@@ -393,7 +396,7 @@ function renderAct(c){
       c.appendChild(el("p", "q", look + " und tippe die Lösung ein!"));
       const f = el("form", "row"); const i = el("input", "text"); i.id = "wordguess"; i.autocomplete = "off"; i.autocapitalize = "off"; i.spellcheck = false; i.placeholder = "Lösung"; i.style.flex = "1";
       const b = el("button", "big", "Senden"); f.append(i, b);
-      f.onsubmit = e => { e.preventDefault(); const t = i.value.trim(); if (!t) return; draft.wordguess = ""; i.value = ""; act("guessWord", { text:t }); i.focus(); };
+      f.onsubmit = e => { e.preventDefault(); const inp = $("wordguess"); const t = inp.value.trim(); if (!t) return; inp.value = ""; act("guessWord", { text:t }); inp.focus(); };
       c.appendChild(f);
       const last = V.feed.filter(x => x.name === V.you.name).slice(-1)[0];
       if (last) c.appendChild(el("p", last.ok ? "result" : "err", last.ok ? "Richtig! " + last.text : "„" + last.text + "“ ist es nicht"));
@@ -406,6 +409,16 @@ function renderAct(c){
 }
 
 /* ---------- Stadt-Land-Fluss ---------- */
+const slfTimers = {}, slfSent = {};
+function slfSend(ci, id, draft){
+  clearTimeout(slfTimers[id]);
+  const x = $(id); if (!x || !V || V.game !== "slf" || V.phase !== "write") return;
+  const t = x.value.replace(/\s+/g, " ").trim(), e = (V.mine || [])[ci], key = (draft ? "d|" : "f|") + t;
+  if (slfSent[id] === key) return;                                   // genau das wurde schon geschickt
+  if (draft ? (e ? e.t : "") === t : (e && e.t === t && e.st !== "draft") || (!e && !t)) return;
+  slfSent[id] = key;
+  act("slfAns", { ci, text:t, draft, seq:Date.now() });
+}
 function renderSlf(c){
   const ncat = V.cats.length;
   if (V.phase === "write"){
@@ -422,11 +435,12 @@ function renderSlf(c){
       const lab = el("label", null, cat); lab.htmlFor = id;
       const row = el("div", "slf-in");
       const i = el("input", "text"); i.id = id; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false; i.maxLength = 40; i.placeholder = V.letter + " …";
-      if (e && draft[id] == null) i.value = e.t;
-      const send = () => { if (!i.isConnected) return; const t = i.value.trim(); if ((e ? e.t : "") === t) return; act("slfAns", { ci, text:t }); };
-      i.addEventListener("blur", send);
-      f.onsubmit = ev => { ev.preventDefault(); send(); const nx = $("slf-" + V.round + "-" + (ci + 1)); if (nx) nx.focus(); else i.blur(); };
-      const ic = el("span", "slf-st", !e ? "" : e.st === "ok" ? "✓" : e.st === "bad" ? "✗" : "…");
+      if (e) i.value = e.t;   // nur für neue Felder (z. B. nach Neuladen), getippter Text bleibt beim Update stehen
+      // Beim Tippen kurz danach als Entwurf speichern (zählt, falls die Zeit abläuft), beim Verlassen/Enter prüfen lassen
+      i.oninput = () => { clearTimeout(slfTimers[id]); slfTimers[id] = setTimeout(() => slfSend(ci, id, true), 700); };
+      i.onblur = () => slfSend(ci, id, false);
+      f.onsubmit = ev => { ev.preventDefault(); slfSend(ci, id, false); const nx = $("slf-" + V.round + "-" + (ci + 1)); if (nx) nx.focus(); else { const x = $(id); if (x) x.blur(); } };
+      const ic = el("span", "slf-st", !e || e.st === "draft" ? "" : e.st === "ok" ? "✓" : e.st === "bad" ? "✗" : "…");
       row.append(i, ic); f.append(lab, row);
       if (e && e.st === "bad") f.appendChild(el("small", "slf-hint", e.hint || "Passt nicht"));
       if (e && e.st === "pend") f.appendChild(el("small", "slf-hint", "KI prüft …"));
