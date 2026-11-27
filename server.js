@@ -177,9 +177,10 @@ function leoContinue(r){
 }
 function leoOverride(r, ok){
   const g = r.g, c = g.cur; if (g.phase !== "result") return;
-  if (ok && !c.ok && c.wrongs.length){
-    const w = c.wrongs[c.wrongs.length-1]; g.teamScores[w.team] += 2*c.v;
-    c.ok = true; c.winner = w.team; g.turn = w.team; c.lastText = w.text; c.wrongs.pop();
+  const wi = c.wrongs.map(w => !w.timeout).lastIndexOf(true);        // letzte echte Antwort, nicht „Zeit abgelaufen“
+  if (ok && !c.ok && wi >= 0){
+    const w = c.wrongs[wi]; g.teamScores[w.team] += 2*c.v;
+    c.ok = true; c.winner = w.team; g.turn = w.team; c.lastText = w.text; c.wrongs.splice(wi, 1);
   } else if (!ok && c.ok){
     g.teamScores[c.winner] -= 2*c.v; c.wrongs.push({ team:c.winner, text:c.lastText });
     c.ok = false; c.winner = -1;
@@ -343,18 +344,29 @@ function slfRound(r){
   g.ans = {}; g.phase = "write"; g.stopBy = null; g.endAt = Date.now() + SLF_MS; g.comment = "";
   setTimer(r, SLF_MS, () => slfStop(r, null));
 }
-function slfAnswer(r, p, ci, text){
+// Antwort speichern. draft = noch am Tippen: nur merken (zählt, wenn die Zeit abläuft), noch nicht prüfen.
+// seq verhindert, dass ein älterer Entwurf, der später ankommt, die fertige Antwort überschreibt.
+function slfAnswer(r, p, ci, text, draft, seq){
   const g = r.g; if (g.phase !== "write" || !(ci >= 0 && ci < g.cats.length)) return;
+  const sk = p.id + "|" + ci, sq = Number(seq) || 0; g.seq = g.seq || {};
+  if (sq){ if (g.seq[sk] && sq < g.seq[sk]) return; g.seq[sk] = sq; }
   const row = g.ans[p.id] || (g.ans[p.id] = Array(g.cats.length).fill(null));
   const t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 40);
   if (!t){ row[ci] = null; return; }
-  if (row[ci] && slfNorm(row[ci].t) === slfNorm(t)) return;          // unverändert
-  const e = { t, st:"pend", hint:"", by:"" }; row[ci] = e;
-  if (!slfLetterOk(t, g.letter)){ e.st = "bad"; e.hint = "Fängt nicht mit " + g.letter + " an"; e.by = "regel"; return; }
+  if (row[ci] && slfNorm(row[ci].t) === slfNorm(t)){                // unverändert
+    row[ci].t = t; if (!draft && row[ci].st === "draft") slfCheck(r, p, ci, row[ci]);
+    return;
+  }
+  const e = { t, st:"draft", hint:"", by:"" }; row[ci] = e;
+  if (!draft) slfCheck(r, p, ci, e);
+}
+function slfCheck(r, p, ci, e){
+  const g = r.g; e.st = "pend";
+  if (!slfLetterOk(e.t, g.letter)){ e.st = "bad"; e.hint = "Fängt nicht mit " + g.letter + " an"; e.by = "regel"; return; }
   if (!aiOn(r)){ e.st = "ok"; e.by = "auto"; slfMaybeStop(r, p); return; }
   const cat = g.cats[ci];
-  slfChecker.check("slf|" + cat + "|" + g.letter + "|" + slfNorm(t), { kategorie:cat, buchstabe:g.letter, antwort:t }, res => {
-    if (r.g !== g || row[ci] !== e) return;                         // inzwischen geändert
+  slfChecker.check("slf|" + cat + "|" + g.letter + "|" + slfNorm(e.t), { kategorie:cat, buchstabe:g.letter, antwort:e.t }, res => {
+    if (r.g !== g || !g.ans[p.id] || g.ans[p.id][ci] !== e) return;   // inzwischen geändert
     if (!res){ e.st = "ok"; e.by = "auto"; }                          // KI konnte nicht prüfen: im Zweifel gültig
     else { e.st = res.ok ? "ok" : "bad"; e.hint = res.ok ? "" : (res.hint || "Passt nicht"); e.by = "ki"; }
     slfMaybeStop(r, p); broadcast(r);
@@ -368,6 +380,8 @@ function slfMaybeStop(r, p){
 function slfStop(r, pid){
   const g = r.g; if (g.phase !== "write") return;
   clearTimer(r); g.phase = "review"; g.stopBy = pid; g.endAt = null;
+  // Was noch als Entwurf im Feld stand, wird jetzt geprüft und zählt mit
+  r.players.forEach(p => (g.ans[p.id] || []).forEach((e, ci) => { if (e && e.st === "draft") slfCheck(r, p, ci, e); }));
   const sc = slfScore(r), best = Object.entries(sc.tot).sort((a, b) => b[1] - a[1])[0];
   const nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
   aiComment(r, `Stadt-Land-Fluss, Buchstabe ${g.letter}. ${pid ? nm(pid) + " hat als Erstes alles richtig gehabt und gestoppt." : "Die Zeit ist abgelaufen."} ` +
@@ -412,8 +426,10 @@ function finish(r){
 }
 
 /* ---------------- Ansichten ---------------- */
+let lanCache = null, lanAt = 0;
 function lanUrls(){
-  const out = [];
+  if (lanCache && Date.now() - lanAt < 15000) return lanCache;
+  const out = []; lanCache = out; lanAt = Date.now();
   for (const list of Object.values(os.networkInterfaces()))
     for (const a of list || []) if (a.family === "IPv4" && !a.internal) out.push(`http://${a.address}:${PORT}`);
   return out;
@@ -474,7 +490,7 @@ function view(r, me, host){
       suggest:g.suggest, suggestName:g.suggest ? nameOf(g.suggest) : null,
       mode:g.mode, modes:g.modes, all:g.all, level:g.level, pts:g.level ? actPts(g) : null, goal:g.goal, time:g.time, drawN:g.drawN,
       word: g.word != null && g.phase !== "result" && (isExp || watch) ? g.word : null, isExplainer:!!isExp, watching:watch,
-      guessed: g.words.filter(x => x.team != null).length, input:g.input, feed:g.feed.slice(-8),
+      guessed: g.words.filter(x => x.team != null).length, wn:g.words.length, input:g.input, feed:g.feed.slice(-8),
       canType: !!me && g.input === "tippen" && g.phase === "run" && !isExp && (g.all || me.team === g.turn),
       words: g.phase === "result" ? g.words : null });
   }
@@ -487,7 +503,11 @@ function send(c){
   const me = c.host ? null : r.players.find(p => p.token === c.token);
   c.res.write(`data: ${JSON.stringify(view(r, me, c.host))}\n\n`);
 }
-function broadcast(r){ r.touched = Date.now(); for (const c of r.clients) send(c); flushSeen(r); }
+// Mehrere Änderungen kurz hintereinander (z. B. 25 KI-Ergebnisse auf einmal) gehen als EIN Update raus
+function broadcast(r){
+  r.touched = Date.now(); if (r.bcQueued) return; r.bcQueued = true;
+  setImmediate(() => { r.bcQueued = false; if (rooms.get(r.code) !== r) return; for (const c of r.clients) send(c); flushSeen(r); });
+}
 setInterval(() => {
   for (const r of rooms.values()){
     for (const c of r.clients) c.res.write(": ping\n\n");
@@ -544,7 +564,7 @@ const server = http.createServer(async (req, res) => {
     const c = { res, code:r.code, token, host };
     r.clients.add(c);
     const p = r.players.find(x => x.token === token); if (p) p.conns++;
-    broadcast(r);
+    send(c); broadcast(r);   // der Neue sofort, die anderen sehen ihn als online
     if (r.g && r.g.kind === "act" && r.g.strokes && r.g.strokes.length) drawSync(r, c);
     req.on("close", () => {
       r.clients.delete(c);
@@ -617,21 +637,22 @@ const server = http.createServer(async (req, res) => {
         g.guesses[p.id] = v; schMaybeAuto(r); break;
       }
       case "pick":   if (k === "leo" && p.team === g.turn) leoPick(r, +b.ci, +b.lv); break;
-      case "slfAns": if (k === "slf") slfAnswer(r, p, +b.ci, b.text); break;
+      case "slfAns": if (k === "slf") slfAnswer(r, p, +b.ci, b.text, !!b.draft, b.seq); break;
       case "buzz":   if (k === "leo") leoBuzz(r, p); break;
       case "answer": if (k === "leo") leoAnswer(r, p, String(b.text || "").slice(0, 120)); break;
       case "claim":  if (k === "act" && g.phase === "who" && p.team === g.turn){ g.explainer = p.id; g.phase = "choose"; } break;
       case "unclaim":if (k === "act" && (g.phase === "choose" || g.phase === "ready") && p.id === g.explainer){ g.explainer = null; g.level = null; g.word = null; g.phase = "who"; } break;
       case "diff":   if (k === "act" && g.phase === "choose" && p.id === g.explainer && [1,2,3].includes(+b.level)){ g.level = g.base = +b.level; actNewWord(r); g.phase = "ready"; } break;
       case "swapWord": if (k === "act" && g.phase === "ready" && p.id === g.explainer) actNewWord(r, g.word); break;
-      case "skip":   if (k === "act" && g.phase === "run" && p.id === g.explainer) actMark(r, null); break;
+      case "skip":   if (k === "act" && g.phase === "run" && p.id === g.explainer && (b.wn == null || +b.wn === g.words.length)) actMark(r, null); break;
       case "draw":
         if (k === "act" && g.phase === "run" && g.mode === "draw" && p.id === g.explainer && +b.n === g.drawN) actDrawIn(r, b.segs);
         return json(res, 200, { ok:true });   // kein volles Update, nur der Strich-Stream
       case "undo":   if (k === "act" && g.mode === "draw" && p.id === g.explainer && +b.n === g.drawN){ const st = g.strokes.pop(); if (st) g.drawPts -= st.p.length; drawSync(r); } return json(res, 200, { ok:true });
       case "clear":  if (k === "act" && g.mode === "draw" && p.id === g.explainer && +b.n === g.drawN){ g.strokes = []; g.drawPts = 0; drawSync(r); } return json(res, 200, { ok:true });
       case "go":     if (k === "act" && g.phase === "ready" && p.id === g.explainer){ g.phase = "run"; g.endAt = Date.now() + g.time*1000; setTimer(r, g.time*1000, () => actEnd(r)); } break;
-      case "got":    if (k === "act" && p.id === g.explainer && g.input === "rufen"){ const t = g.all ? +b.team : g.turn; if (r.teamNames[t] && t < r.teamCount) actMark(r, t); } break;
+      // wn = Anzahl Begriffe bisher: ein doppelter Tipp auf „Richtig“ zählt nicht für den nächsten Begriff
+      case "got":    if (k === "act" && p.id === g.explainer && g.input === "rufen" && (b.wn == null || +b.wn === g.words.length)){ const t = g.all ? +b.team : g.turn; if (r.teamNames[t] && t < r.teamCount) actMark(r, t); } break;
       case "guessWord": {
         if (k !== "act" || g.phase !== "run" || g.input !== "tippen" || p.id === g.explainer || !(g.all || p.team === g.turn)) break;
         const text = String(b.text || "").slice(0, 80).trim(); if (!text) break;

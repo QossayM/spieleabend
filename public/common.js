@@ -130,5 +130,55 @@ function makeBoard(){
   return B;
 }
 
+/* Ansicht aktualisieren statt neu bauen: build() füllt eine leere Kopie von live, danach werden nur die
+   Unterschiede übernommen. So bleiben Eingabefelder (Fokus, Tastatur, Autokorrektur), gedrückte Knöpfe
+   und die Zeichenfläche erhalten, auch wenn ständig Updates vom Server kommen.
+   Handler bitte als on…-Eigenschaft setzen und Elemente darin über die id holen, nicht über die Closure. */
+const ON_PROPS = ["onclick","onsubmit","onchange","oninput","onblur","onfocus","onkeydown","onpointerdown","onpointerup","onpointerleave","onpointercancel","oncontextmenu"];
+function sameNode(a, b){
+  if (a.nodeType !== b.nodeType) return false;
+  if (a.nodeType !== 1) return true;
+  return a.tagName === b.tagName && a.id === b.id && (a.tagName !== "CANVAS" || a === b) && (a.tagName !== "INPUT" || a.type === b.type);
+}
+function syncAttrs(a, b){
+  for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+  for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+}
+function patchNode(a, b){
+  if (a.nodeType !== 1){ if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  syncAttrs(a, b);
+  for (const p of ON_PROPS) if (a[p] !== b[p]) a[p] = b[p];
+  if (a.tagName === "INPUT"){ if (a !== document.activeElement && !a.value && b.value) a.value = b.value; return; }   // getippter Text gehört dem Nutzer
+  if (a.hasAttribute("data-keep")) return;
+  morphChildren(a, b);
+}
+function morphChildren(live, next){
+  const nc = [...next.childNodes];
+  let i = 0;
+  for (const n of nc){
+    let l = live.childNodes[i];
+    if (l && !sameNode(l, n) && n.nodeType === 1 && n.id){
+      // Element mit derselben id weiter hinten? Dann die Elemente dazwischen entfernen statt es zu verschieben (Verschieben kostet den Fokus)
+      let j = l; while (j && !(j.nodeType === 1 && j.id === n.id)) j = j.nextSibling;
+      if (j && sameNode(j, n)){ while (live.childNodes[i] !== j) live.removeChild(live.childNodes[i]); l = j; }
+    }
+    if (!l) live.appendChild(n); else if (sameNode(l, n)) patchNode(l, n); else live.replaceChild(n, l);
+    i++;
+  }
+  while (live.childNodes.length > i) live.removeChild(live.lastChild);
+}
+function patchInto(live, build){
+  const tmp = live.cloneNode(false), anim = live.classList.contains("enter");
+  build(tmp);
+  syncAttrs(live, tmp); if (anim) live.classList.add("enter");
+  for (const p of ON_PROPS) if (live[p] !== tmp[p]) live[p] = tmp[p];
+  morphChildren(live, tmp);
+}
+// Zeichenfläche in ihren Platzhalter hängen (nur wenn sie dort noch nicht ist, sonst reißt der Strich ab)
+function mountCanvas(slotId, B){
+  const w = $(slotId); if (!w || B.cv.parentNode === w) return;
+  w.appendChild(B.cv); requestAnimationFrame(B.fit);
+}
+
 /* KI-Moderator-Satz, falls die KI etwas zur Situation gesagt hat */
 function aiLine(text){ const p = el("p", "aicomment"); p.append(el("span", "ai-tag", "KI-Moderator"), " " + text); return p; }

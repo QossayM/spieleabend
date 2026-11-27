@@ -72,7 +72,8 @@ function makeChecker({ system, render, maxBatch = 25, interval = 1500 }){
   let busy = false;
   async function tick(){
     if (busy || !queue.size) return;
-    if (!available() || !budget()){ return; }   // warten, bis wieder Luft ist
+    // Limit erreicht: nicht ewig warten (sonst hängt „KI prüft …“), sondern ohne KI weitermachen
+    if (!available() || !budget()){ const all = [...queue.values()]; queue.clear(); all.forEach(v => v.cbs.forEach(cb => cb(null))); return; }
     busy = true;
     const batch = [...queue.entries()].slice(0, maxBatch);
     batch.forEach(([k]) => queue.delete(k));
@@ -93,7 +94,7 @@ function makeChecker({ system, render, maxBatch = 25, interval = 1500 }){
   return {
     check(key, item, cb){
       if (cache.has(key)) return cb(cache.get(key));
-      if (!available()) return cb(null);
+      if (!available() || !budget()) return cb(null);
       const q = queue.get(key); if (q) q.cbs.push(cb); else queue.set(key, { item, cbs:[cb] });
     },
     pending: () => queue.size,
