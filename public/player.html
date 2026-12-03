@@ -100,6 +100,16 @@ form.row .big{padding:16px 20px}
 .hintlist li{background:var(--ink);border-radius:12px;padding:10px 12px;font-weight:600;line-height:1.35;opacity:.75}
 .hintlist li.new{opacity:1;border:2px solid var(--gold)}
 .hintlist li b{color:var(--gold);margin-right:6px}
+/* Der Spion: verdeckte Karte, sieht für alle gleich aus, bis man sie aufdeckt */
+.spycard{min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;border-radius:20px;padding:18px;
+  background:var(--ink);border:3px dashed var(--line);font:700 17px var(--body);color:var(--muted);width:100%}
+.spycard.open{border-style:solid;border-color:var(--gold);color:var(--fg)}
+.spycard.open.spy{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--ink))}
+.spycard .pl{font:900 30px/1.1 var(--display);letter-spacing:-.03em;color:var(--gold)}
+.spycard.spy .pl{color:var(--bad)}
+.plgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.plgrid button{background:var(--raise);border:2px solid var(--line);border-radius:12px;padding:8px 6px;font:700 14px/1.2 var(--body);color:var(--fg)}
+.plgrid button[aria-pressed="true"]{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 25%,var(--raise))}
 </style>
 </head>
 <body>
@@ -176,6 +186,7 @@ function _render(c){
   else if (V.game === "slf") renderSlf(c);
   else if (V.game === "bluff") renderBluff(c);
   else if (V.game === "who") renderWho(c);
+  else if (V.game === "spy") renderSpy(c);
   return head;
 }
 
@@ -586,6 +597,79 @@ function renderWho(c){
     c.appendChild(el("p", "secret", "Ein Versuch pro Hinweis. Tippfehler sind kein Problem."));
     focusOnce(wid);
   }
+}
+
+/* ---------- Der Spion ---------- */
+let spyOpen = false, spyPick = null, spyRoundKey = "", spyHideT = null;
+function renderSpy(c){
+  const rk = V.code + "|" + V.round;
+  if (rk !== spyRoundKey){ spyRoundKey = rk; spyOpen = false; spyPick = null; }
+  const me = V.mine || {};
+  c.appendChild(el("p", "eyebrow", "Der Spion · Runde " + (V.round + 1) + " / " + V.total));
+  const placeGrid = (canPick) => {
+    const g = el("div", "plgrid");
+    V.places.forEach(o => { const b = el("button", null, o); b.type = "button"; b.setAttribute("aria-pressed", spyPick === o);
+      b.onclick = () => { if (!canPick()) return; spyPick = spyPick === o ? null : o; render(); }; g.appendChild(b); });
+    return g;
+  };
+  if (V.phase === "talk"){
+    // Verdeckt sehen alle Handys gleich aus, damit niemand den Spion am Bildschirm erkennt
+    const card = el("button", "spycard" + (spyOpen ? " open" + (me.spy ? " spy" : "") : "")); card.type = "button";
+    if (!spyOpen) card.append(el("span", "pl", "🂠"), "Tippen zum Aufdecken. Niemand darf mitschauen!");
+    else if (me.spy) card.append(el("span", "pl", "Du bist der Spion!"), "Finde heraus, wo ihr seid, ohne aufzufallen. Tippen zum Verdecken.");
+    else card.append("Der geheime Ort:", el("span", "pl", me.place), me.role ? "Deine Rolle: " + me.role : "", el("small", null, "Tippen zum Verdecken"));
+    card.onclick = () => { spyOpen = !spyOpen; spyPick = null; clearTimeout(spyHideT); if (spyOpen) spyHideT = setTimeout(() => { spyOpen = false; spyPick = null; render(); }, 10000); render(); };
+    c.appendChild(card);
+    const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, V.time)); c.appendChild(l);
+    c.appendChild(el("p", "wait", V.starter + " fängt an. Stellt euch reihum Fragen zum Ort."));
+    const r = el("button", "big full", me.ready ? "Abstimmen gewünscht ✓" : "Abstimmen!"); r.setAttribute("aria-pressed", !!me.ready);
+    r.onclick = () => { buzzFeel(); act("spyReady"); }; c.appendChild(r);
+    const want = V.prog.filter(p => p.ready).length, on = V.prog.filter(p => p.online).length;
+    c.appendChild(el("p", "secret", want + " von " + (Math.floor(on / 2) + 1) + " Stimmen für die Abstimmung"));
+    c.appendChild(el("p", "eyebrow", spyOpen && me.spy ? "Ort erraten? Antippen (alles oder nichts!)" : "Mögliche Orte"));
+    c.appendChild(placeGrid(() => spyOpen && me.spy));
+    if (spyOpen && me.spy && spyPick){
+      const b = el("button", "big full", "„" + spyPick + "“ raten"); b.style.setProperty("--c", "var(--bad)");
+      b.onclick = () => { const x = spyPick; spyPick = null; spyOpen = false; buzzFeel(); act("spyGuess", { place:x }); }; c.appendChild(b);
+      c.appendChild(el("p", "secret", "Richtig: +4 für dich. Falsch: alle anderen bekommen +2."));
+    }
+    return;
+  }
+  if (V.phase === "vote"){
+    const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, 60)); c.appendChild(l);
+    c.appendChild(el("p", "result", me.vote ? "Getippt! Du kannst noch wechseln." : "Wer ist der Spion?"));
+    const d = el("div", "vote");
+    V.prog.filter(p => p.id !== V.you.id).forEach((p, i) => {
+      const b = el("button"); b.append(el("b", null, LETTER(i)), p.name); b.setAttribute("aria-pressed", me.vote === p.id);
+      b.onclick = () => { buzzFeel(); act("spyVote", { id:p.id }); }; d.appendChild(b);
+    });
+    c.appendChild(d);
+    const left = V.prog.filter(p => !p.voted).length;
+    c.appendChild(el("p", "secret", left ? "Noch " + left + " am Überlegen …" : "Alle haben getippt!"));
+    return;
+  }
+  if (V.phase === "last"){
+    const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, 30)); c.appendChild(l);
+    if (me.spy){
+      c.appendChild(el("p", "bigteam", "Erwischt!"));
+      c.appendChild(el("p", "result", "Letzte Chance: Welcher Ort ist es? Richtig gibt 3 Punkte."));
+      c.appendChild(placeGrid(() => true));
+      if (spyPick){ const b = el("button", "big full", "„" + spyPick + "“ raten"); b.onclick = () => { const x = spyPick; spyPick = null; buzzFeel(); act("spyGuess", { place:x }); }; c.appendChild(b); }
+    } else {
+      c.appendChild(el("p", "bigteam", V.spyName + " ist der Spion!"));
+      c.appendChild(el("p", "wait", "Jetzt hat " + V.spyName + " noch eine letzte Chance, den Ort zu erraten …"));
+    }
+    return;
+  }
+  const pts = V.roundPts ? V.roundPts[V.you.id] || 0 : 0;
+  const head = { guessOk:"Der Spion hat den Ort erraten!", guessBad:"Der Spion hat sich verraten!", escaped:"Der Spion ist entkommen!",
+                 caught:"Der Spion wurde geschnappt!", lastOk:"Geschnappt, aber den Ort erraten!" }[V.outcome];
+  c.appendChild(el("p", "bigteam", "+" + pts + (pts === 1 ? " Punkt" : " Punkte")));
+  c.appendChild(el("p", "result", head));
+  c.appendChild(el("p", "wait", (V.spyId === V.you.id ? "Du warst der Spion." : "Der Spion war " + V.spyName + ".") + " Der Ort war:"));
+  c.appendChild(el("p", "ans", V.place));
+  if (V.comment) c.appendChild(aiLine(V.comment));
+  c.appendChild(el("p", "secret", "Die ganze Auflösung steht am Fernseher."));
 }
 
 function renderFeed(c){
