@@ -173,6 +173,11 @@ body{padding:18px 28px 24px;min-height:100dvh;display:flex;flex-direction:column
 .hints li{display:flex;gap:14px;align-items:baseline;background:var(--ink);border-radius:var(--r-ctl);padding:12px 16px;font:600 clamp(18px,1.8vw,28px)/1.3 var(--body);opacity:.7}
 .hints li b{font:900 clamp(16px,1.4vw,22px) var(--display);color:var(--gold);flex:none}
 .hints li.new{opacity:1;border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--ink))}
+/* Der Spion */
+.places{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;width:100%;max-width:1200px}
+.places span{background:var(--ink);border:2px solid var(--line);border-radius:var(--r-ctl);padding:9px 12px;font:700 clamp(15px,1.3vw,20px) var(--body);text-align:center}
+.spyname{font:900 clamp(44px,6vw,96px)/1 var(--display);letter-spacing:-.04em;color:var(--bad);margin:0}
+.hq .spyname{font-size:inherit;display:inline}
 .whocat{font:900 clamp(30px,4vw,60px)/1 var(--display);letter-spacing:-.03em;margin:0}
 @media (max-width:900px){ .slf-row{grid-template-columns:1fr} }
 @media (max-width:900px){ .lobby{grid-template-columns:1fr} .join{position:static;transform:none} body{padding:14px 16px 20px} }
@@ -203,6 +208,7 @@ if (!Array.isArray(opts.act.modes) || !opts.act.modes.length) opts.act.modes = [
 if (!opts.bluff || ![5,8,10].includes(opts.bluff.rounds)) opts.bluff = { rounds:8 };
 if (!opts.who || ![5,8,10].includes(opts.who.rounds)) opts.who = { rounds:8, tempo:20 };
 if (![12,20,0].includes(opts.who.tempo)) opts.who.tempo = 20;
+if (!opts.spy || ![3,5,8].includes(opts.spy.rounds) || ![180,300,420].includes(opts.spy.time)) opts.spy = { rounds:5, time:300 };
 const MODE_N = { say:"Erklären", mime:"Pantomime", draw:"Zeichnen" }, MODE_C = { say:"var(--say)", mime:"var(--mime)", draw:"var(--draw)" };
 const board = makeBoard();
 const saveOpts = () => store.set("spieleabend-opts", opts);
@@ -351,11 +357,12 @@ function renderStage(st, inGame){
   else if (V.game === "slf") renderSlf(st);
   else if (V.game === "bluff") renderBluff(st);
   else if (V.game === "who") renderWho(st);
+  else if (V.game === "spy") renderSpy(st);
 }
 
 function renderScores(s){
   if (!V.game) return;
-  if (V.game === "bluff" || V.game === "who"){
+  if (V.game === "bluff" || V.game === "who" || V.game === "spy"){
     const list = V.prog.map((p, i) => ({ ...p, c:PC[i % PC.length], score:V.scores[p.id] || 0 })).sort((a, b) => b.score - a.score);
     list.forEach((p, i) => { const d = el("div", "sc"); d.style.setProperty("--c", p.c); d.append(el("span", "n", (i + 1) + ". " + p.name), el("span", "p", p.score)); s.appendChild(d); });
     return;
@@ -509,6 +516,14 @@ function renderLobby(st){
       box.append(opt("Rätsel", seg([5,8,10], opts.who.rounds, n => n + " Rätsel", n => opts.who.rounds = n)),
                  opt("Tempo", seg([12,20,0], opts.who.tempo, n => n === 12 ? "Schnell, 12 s" : n === 20 ? "Normal, 20 s" : "Per Klick", n => opts.who.tempo = n)));
       note(box, "Bis zu 5 Hinweise, von vage bis eindeutig. Richtig beim 1. Hinweis 5 Punkte, beim 5. noch 1. Nach einem falschen Tipp darf man erst beim nächsten Hinweis wieder raten.");
+    } }));
+  gs.appendChild(gameTile("spy", { title:"Der Spion", tag:"Alle kennen den geheimen Ort, nur einer nicht. Findet den Spion, bevor er den Ort errät!", color:"var(--bad)", need:"ab 3 Personen",
+    summary:[opts.spy.rounds + " Runden", opts.spy.time / 60 + " Min. Fragezeit"].join(" · "),
+    start:() => host("start", { game:"spy", opts:opts.spy }),
+    settings:box => {
+      box.append(opt("Runden", seg([3,5,8], opts.spy.rounds, n => n + " Runden", n => opts.spy.rounds = n)),
+                 opt("Fragezeit", seg([180,300,420], opts.spy.time, n => n / 60 + " Min.", n => opts.spy.time = n)));
+      note(box, "Jeder sieht am Handy den geheimen Ort und seine Rolle, nur der Spion nicht. Ihr stellt euch reihum laut Fragen, danach wird abgestimmt. Spion entlarvt: alle anderen +2, wer auf ihn getippt hat +1 extra. Unerkannt: Spion +4. Der Spion darf jederzeit den Ort raten: richtig +4, falsch bekommen alle anderen +2. Wird er entlarvt, hat er eine letzte Chance auf den Ort (+3).");
     } }));
   side.appendChild(gs);
   L.appendChild(side); st.appendChild(L);
@@ -789,6 +804,67 @@ function renderWho(st){
   st.appendChild(list);
   if (V.comment) st.appendChild(aiLine(V.comment));
   const n = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächstes Rätsel"); n.onclick = () => host("next"); st.appendChild(n);
+}
+
+/* ---------- Der Spion ---------- */
+function renderSpy(st){
+  const ey = el("p", "eyebrow"); ey.append("Der Spion · Runde "); ey.appendChild(el("b", null, (V.round + 1) + " / " + V.total)); st.appendChild(ey);
+  const pc = id => PC[V.prog.findIndex(p => p.id === id) % PC.length];
+  const places = () => { const g = el("div", "places"); V.places.forEach(o => g.appendChild(el("span", null, o))); return g; };
+  if (V.phase === "talk"){
+    st.appendChild(el("p", "huge", "Wer ist der Spion?"));
+    const s = el("p", "hq"); const b = el("b", null, V.starter); const sp = V.prog.find(p => p.name === V.starter); if (sp) b.style.color = pc(sp.id);
+    s.append(b, " fängt an und stellt jemandem eine Frage zum Ort. Wer gefragt wurde, fragt als Nächstes."); st.appendChild(s);
+    st.append(countdown(V.endAt), timebar(V.endAt, V.time));
+    st.appendChild(el("p", "muted", "Einer dieser Orte ist es:"));
+    st.appendChild(places());
+    const want = V.prog.filter(p => p.ready).length, on = V.prog.filter(p => p.online).length;
+    const ch = el("div", "chips");
+    V.prog.forEach(p => { const c = el("span", "chip" + (p.ready ? " done" : "") + (p.online ? "" : " off"), p.name + (p.ready ? " will abstimmen" : "")); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
+    st.appendChild(ch);
+    st.appendChild(el("p", "muted", "Wer einen Verdacht hat, tippt am Handy auf „Abstimmen!“. Ab " + (Math.floor(on / 2) + 1) + " Stimmen geht es los (bisher " + want + ")."));
+    const n = el("button", "btn", "Jetzt abstimmen"); n.onclick = () => host("reveal"); st.appendChild(n);
+    return;
+  }
+  if (V.phase === "vote"){
+    st.appendChild(el("p", "huge", "Abstimmung!"));
+    st.appendChild(el("p", "verdict", "Wer ist der Spion? Tippt am Handy auf euren Verdacht."));
+    st.append(countdown(V.endAt), timebar(V.endAt, 60));
+    const ch = el("div", "chips");
+    V.prog.forEach(p => { const c = el("span", "chip" + (p.voted ? " done" : "") + (p.online ? "" : " off"), p.name + (p.voted ? " ✓" : " …")); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
+    st.appendChild(ch);
+    const n = el("button", "btn", "Auswerten"); n.onclick = () => host("reveal"); st.appendChild(n);
+    return;
+  }
+  if (V.phase === "last"){
+    st.appendChild(el("p", "eyebrow", "Entlarvt!"));
+    st.appendChild(el("p", "spyname", V.spyName));
+    st.appendChild(el("p", "verdict", "… ist der Spion! Letzte Chance: Errät " + V.spyName + " noch den Ort, gibt es 3 Punkte."));
+    st.append(countdown(V.endAt), timebar(V.endAt, 30));
+    st.appendChild(places());
+    const n = el("button", "btn", "Auflösen"); n.onclick = () => host("reveal"); st.appendChild(n);
+    return;
+  }
+  // Auflösung
+  const head = { guessOk:"Der Spion hat den Ort erraten!", guessBad:"Der Spion hat sich verraten!", escaped:"Der Spion ist entkommen!",
+                 caught:"Der Spion wurde geschnappt!", lastOk:"Geschnappt, aber den Ort erraten!" }[V.outcome];
+  st.appendChild(el("p", "eyebrow", head));
+  const sp = el("p", "hq"); sp.append("Der Spion war "); sp.appendChild(el("span", "spyname", V.spyName)); st.appendChild(sp);
+  const a = el("p", "ans", V.place); a.appendChild(el("small", null, "war der geheime Ort")); st.appendChild(a);
+  if (V.guess) st.appendChild(el("p", "verdict", V.spyName + " hat auf „" + V.guess + "“ getippt" + (V.guess === V.place ? ", richtig!" : ", falsch.")));
+  if (V.outcome === "escaped") st.appendChild(el("p", "muted", V.accused ? "Verdächtigt wurde stattdessen " + V.accused + "." : "Die Abstimmung ging unentschieden aus."));
+  const list = el("div", "slf-cells"); list.style.justifyContent = "center";
+  V.prog.slice().sort((x, y) => (V.roundPts[y.id] || 0) - (V.roundPts[x.id] || 0)).forEach(p => {
+    const isSpy = p.id === V.spyId, pts = V.roundPts[p.id] || 0;
+    const c = el("span", "slf-ans " + (isSpy ? "bad" : "ok")); c.style.setProperty("--c", isSpy ? "var(--bad)" : pc(p.id));
+    if (isSpy){ c.style.textDecoration = "none"; c.style.opacity = "1"; }
+    c.append(el("b", null, p.name + ": "), isSpy ? "der Spion" : (p.role || "kam später dazu"), el("span", "pts", pts ? " +" + pts : ""));
+    if (p.voteFor) c.appendChild(el("small", null, "tippte auf " + p.voteFor));
+    list.appendChild(c);
+  });
+  st.appendChild(list);
+  if (V.comment) st.appendChild(aiLine(V.comment));
+  const n = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächste Runde"); n.onclick = () => host("next"); st.appendChild(n);
 }
 
 /* ---------- Ende ---------- */

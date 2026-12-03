@@ -15,7 +15,8 @@ const SCH = load("schaetz.json");                 // [frage, antwort, einheit, k
 const LEO = load("leopardy.json");                // {pool:[{name, lv:[[[q,a,note]]]}], alt:{}}
 const ACT = load("begriffe.json");                 // {say|mime|draw: {1..5: []}}
 const BLF = load("bluff.json");                    // [frage, wahrheit, kategorie, zusatz]
-const WHO = load("werbinich.json");                // [{a, alt:[], cat, h:[5 Hinweise, vage → eindeutig]}]
+const WHO = load("werbinich.json");
+const SPY = load("spion.json");                    // [{o:Ort, r:[Rollen]}]                // [{a, alt:[], cat, h:[5 Hinweise, vage → eindeutig]}]
 const SCH_CATS = [...new Set(SCH.map(q => q[3]))];
 const LEO_VALUES = [100,200,300,400,500,600,700,800];
 const TEAM_NAMES = ["Team Rot","Team Grün","Team Blau","Team Lime"];
@@ -618,11 +619,111 @@ function whoNext(r){
   if (g.round + 1 >= g.order.length){ finish(r); return; }
   whoRound(r);
 }
+/* ---------------- Der Spion (jeder gegen jeden) ----------------
+   Alle kennen denselben Ort, nur der Spion nicht. Fragen stellen, dann wird abgestimmt.
+   Spion entlarvt: alle anderen +2. Wer selbst auf den Spion getippt hat: +1 extra.
+   Entlarvter Spion errät noch den Ort: +3. Spion bleibt unerkannt: +4.
+   Spion errät den Ort schon während der Fragerunde: +4, falsch geraten: alle anderen +2. */
+const SPY_VOTE_MS = 60000, SPY_LAST_MS = 30000, SPY_PLACES = 16;
+const spyP = g => SPY[g.order[g.round]];
+function spyStart(r, o){
+  const n = [3,5,8].includes(+o.rounds) ? +o.rounds : 5;
+  const time = [180,300,420].includes(+o.time) ? +o.time : 300;
+  const order = drawFresh(r, SPY.map((s, i) => i), i => "s|" + SPY[i].o, Math.min(n, SPY.length));
+  r.g = { kind:"spy", order, round:-1, time, scores:{}, spyCount:{}, comment:"" };
+  spyRound(r);
+}
+function spyRound(r){
+  const g = r.g; g.round++;
+  const pool = r.players.filter(p => p.conns > 0).length >= 3 ? r.players.filter(p => p.conns > 0) : r.players;
+  const min = Math.min(...pool.map(p => g.spyCount[p.id] || 0));
+  const spy = pickRand(pool.filter(p => (g.spyCount[p.id] || 0) === min));
+  g.spy = spy.id; g.spyCount[spy.id] = (g.spyCount[spy.id] || 0) + 1;
+  const P = spyP(g), roles = shuffle(P.r.slice());
+  g.roles = {}; r.players.forEach((p, i) => { if (p.id !== g.spy) g.roles[p.id] = roles[i % roles.length]; });
+  const others = shuffle(SPY.map(s => s.o).filter(o => o !== P.o)).slice(0, SPY_PLACES - 1);
+  g.places = [...others, P.o].sort((a, b) => a.localeCompare(b, "de"));
+  g.starter = pickRand(r.players).id;
+  g.ready = {}; g.votes = {}; g.guess = null; g.caught = null; g.outcome = null; g.last = null;
+  g.phase = "talk"; g.comment = "";
+  g.endAt = Date.now() + g.time * 1000; setTimer(r, g.time * 1000, () => spyVote(r));
+}
+// Mehr als die Hälfte will abstimmen: los geht's
+function spyReady(r, p){
+  const g = r.g; if (g.phase !== "talk") return;
+  if (g.ready[p.id]) delete g.ready[p.id]; else g.ready[p.id] = true;
+  spyMaybeVote(r);
+}
+function spyMaybeVote(r){
+  const g = r.g; if (!g || g.kind !== "spy" || g.phase !== "talk") return;
+  const online = r.players.filter(p => p.conns > 0);
+  if (online.length && online.filter(p => g.ready[p.id]).length * 2 > online.length) spyVote(r);
+}
+function spyVote(r){
+  const g = r.g; if (g.phase !== "talk") return;
+  g.phase = "vote"; g.endAt = Date.now() + SPY_VOTE_MS; setTimer(r, SPY_VOTE_MS, () => spyTally(r));
+}
+function spyCast(r, p, target){
+  const g = r.g; if (g.phase !== "vote" || target === p.id || !r.players.some(x => x.id === target)) return;
+  g.votes[p.id] = target; spyMaybeTally(r);
+}
+function spyMaybeTally(r){
+  const g = r.g; if (!g || g.kind !== "spy" || g.phase !== "vote") return;
+  const online = r.players.filter(p => p.conns > 0);
+  if (online.length && online.every(p => g.votes[p.id])) spyTally(r);
+}
+function spyTally(r){
+  const g = r.g; if (g.phase !== "vote") return;
+  clearTimer(r);
+  const cnt = {}; Object.values(g.votes).forEach(t => cnt[t] = (cnt[t] || 0) + 1);
+  const max = Math.max(0, ...Object.values(cnt)), top = Object.keys(cnt).filter(k => cnt[k] === max);
+  g.accused = top.length === 1 ? top[0] : null;
+  g.caught = g.accused === g.spy;
+  if (g.caught && r.players.some(p => p.id === g.spy)){
+    g.phase = "last"; g.endAt = Date.now() + SPY_LAST_MS; setTimer(r, SPY_LAST_MS, () => spyReveal(r, "caught"));
+  } else spyReveal(r, g.caught ? "caught" : "escaped");
+}
+// Der Spion rät den Ort: in der Fragerunde (alles oder nichts) oder als letzte Chance nach dem Entlarven
+function spyGuess(r, p, place){
+  const g = r.g; if (p.id !== g.spy || (g.phase !== "talk" && g.phase !== "last") || !g.places.includes(place)) return;
+  g.guess = place;
+  const ok = place === spyP(g).o;
+  if (g.phase === "talk") spyReveal(r, ok ? "guessOk" : "guessBad");
+  else spyReveal(r, ok ? "lastOk" : "caught");
+}
+function spyReveal(r, outcome){
+  const g = r.g; if (g.phase === "reveal" || g.phase === "end") return;
+  clearTimer(r);
+  const pts = {}, add = (id, n) => pts[id] = (pts[id] || 0) + n;
+  const others = r.players.filter(p => p.id !== g.spy);
+  if (outcome === "guessOk") add(g.spy, 4);
+  else if (outcome === "guessBad") others.forEach(p => add(p.id, 2));
+  else {
+    others.forEach(p => { if (g.votes[p.id] === g.spy) add(p.id, 1); });
+    if (outcome === "escaped") add(g.spy, 4);
+    else { others.forEach(p => add(p.id, 2)); if (outcome === "lastOk") add(g.spy, 3); }
+  }
+  Object.entries(pts).forEach(([id, n]) => g.scores[id] = (g.scores[id] || 0) + n);
+  g.last = pts; g.outcome = outcome; g.phase = "reveal"; g.endAt = null; g.comment = "";
+  const nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
+  const what = { guessOk:"hat den Ort mitten in der Fragerunde erraten und gewinnt die Runde",
+    guessBad:"hat sich verraten, weil er den Ort falsch geraten hat (" + g.guess + ")",
+    escaped:"blieb unerkannt" + (g.accused ? ", stattdessen wurde " + nm(g.accused) + " verdächtigt" : ", die Abstimmung ging unentschieden aus"),
+    caught:"wurde entlarvt" + (g.guess ? " und hat auch den Ort falsch geraten (" + g.guess + ")" : ""),
+    lastOk:"wurde zwar entlarvt, hat aber in letzter Sekunde den Ort erraten" }[outcome];
+  aiComment(r, "Spiel „Der Spion“. Ort: " + spyP(g).o + ". Der Spion war " + nm(g.spy) + " und " + what + ".", t => { if (r.g !== g || g.phase !== "reveal") return false; g.comment = t; });
+}
+function spyNext(r){
+  const g = r.g; if (g.phase !== "reveal") return;
+  if (g.round + 1 >= g.order.length){ finish(r); return; }
+  spyRound(r);
+}
+
 // Wenn alle (die online sind) fertig sind, geht es automatisch weiter. Auch nach einem Verbindungsabbruch prüfen.
-function autoAdvance(r){ schMaybeAuto(r); blfMaybeVote(r); blfMaybeReveal(r); whoMaybeReveal(r); }
+function autoAdvance(r){ schMaybeAuto(r); blfMaybeVote(r); blfMaybeReveal(r); whoMaybeReveal(r); spyMaybeVote(r); spyMaybeTally(r); }
 
 /* ---------------- Spielende ---------------- */
-const SOLO_GAMES = ["slf", "bluff", "who"];
+const SOLO_GAMES = ["slf", "bluff", "who", "spy"];
 function finish(r){
   const g = r.g; clearTimer(r);
   let ranking;
@@ -631,7 +732,7 @@ function finish(r){
   else
     ranking = activeTeams(r).map(t => ({ name:r.teamNames[t], team:t, score:g.teamScores[t] })).sort((a,b) => b.score - a.score);
   g.phase = "end"; g.endAt = null; g.ranking = ranking; g.comment = "";
-  const names = { sch:"Schätz-Duell", leo:"Leopardy", act:"Erklären, Pantomime & Zeichnen", slf:"Stadt-Land-Fluss", bluff:"Bluff-Runde", who:"Wer bin ich?" };
+  const names = { sch:"Schätz-Duell", leo:"Leopardy", act:"Erklären, Pantomime & Zeichnen", slf:"Stadt-Land-Fluss", bluff:"Bluff-Runde", who:"Wer bin ich?", spy:"Der Spion" };
   aiComment(r, "Spielende bei " + names[g.kind] + ". Endstand: " + ranking.map((x, i) => (i + 1) + ". " + x.name + " " + x.score).join(", ") + ". Gratuliere dem Sieger, tröste die Letzten.",
     t => { if (r.g !== g) return false; g.comment = t; });
 }
@@ -720,6 +821,19 @@ function view(r, me, host){
                  locked:!s && g.lock[p.id] === g.hint, guesses: rev ? gs.map(e => ({ text:e.text, ok:e.ok })) : undefined }; }),
       mine: me ? { solved:g.solved[me.id] || null, locked:!g.solved[me.id] && g.lock[me.id] === g.hint,
                    last:(g.guesses[me.id] || []).slice(-1)[0] || null } : null });
+  }
+  if (g.kind === "spy"){
+    const rev = g.phase === "reveal", isSpy = !!me && me.id === g.spy;
+    Object.assign(v, { round:g.round, total:g.order.length, time:g.time, places:g.places, starter:nameOf(g.starter), scores:g.scores,
+      roundPts: rev ? g.last : null, outcome: rev ? g.outcome : null, guess: rev || g.phase === "last" ? g.guess : null,
+      place: rev ? spyP(g).o : null, spyName: rev || g.phase === "last" ? nameOf(g.spy) : null, spyId: rev || g.phase === "last" ? g.spy : null,
+      accused: rev && g.accused ? nameOf(g.accused) : null,
+      prog: r.players.map(p => ({ id:p.id, name:p.name, online:p.conns > 0, ready:!!g.ready[p.id], voted:!!g.votes[p.id],
+        votes: rev ? Object.values(g.votes).filter(t => t === p.id).length : undefined,
+        voteFor: rev && g.votes[p.id] ? nameOf(g.votes[p.id]) : undefined, role: rev ? g.roles[p.id] || null : undefined })),
+      // Geheim: nur das eigene Handy erfährt Ort und Rolle bzw. dass man der Spion ist
+      mine: me ? { spy:isSpy, place:isSpy ? null : spyP(g).o, role:isSpy ? null : g.roles[me.id] || null,
+                   ready:!!g.ready[me.id], vote:g.votes[me.id] || null } : null });
   }
   if (g.kind === "act"){
     const isExp = me && me.id === g.explainer;
@@ -842,6 +956,7 @@ const server = http.createServer(async (req, res) => {
         if (b.game === "sch") schStart(r, b.opts || {});
         else if (b.game === "slf"){ if (!r.players.length) return json(res, 400, { error:"Dafür braucht es mindestens eine Person." }); slfStart(r, b.opts || {}); }
         else if (b.game === "who"){ if (!r.players.length) return json(res, 400, { error:"Dafür braucht es mindestens eine Person." }); whoStart(r, b.opts || {}); }
+        else if (b.game === "spy"){ if (r.players.length < 3) return json(res, 400, { error:"Der Spion braucht mindestens 3 Personen, am besten 4 oder mehr." }); spyStart(r, b.opts || {}); }
         else if (b.game === "bluff"){ if (r.players.length < 2) return json(res, 400, { error:"Die Bluff-Runde braucht mindestens 2 Personen, am besten 3 oder mehr." }); blfStart(r, b.opts || {}); }
         else if (activeTeams(r).length < 2) return json(res, 400, { error:"Dafür braucht es mindestens 2 Teams mit Spielern." });
         else if (b.game === "leo") leoStart(r, b.opts || {});
@@ -850,9 +965,10 @@ const server = http.createServer(async (req, res) => {
       case "lobby":   clearTimer(r); if (g && g.phase === "end") r.lastResult = { kind:k, ranking:g.ranking }; r.g = null; break;
       case "finish":  if (g) finish(r); break;
       case "reveal":  if (k === "bluff"){ if (g.phase === "write") blfVote(r); else blfReveal(r); } if (k === "who") whoReveal(r);
+                      if (k === "spy"){ if (g.phase === "talk") spyVote(r); else if (g.phase === "vote") spyTally(r); else if (g.phase === "last") spyReveal(r, "caught"); }
                       if (k === "sch") schReveal(r); if (k === "leo" && (g.phase === "buzz" || g.phase === "answer")){ clearTimer(r); leoResult(r); } if (k === "leo" && g.phase === "all") leoAllEnd(r); break;
       case "next":    if (k === "sch") schNext(r); if (k === "leo") leoContinue(r); if (k === "act") actNext(r); if (k === "slf") slfNext(r);
-                      if (k === "bluff") blfNext(r); if (k === "who"){ if (g.phase === "hints") whoNextHint(r); else whoNext(r); } break;
+                      if (k === "bluff") blfNext(r); if (k === "who"){ if (g.phase === "hints") whoNextHint(r); else whoNext(r); } if (k === "spy") spyNext(r); break;
       case "strike":  if (k === "bluff") blfStrike(r, +b.id); break;
       case "slfToggle": if (k === "slf") slfToggle(r, String(b.id), +b.ci); break;
       case "slfStop":   if (k === "slf") slfStop(r, null); break;
@@ -885,6 +1001,9 @@ const server = http.createServer(async (req, res) => {
       case "slfAns": if (k === "slf") slfAnswer(r, p, +b.ci, b.text, !!b.draft, b.seq); break;
       case "lie":    if (k === "bluff"){ const err = blfLie(r, p, b.text); if (err) return json(res, 400, { error:err }); } break;
       case "vote":   if (k === "bluff") blfCast(r, p, +b.id); break;
+      case "spyReady": if (k === "spy") spyReady(r, p); break;
+      case "spyVote":  if (k === "spy") spyCast(r, p, String(b.id)); break;
+      case "spyGuess": if (k === "spy") spyGuess(r, p, String(b.place)); break;
       case "whoGuess": if (k === "who") whoGuess(r, p, b.text); break;
       case "buzz":   if (k === "leo") leoBuzz(r, p); break;
       case "answer": if (k === "leo"){ if (g.phase === "all") leoAllAnswer(r, p, b.text); else leoAnswer(r, p, String(b.text || "").slice(0, 120)); } break;

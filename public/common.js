@@ -181,7 +181,7 @@ function mountCanvas(slotId, B){
 }
 
 // Spiele, in denen jeder für sich spielt (Punkte pro Person statt pro Team)
-const isSolo = v => (v.game === "sch" && v.mode === "solo") || ["slf", "bluff", "who"].includes(v.game);
+const isSolo = v => (v.game === "sch" && v.mode === "solo") || ["slf", "bluff", "who", "spy"].includes(v.game);
 const WHO_CAT = { Person:"eine Person", Land:"ein Land", Stadt:"eine Stadt", Tier:"ein Tier", Ding:"ein Ding", Essen:"etwas zum Essen oder Trinken", Bauwerk:"ein Bauwerk", Figur:"eine erfundene Figur" };
 const LETTER = i => String.fromCharCode(65 + i);
 
