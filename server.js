@@ -14,6 +14,8 @@ const load = f => JSON.parse(fs.readFileSync(path.join(ROOT, "data", f), "utf8")
 const SCH = load("schaetz.json");                 // [frage, antwort, einheit, kategorie, zusatz]
 const LEO = load("leopardy.json");                // {pool:[{name, lv:[[[q,a,note]]]}], alt:{}}
 const ACT = load("begriffe.json");                 // {say|mime|draw: {1..5: []}}
+const BLF = load("bluff.json");                    // [frage, wahrheit, kategorie, zusatz]
+const WHO = load("werbinich.json");                // [{a, alt:[], cat, h:[5 Hinweise, vage → eindeutig]}]
 const SCH_CATS = [...new Set(SCH.map(q => q[3]))];
 const LEO_VALUES = [100,200,300,400,500,600,700,800];
 const TEAM_NAMES = ["Team Rot","Team Grün","Team Blau","Team Lime"];
@@ -465,16 +467,171 @@ function slfNext(r){
   slfRound(r);
 }
 
+/* ---------------- Bluff-Runde (jeder gegen jeden) ----------------
+   Alle erfinden eine falsche Antwort, dann tippen alle auf die echte.
+   Echte Antwort gefunden: 2 Punkte. Jeder, der auf die eigene Lüge hereinfällt: 1 Punkt. */
+const BLF_WRITE_MS = 75000, BLF_VOTE_MS = 45000;
+const blfNice = t => { t = String(t || "").replace(/\s+/g, " ").trim().replace(/[.!]+$/, ""); return t.charAt(0).toUpperCase() + t.slice(1); };
+const blfQ = g => BLF[g.order[g.round]];
+function blfStart(r, o){
+  const n = [5,8,10].includes(+o.rounds) ? +o.rounds : 8;
+  const order = drawFresh(r, BLF.map((q, i) => i), i => "b|" + BLF[i][0], Math.min(n, BLF.length));
+  r.g = { kind:"bluff", order, round:-1, scores:{}, comment:"" };
+  blfRound(r);
+}
+function blfRound(r){
+  const g = r.g; g.round++;
+  g.lies = {}; g.votes = {}; g.opts = null; g.last = null; g.phase = "write"; g.comment = "";
+  g.endAt = Date.now() + BLF_WRITE_MS; setTimer(r, BLF_WRITE_MS, () => blfVote(r));
+}
+// Gibt eine Fehlermeldung für den Spieler zurück oder null
+function blfLie(r, p, text){
+  const g = r.g; if (g.phase !== "write") return null;
+  const t = blfNice(String(text || "").slice(0, 100)).slice(0, 80);
+  if (!t) return "Bitte eine Antwort eingeben.";
+  const a = blfQ(g)[1];
+  if (isCorrect(t, a) || slfNorm(t) === slfNorm(a)) return "Das ist (fast) die richtige Antwort! Denk dir etwas Falsches aus.";
+  g.lies[p.id] = t; blfMaybeVote(r); return null;
+}
+function blfMaybeVote(r){
+  const g = r.g; if (!g || g.kind !== "bluff" || g.phase !== "write") return;
+  const online = r.players.filter(p => p.conns > 0);
+  if (online.length >= 2 && online.every(p => g.lies[p.id])) blfVote(r);
+}
+function blfVote(r){
+  const g = r.g; if (g.phase !== "write") return;
+  clearTimer(r);
+  const groups = new Map();   // gleiche Lügen zusammenlegen, beide Autoren punkten
+  Object.entries(g.lies).forEach(([pid, t]) => {
+    if (!r.players.some(p => p.id === pid)) return;
+    const k = slfNorm(t); if (!groups.has(k)) groups.set(k, { text:t, truth:false, by:[] }); groups.get(k).by.push(pid);
+  });
+  g.opts = shuffle([{ text:blfNice(blfQ(g)[1]), truth:true, by:[] }, ...groups.values()]).map((o, i) => ({ ...o, id:i }));
+  if (g.opts.length < 2){ blfReveal(r); return; }
+  g.phase = "vote"; g.endAt = Date.now() + BLF_VOTE_MS; setTimer(r, BLF_VOTE_MS, () => blfReveal(r));
+}
+function blfCast(r, p, oid){
+  const g = r.g; if (g.phase !== "vote") return;
+  const o = g.opts.find(x => x.id === oid); if (!o || o.by.includes(p.id)) return;
+  g.votes[p.id] = oid; blfMaybeReveal(r);
+}
+function blfMaybeReveal(r){
+  const g = r.g; if (!g || g.kind !== "bluff" || g.phase !== "vote") return;
+  const online = r.players.filter(p => p.conns > 0);
+  if (online.length && online.every(p => g.votes[p.id] != null)) blfReveal(r);
+}
+// Host streicht eine unpassende Lüge (nur in der Abstimmung, da sind die Texte ohnehin sichtbar)
+function blfStrike(r, oid){
+  const g = r.g; if (g.phase !== "vote") return;
+  const o = g.opts.find(x => x.id === oid); if (!o || o.truth) return;
+  g.opts = g.opts.filter(x => x !== o);
+  Object.keys(g.votes).forEach(k => { if (g.votes[k] === oid) delete g.votes[k]; });
+}
+function blfReveal(r){
+  const g = r.g; if (g.phase !== "write" && g.phase !== "vote") return;
+  clearTimer(r);
+  if (!g.opts) g.opts = [{ text:blfNice(blfQ(g)[1]), truth:true, by:[], id:0 }];
+  const pts = {}, add = (id, n) => pts[id] = (pts[id] || 0) + n;
+  Object.entries(g.votes).forEach(([pid, oid]) => {
+    const o = g.opts.find(x => x.id === oid); if (!o) return;
+    if (o.truth) add(pid, 2); else o.by.forEach(a => { if (a !== pid) add(a, 1); });
+  });
+  Object.entries(pts).forEach(([id, n]) => g.scores[id] = (g.scores[id] || 0) + n);
+  g.last = pts; g.phase = "reveal"; g.endAt = null; g.comment = "";
+  const nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
+  const fell = o => Object.keys(g.votes).filter(k => g.votes[k] === o.id).map(nm);
+  const [q, a] = blfQ(g);
+  if (Object.keys(g.votes).length) aiComment(r, "Bluff-Runde. Frage: " + q + " Echte Antwort: " + a + ". " +
+    g.opts.filter(o => !o.truth).map(o => "Erfundene Antwort von " + o.by.map(nm).join(" und ") + ": „" + o.text + "“, reingefallen: " + (fell(o).join(", ") || "niemand")).join(". ") +
+    ". Die echte Antwort gefunden: " + (fell(g.opts.find(o => o.truth)).join(", ") || "niemand") + ".", t => { if (r.g !== g || g.phase !== "reveal") return false; g.comment = t; });
+}
+function blfNext(r){
+  const g = r.g; if (g.phase !== "reveal") return;
+  if (g.round + 1 >= g.order.length){ finish(r); return; }
+  blfRound(r);
+}
+
+/* ---------------- Wer bin ich? (jeder gegen jeden) ----------------
+   Bis zu 5 Hinweise nacheinander, von vage bis eindeutig. Richtig beim 1. Hinweis 5 Punkte, beim 5. noch 1.
+   Nach einem falschen Tipp darf man erst beim nächsten Hinweis wieder raten. */
+const WHO_PTS = [5,4,3,2,1];
+const whoW = g => WHO[g.order[g.round]];
+function whoStart(r, o){
+  const n = [5,8,10].includes(+o.rounds) ? +o.rounds : 8;
+  const tempo = [12,20,0].includes(+o.tempo) ? +o.tempo : 20;
+  const order = drawFresh(r, WHO.map((w, i) => i), i => "w|" + WHO[i].a, Math.min(n, WHO.length));
+  r.g = { kind:"who", order, round:-1, tempo, scores:{}, comment:"" };
+  whoRound(r);
+}
+function whoRound(r){
+  const g = r.g; g.round++;
+  g.hint = 0; g.solved = {}; g.lock = {}; g.guesses = {}; g.phase = "hints"; g.comment = "";
+  whoTimer(r);
+}
+function whoTimer(r){
+  const g = r.g;
+  if (!g.tempo){ clearTimer(r); g.endAt = null; return; }      // ohne Zeit: der Host schaltet weiter
+  g.endAt = Date.now() + g.tempo * 1000; setTimer(r, g.tempo * 1000, () => whoNextHint(r));
+}
+function whoNextHint(r){
+  const g = r.g; if (g.phase !== "hints") return;
+  if (g.hint >= WHO_PTS.length - 1){ whoReveal(r); return; }
+  g.hint++; whoTimer(r); whoMaybeReveal(r);
+}
+function whoGuess(r, p, text){
+  const g = r.g; if (g.phase !== "hints" || g.solved[p.id] || g.lock[p.id] === g.hint) return;
+  text = String(text || "").replace(/\s+/g, " ").trim().slice(0, 60); if (!text) return;
+  const W = whoW(g), h = g.hint, round = g.round;
+  const e = { text, h, ok:null, pend:false }; (g.guesses[p.id] = g.guesses[p.id] || []).push(e);
+  g.lock[p.id] = h;
+  const done = ok => {
+    e.pend = false; e.ok = ok;
+    if (ok && !g.solved[p.id]){ g.solved[p.id] = { h, pts:WHO_PTS[h] }; g.scores[p.id] = (g.scores[p.id] || 0) + WHO_PTS[h]; }
+    whoMaybeReveal(r);
+  };
+  if (isCorrect(text, W.a, W.alt)) return done(true);
+  if (!aiOn(r)) return done(false);
+  // Tippfehler-Check sagt nein: die KI darf noch auf andere Schreibweisen und Namen prüfen
+  e.pend = true; let fired = false;
+  const fin = res => { if (fired) return; fired = true; if (r.g !== g || g.round !== round) return; done(!!(res && res.ok)); broadcast(r); };
+  setTimeout(() => fin(null), 7000);
+  guessChecker.check("who|" + hk(W.a) + "|" + slfNorm(text), { frage:"Wer oder was bin ich? (" + W.cat + ")", loesung:W.a, eingabe:text }, fin);
+}
+function whoMaybeReveal(r){
+  const g = r.g; if (!g || g.kind !== "who" || g.phase !== "hints") return;
+  const online = r.players.filter(p => p.conns > 0); if (!online.length) return;
+  const pend = online.some(p => (g.guesses[p.id] || []).some(e => e.pend));
+  const last = g.hint >= WHO_PTS.length - 1;
+  if (!pend && online.every(p => g.solved[p.id] || (last && g.lock[p.id] === g.hint))) whoReveal(r);
+}
+function whoReveal(r){
+  const g = r.g; if (g.phase !== "hints") return;
+  clearTimer(r); g.phase = "reveal"; g.endAt = null; g.comment = "";
+  const W = whoW(g), nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
+  const solved = Object.entries(g.solved).sort((x, y) => x[1].h - y[1].h);
+  const wrong = Object.entries(g.guesses).flatMap(([id, l]) => l.filter(e => e.ok === false).map(e => nm(id) + ": „" + e.text + "“"));
+  aiComment(r, "Wer bin ich? Lösung: " + W.a + ". " + (solved.length ? "Erraten haben es: " + solved.map(([id, s]) => nm(id) + " beim " + (s.h + 1) + ". Hinweis").join(", ") + "." : "Keiner hat es erraten.") +
+    (wrong.length ? " Falsche Tipps: " + wrong.slice(0, 8).join(", ") + "." : ""), t => { if (r.g !== g || g.phase !== "reveal") return false; g.comment = t; });
+}
+function whoNext(r){
+  const g = r.g; if (g.phase !== "reveal") return;
+  if (g.round + 1 >= g.order.length){ finish(r); return; }
+  whoRound(r);
+}
+// Wenn alle (die online sind) fertig sind, geht es automatisch weiter. Auch nach einem Verbindungsabbruch prüfen.
+function autoAdvance(r){ schMaybeAuto(r); blfMaybeVote(r); blfMaybeReveal(r); whoMaybeReveal(r); }
+
 /* ---------------- Spielende ---------------- */
+const SOLO_GAMES = ["slf", "bluff", "who"];
 function finish(r){
   const g = r.g; clearTimer(r);
   let ranking;
-  if ((g.kind === "sch" && g.mode === "solo") || g.kind === "slf")
+  if ((g.kind === "sch" && g.mode === "solo") || SOLO_GAMES.includes(g.kind))
     ranking = r.players.map(p => ({ name:p.name, team:p.team, score:g.scores[p.id] || 0 })).sort((a,b) => b.score - a.score);
   else
     ranking = activeTeams(r).map(t => ({ name:r.teamNames[t], team:t, score:g.teamScores[t] })).sort((a,b) => b.score - a.score);
   g.phase = "end"; g.endAt = null; g.ranking = ranking; g.comment = "";
-  const names = { sch:"Schätz-Duell", leo:"Leopardy", act:"Erklären, Pantomime & Zeichnen", slf:"Stadt-Land-Fluss" };
+  const names = { sch:"Schätz-Duell", leo:"Leopardy", act:"Erklären, Pantomime & Zeichnen", slf:"Stadt-Land-Fluss", bluff:"Bluff-Runde", who:"Wer bin ich?" };
   aiComment(r, "Spielende bei " + names[g.kind] + ". Endstand: " + ranking.map((x, i) => (i + 1) + ". " + x.name + " " + x.score).join(", ") + ". Gratuliere dem Sieger, tröste die Letzten.",
     t => { if (r.g !== g) return false; g.comment = t; });
 }
@@ -542,6 +699,27 @@ function view(r, me, host){
         ok:row.filter(e => e && e.st === "ok").length, filled:row.filter(Boolean).length }; }),
       table: review ? g.cats.map((c, ci) => r.players.map(p => { const e = (g.ans[p.id] || [])[ci];
         return { id:p.id, name:p.name, t:e ? e.t : "", st:e ? e.st : "empty", hint:e ? e.hint : "", by:e ? e.by : "", pts:(sc.pts[p.id] || [])[ci] || 0 }; })) : null });
+  }
+  if (g.kind === "bluff"){
+    const [q, a, cat, note] = blfQ(g), rev = g.phase === "reveal";
+    const voters = o => Object.keys(g.votes).filter(k => g.votes[k] === o.id).map(nameOf);
+    Object.assign(v, { round:g.round, total:g.order.length, q, cat:cat || "", scores:g.scores, roundPts: rev ? g.last : null,
+      truth: rev ? blfNice(a) : null, note: rev ? (note || "") : null,
+      myLie: me ? g.lies[me.id] || null : null, myVote: me ? (g.votes[me.id] ?? null) : null,
+      prog: r.players.map(p => ({ id:p.id, name:p.name, online:p.conns > 0, wrote:!!g.lies[p.id], voted:g.votes[p.id] != null })),
+      // Wer was geschrieben hat und welche die echte ist, erst bei der Auflösung
+      opts: g.opts && g.phase !== "write" ? g.opts.map(o => ({ id:o.id, text:o.text, mine: !!me && o.by.includes(me.id),
+        truth: rev ? o.truth : undefined, by: rev ? o.by.map(nameOf) : undefined, voters: rev ? voters(o) : undefined })) : null });
+  }
+  if (g.kind === "who"){
+    const W = whoW(g), rev = g.phase === "reveal";
+    Object.assign(v, { round:g.round, total:g.order.length, cat:W.cat, hints:W.h.slice(0, rev ? W.h.length : g.hint + 1), hint:g.hint,
+      pts:WHO_PTS[g.hint], tempo:g.tempo, scores:g.scores, answer: rev ? W.a : null,
+      prog: r.players.map(p => { const s = g.solved[p.id], gs = g.guesses[p.id] || [];
+        return { id:p.id, name:p.name, online:p.conns > 0, solved:!!s, pts:s ? s.pts : 0, at:s ? s.h + 1 : null,
+                 locked:!s && g.lock[p.id] === g.hint, guesses: rev ? gs.map(e => ({ text:e.text, ok:e.ok })) : undefined }; }),
+      mine: me ? { solved:g.solved[me.id] || null, locked:!g.solved[me.id] && g.lock[me.id] === g.hint,
+                   last:(g.guesses[me.id] || []).slice(-1)[0] || null } : null });
   }
   if (g.kind === "act"){
     const isExp = me && me.id === g.explainer;
@@ -630,7 +808,7 @@ const server = http.createServer(async (req, res) => {
     req.on("close", () => {
       r.clients.delete(c);
       const p2 = r.players.find(x => x.token === token); if (p2) p2.conns = Math.max(0, p2.conns - 1);
-      setTimeout(() => { schMaybeAuto(r); broadcast(r); }, 50);
+      setTimeout(() => { autoAdvance(r); broadcast(r); }, 50);
     });
     return;
   }
@@ -663,14 +841,19 @@ const server = http.createServer(async (req, res) => {
       case "start":
         if (b.game === "sch") schStart(r, b.opts || {});
         else if (b.game === "slf"){ if (!r.players.length) return json(res, 400, { error:"Dafür braucht es mindestens eine Person." }); slfStart(r, b.opts || {}); }
+        else if (b.game === "who"){ if (!r.players.length) return json(res, 400, { error:"Dafür braucht es mindestens eine Person." }); whoStart(r, b.opts || {}); }
+        else if (b.game === "bluff"){ if (r.players.length < 2) return json(res, 400, { error:"Die Bluff-Runde braucht mindestens 2 Personen, am besten 3 oder mehr." }); blfStart(r, b.opts || {}); }
         else if (activeTeams(r).length < 2) return json(res, 400, { error:"Dafür braucht es mindestens 2 Teams mit Spielern." });
         else if (b.game === "leo") leoStart(r, b.opts || {});
         else if (b.game === "act") actStart(r, b.opts || {});
         break;
       case "lobby":   clearTimer(r); if (g && g.phase === "end") r.lastResult = { kind:k, ranking:g.ranking }; r.g = null; break;
       case "finish":  if (g) finish(r); break;
-      case "reveal":  if (k === "sch") schReveal(r); if (k === "leo" && (g.phase === "buzz" || g.phase === "answer")){ clearTimer(r); leoResult(r); } if (k === "leo" && g.phase === "all") leoAllEnd(r); break;
-      case "next":    if (k === "sch") schNext(r); if (k === "leo") leoContinue(r); if (k === "act") actNext(r); if (k === "slf") slfNext(r); break;
+      case "reveal":  if (k === "bluff"){ if (g.phase === "write") blfVote(r); else blfReveal(r); } if (k === "who") whoReveal(r);
+                      if (k === "sch") schReveal(r); if (k === "leo" && (g.phase === "buzz" || g.phase === "answer")){ clearTimer(r); leoResult(r); } if (k === "leo" && g.phase === "all") leoAllEnd(r); break;
+      case "next":    if (k === "sch") schNext(r); if (k === "leo") leoContinue(r); if (k === "act") actNext(r); if (k === "slf") slfNext(r);
+                      if (k === "bluff") blfNext(r); if (k === "who"){ if (g.phase === "hints") whoNextHint(r); else whoNext(r); } break;
+      case "strike":  if (k === "bluff") blfStrike(r, +b.id); break;
       case "slfToggle": if (k === "slf") slfToggle(r, String(b.id), +b.ci); break;
       case "slfStop":   if (k === "slf") slfStop(r, null); break;
       case "ai":        r.ai = !!b.on; break;
@@ -700,6 +883,9 @@ const server = http.createServer(async (req, res) => {
       }
       case "pick":   if (k === "leo" && p.team === g.turn) leoPick(r, +b.ci, +b.lv); break;
       case "slfAns": if (k === "slf") slfAnswer(r, p, +b.ci, b.text, !!b.draft, b.seq); break;
+      case "lie":    if (k === "bluff"){ const err = blfLie(r, p, b.text); if (err) return json(res, 400, { error:err }); } break;
+      case "vote":   if (k === "bluff") blfCast(r, p, +b.id); break;
+      case "whoGuess": if (k === "who") whoGuess(r, p, b.text); break;
       case "buzz":   if (k === "leo") leoBuzz(r, p); break;
       case "answer": if (k === "leo"){ if (g.phase === "all") leoAllAnswer(r, p, b.text); else leoAnswer(r, p, String(b.text || "").slice(0, 120)); } break;
       case "claim":  if (k === "act" && g.phase === "who" && p.team === g.turn){ g.explainer = p.id; g.phase = "choose"; } break;

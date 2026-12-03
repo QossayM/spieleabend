@@ -180,5 +180,10 @@ function mountCanvas(slotId, B){
   w.appendChild(B.cv); requestAnimationFrame(B.fit);
 }
 
+// Spiele, in denen jeder für sich spielt (Punkte pro Person statt pro Team)
+const isSolo = v => (v.game === "sch" && v.mode === "solo") || ["slf", "bluff", "who"].includes(v.game);
+const WHO_CAT = { Person:"eine Person", Land:"ein Land", Stadt:"eine Stadt", Tier:"ein Tier", Ding:"ein Ding", Essen:"etwas zum Essen oder Trinken", Bauwerk:"ein Bauwerk", Figur:"eine erfundene Figur" };
+const LETTER = i => String.fromCharCode(65 + i);
+
 /* KI-Moderator-Satz, falls die KI etwas zur Situation gesagt hat */
 function aiLine(text){ const p = el("p", "aicomment"); p.append(el("span", "ai-tag", "KI-Moderator"), " " + text); return p; }
