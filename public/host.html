@@ -156,6 +156,24 @@ body{padding:18px 28px 24px;min-height:100dvh;display:flex;flex-direction:column
 .slf-ans.bad .pts{color:var(--bad)}
 .slf-ans small{flex-basis:100%;font-size:12px;text-decoration:none;color:var(--muted)}
 .slf-ans.empty{opacity:.4;border:2px dashed var(--line);background:transparent}
+/* Bluff-Runde: Antwortkarten */
+.bopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;width:100%;max-width:1200px;text-align:left}
+.bopt{display:flex;gap:14px;align-items:flex-start;background:var(--ink);border:2px solid var(--line);border-radius:var(--r-panel);padding:14px 16px;min-width:0}
+.bopt .let{flex:none;font:900 26px/1 var(--display);color:var(--ink);background:var(--gold);border-radius:10px;padding:6px 10px 8px}
+.bopt .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.bopt .t{font:700 clamp(18px,1.7vw,26px)/1.25 var(--body);overflow-wrap:anywhere}
+.bopt .who{font-size:15px;font-weight:700;color:var(--muted)}
+.bopt .x{flex:none;border:0;background:transparent;color:var(--muted);font-size:22px;line-height:1;padding:2px 6px;border-radius:8px}
+.bopt .x:hover{background:var(--bad);color:var(--fg)}
+.bopt.truth{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--ink))}
+.bopt.truth .let{background:var(--ok)}
+.bopt .tag{align-self:flex-start;font:800 13px var(--display);color:var(--ink);background:var(--ok);padding:3px 8px;border-radius:7px}
+/* Wer bin ich: Hinweise */
+.hints{display:flex;flex-direction:column;gap:10px;width:100%;max-width:980px;text-align:left;margin:0;padding:0;list-style:none}
+.hints li{display:flex;gap:14px;align-items:baseline;background:var(--ink);border-radius:var(--r-ctl);padding:12px 16px;font:600 clamp(18px,1.8vw,28px)/1.3 var(--body);opacity:.7}
+.hints li b{font:900 clamp(16px,1.4vw,22px) var(--display);color:var(--gold);flex:none}
+.hints li.new{opacity:1;border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--ink))}
+.whocat{font:900 clamp(30px,4vw,60px)/1 var(--display);letter-spacing:-.03em;margin:0}
 @media (max-width:900px){ .slf-row{grid-template-columns:1fr} }
 @media (max-width:900px){ .lobby{grid-template-columns:1fr} .join{position:static;transform:none} body{padding:14px 16px 20px} }
 </style>
@@ -182,6 +200,9 @@ if (![20,30,40,50].includes(opts.act.goal)) opts.act.goal = 30;
 if (opts.act.all !== "aus") opts.act.all = "an";
 if (!opts.slf || ![3,5,8].includes(opts.slf.rounds)) opts.slf = { rounds:5 };
 if (!Array.isArray(opts.act.modes) || !opts.act.modes.length) opts.act.modes = ["say","mime","draw"];
+if (!opts.bluff || ![5,8,10].includes(opts.bluff.rounds)) opts.bluff = { rounds:8 };
+if (!opts.who || ![5,8,10].includes(opts.who.rounds)) opts.who = { rounds:8, tempo:20 };
+if (![12,20,0].includes(opts.who.tempo)) opts.who.tempo = 20;
 const MODE_N = { say:"Erklären", mime:"Pantomime", draw:"Zeichnen" }, MODE_C = { say:"var(--say)", mime:"var(--mime)", draw:"var(--draw)" };
 const board = makeBoard();
 const saveOpts = () => store.set("spieleabend-opts", opts);
@@ -295,7 +316,7 @@ function render(){
   patchInto($("miniqr"), mq => { mq.hidden = !inGame;
     if (inGame){ const d = el("div", "q"); d.appendChild(qrImg(joinUrl(), 3)); mq.append(d, el("span", null, "Später dazukommen? Scannen.")); } });
   patchInto($("topBtns"), tb => renderTop(tb, inGame));
-  const live = $("stage"), pk = [V.game, V.phase, V.round, V.cur && [V.cur.q, V.cur.ci, V.cur.lv].join("/"), V.explainer, V.turn].join("|");
+  const live = $("stage"), pk = [V.game, V.phase, V.round, V.cur && [V.cur.q, V.cur.ci, V.cur.lv].join("/"), V.explainer, V.turn, V.hint].join("|");
   patchInto(live, st => { st.className = "stage"; renderStage(st, inGame); });
   if (pk !== lastPhase){ lastPhase = pk; live.classList.remove("enter"); void live.offsetWidth; live.classList.add("enter"); clearTimeout(render.t); render.t = setTimeout(() => live.classList.remove("enter"), 700); }
   patchInto($("scores"), renderScores);
@@ -328,10 +349,17 @@ function renderStage(st, inGame){
   else if (V.game === "leo") renderLeo(st);
   else if (V.game === "act") renderAct(st);
   else if (V.game === "slf") renderSlf(st);
+  else if (V.game === "bluff") renderBluff(st);
+  else if (V.game === "who") renderWho(st);
 }
 
 function renderScores(s){
   if (!V.game) return;
+  if (V.game === "bluff" || V.game === "who"){
+    const list = V.prog.map((p, i) => ({ ...p, c:PC[i % PC.length], score:V.scores[p.id] || 0 })).sort((a, b) => b.score - a.score);
+    list.forEach((p, i) => { const d = el("div", "sc"); d.style.setProperty("--c", p.c); d.append(el("span", "n", (i + 1) + ". " + p.name), el("span", "p", p.score)); s.appendChild(d); });
+    return;
+  }
   if (V.game === "slf"){
     const list = V.prog.map((p, i) => ({ ...p, c:PC[i % PC.length], score:(V.scores[p.id] || 0) + (V.roundPts ? V.roundPts[p.id] || 0 : 0) })).sort((a, b) => b.score - a.score);
     list.forEach((p, i) => { const d = el("div", "sc"); d.style.setProperty("--c", p.c); d.append(el("span", "n", (i + 1) + ". " + p.name), el("span", "p", p.score)); s.appendChild(d); });
@@ -434,7 +462,7 @@ function renderLobby(st){
       const oc = opt("Kategorien", cats); oc.classList.add("wide"); box.appendChild(oc);
     } }));
 
-  gs.appendChild(gameTile("leo", { title:"Leopardy", tag:"Feld wählen, alle Teams antworten gleichzeitig. 6 von 12 Themen pro Spiel.", color:"var(--t2)", need:"2+ Teams",
+  gs.appendChild(gameTile("leo", { title:"Leopardy", tag:"Feld wählen, alle Teams antworten gleichzeitig. 6 von 18 Themen pro Spiel.", color:"var(--t2)", need:"2+ Teams",
     summary:[opts.leo.input === "tippen" ? "Eintippen" : "Rausrufen", opts.leo.board === "kurz" ? "24 Felder" : "48 Felder"].join(" · "),
     start:() => host("start", { game:"leo", opts:opts.leo }),
     settings:box => {
@@ -465,6 +493,22 @@ function renderLobby(st){
     settings:box => {
       box.append(opt("Runden", seg([3,5,8], opts.slf.rounds, n => n + " Runden", n => opts.slf.rounds = n)));
       note(box, "Wer als Erstes alle 5 Kategorien richtig hat, stoppt die Runde für alle. Wertung: einzige gültige Antwort 20, eigene 10, doppelte 5.");
+    } }));
+  gs.appendChild(gameTile("bluff", { title:"Bluff-Runde", tag:"Alle erfinden eine falsche Antwort, dann wird getippt: Welche ist die echte?", color:"var(--t0)", need:"ab 2 Personen",
+    summary:[opts.bluff.rounds + " Fragen", "jeder gegen jeden"].join(" · "),
+    start:() => host("start", { game:"bluff", opts:opts.bluff }),
+    settings:box => {
+      box.append(opt("Fragen", seg([5,8,10], opts.bluff.rounds, n => n + " Fragen", n => opts.bluff.rounds = n)));
+      note(box, "Erst schreibt jeder eine glaubwürdige falsche Antwort, dann tippen alle auf die echte. Echte gefunden: 2 Punkte. Für jeden, der auf deine Lüge hereinfällt: 1 Punkt. Macht mit 3 oder mehr Leuten am meisten Spaß.");
+    } }));
+
+  gs.appendChild(gameTile("who", { title:"Wer bin ich?", tag:"Hinweis für Hinweis: Wer zuerst errät, wer oder was gemeint ist, holt die meisten Punkte.", color:"var(--t3)", need:"ab 1 Person",
+    summary:[opts.who.rounds + " Rätsel", opts.who.tempo ? opts.who.tempo + " s pro Hinweis" : "Hinweise per Klick"].join(" · "),
+    start:() => host("start", { game:"who", opts:opts.who }),
+    settings:box => {
+      box.append(opt("Rätsel", seg([5,8,10], opts.who.rounds, n => n + " Rätsel", n => opts.who.rounds = n)),
+                 opt("Tempo", seg([12,20,0], opts.who.tempo, n => n === 12 ? "Schnell, 12 s" : n === 20 ? "Normal, 20 s" : "Per Klick", n => opts.who.tempo = n)));
+      note(box, "Bis zu 5 Hinweise, von vage bis eindeutig. Richtig beim 1. Hinweis 5 Punkte, beim 5. noch 1. Nach einem falschen Tipp darf man erst beim nächsten Hinweis wieder raten.");
     } }));
   side.appendChild(gs);
   L.appendChild(side); st.appendChild(L);
@@ -661,6 +705,92 @@ function renderAct(st){
   }
 }
 
+/* ---------- Bluff-Runde ---------- */
+function renderBluff(st){
+  const ey = el("p", "eyebrow"); ey.append((V.cat ? V.cat + " · " : "") + "Bluff-Runde · Frage "); ey.appendChild(el("b", null, (V.round + 1) + " / " + V.total)); st.appendChild(ey);
+  st.appendChild(el("p", "hq", V.q));
+  const pc = id => PC[V.prog.findIndex(p => p.id === id) % PC.length];
+  if (V.phase === "write"){
+    st.appendChild(el("p", "verdict", "Denkt euch eine glaubwürdige falsche Antwort aus!"));
+    st.append(countdown(V.endAt), timebar(V.endAt, 75));
+    const ch = el("div", "chips");
+    V.prog.forEach(p => { const c = el("span", "chip" + (p.wrote ? " done" : "") + (p.online ? "" : " off"), p.name + (p.wrote ? " ✓" : " schreibt …")); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
+    st.appendChild(ch);
+    const n = V.prog.filter(p => p.wrote).length;
+    const b = el("button", "btn", "Jetzt abstimmen (" + n + (n === 1 ? " Lüge)" : " Lügen)")); b.onclick = () => host("reveal"); st.appendChild(b);
+    return;
+  }
+  if (V.phase === "vote"){
+    st.appendChild(el("p", "verdict", "Welche Antwort ist die echte? Tippt am Handy!"));
+    const g = el("div", "bopts");
+    V.opts.forEach((o, i) => {
+      const d = el("div", "bopt"); const tx = el("div", "txt"); tx.appendChild(el("span", "t", o.text));
+      d.append(el("span", "let", LETTER(i)), tx);
+      const x = el("button", "x", "×"); x.title = "Diese Antwort streichen (z. B. wenn sie unpassend ist)"; x.onclick = () => host("strike", { id:o.id }); d.appendChild(x);
+      g.appendChild(d);
+    });
+    st.appendChild(g);
+    st.append(countdown(V.endAt), timebar(V.endAt, 45));
+    const ch = el("div", "chips");
+    V.prog.forEach(p => { const c = el("span", "chip" + (p.voted ? " done" : "") + (p.online ? "" : " off"), p.name + (p.voted ? " ✓" : " …")); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
+    st.appendChild(ch);
+    const b = el("button", "btn", "Auflösen"); b.onclick = () => host("reveal"); st.appendChild(b);
+    return;
+  }
+  // Auflösung: erst die Lügen mit ihren Opfern, die echte Antwort zum Schluss
+  const g = el("div", "bopts");
+  V.opts.slice().sort((a, b) => a.truth - b.truth || b.voters.length - a.voters.length).forEach(o => {
+    const d = el("div", "bopt" + (o.truth ? " truth" : "")); const tx = el("div", "txt");
+    if (o.truth) tx.appendChild(el("span", "tag", "Die echte Antwort"));
+    tx.appendChild(el("span", "t", o.text));
+    tx.appendChild(el("span", "who", o.truth ? (o.voters.length ? "Gefunden von " + o.voters.join(", ") + " (+2)" : "Keiner hat sie gefunden") :
+      "Erfunden von " + o.by.join(" & ") + " · " + (o.voters.length ? "reingefallen: " + o.voters.join(", ") + " (+" + o.voters.length + ")" : "keiner ist reingefallen")));
+    d.appendChild(tx); g.appendChild(d);
+  });
+  st.appendChild(g);
+  if (V.note) st.appendChild(el("p", "muted", V.note));
+  const best = Object.entries(V.roundPts || {}).sort((a, b) => b[1] - a[1]);
+  if (best.length){ const nm = id => (V.prog.find(p => p.id === id) || {}).name || "?";
+    const top = best.filter(x => x[1] === best[0][1]).map(x => nm(x[0]));
+    st.appendChild(el("p", "verdict", top.join(" & ") + " " + (top.length > 1 ? "holen" : "holt") + " +" + best[0][1])); }
+  if (V.comment) st.appendChild(aiLine(V.comment));
+  const n = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächste Frage"); n.onclick = () => host("next"); st.appendChild(n);
+}
+
+/* ---------- Wer bin ich? ---------- */
+function renderWho(st){
+  const ey = el("p", "eyebrow"); ey.append("Wer bin ich? · Rätsel "); ey.appendChild(el("b", null, (V.round + 1) + " / " + V.total)); st.appendChild(ey);
+  const pc = id => PC[V.prog.findIndex(p => p.id === id) % PC.length];
+  if (V.phase === "hints") st.appendChild(el("p", "whocat", "Ich bin " + (WHO_CAT[V.cat] || "…")));
+  else { const a = el("p", "ans", V.answer); a.appendChild(el("small", null, WHO_CAT[V.cat] ? "war " + WHO_CAT[V.cat] : "")); st.appendChild(a); }
+  const ol = el("ol", "hints");
+  V.hints.forEach((h, i) => { const li = el("li", V.phase === "hints" && i === V.hints.length - 1 ? "new" : ""); li.append(el("b", null, (i + 1) + "."), h); ol.appendChild(li); });
+  st.appendChild(ol);
+  if (V.phase === "hints"){
+    st.appendChild(el("p", "verdict tally", "Jetzt erraten: " + V.pts + (V.pts === 1 ? " Punkt" : " Punkte")));
+    if (V.endAt) st.append(countdown(V.endAt), timebar(V.endAt, V.tempo));
+    const ch = el("div", "chips");
+    V.prog.forEach(p => { const c = el("span", "chip" + (p.solved ? " done" : "") + (p.online ? "" : " off"), p.name + (p.solved ? " ✓ +" + p.pts : p.locked ? " ✗" : " …")); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
+    st.appendChild(ch);
+    const ct = el("div", "ctrl");
+    if (V.hint < 4){ const nx = el("button", V.tempo ? "btn" : "big", "Nächster Hinweis"); nx.onclick = () => host("next"); ct.appendChild(nx); }
+    const rv = el("button", "btn", "Auflösen"); rv.onclick = () => host("reveal"); ct.appendChild(rv);
+    st.appendChild(ct);
+    return;
+  }
+  const list = el("div", "slf-cells"); list.style.justifyContent = "center";
+  V.prog.slice().sort((a, b) => b.pts - a.pts).forEach(p => {
+    const c = el("span", "slf-ans " + (p.solved ? "ok" : p.guesses.length ? "bad" : "empty")); c.style.setProperty("--c", pc(p.id));
+    c.append(el("b", null, p.name + ": "), p.solved ? "beim " + p.at + ". Hinweis" : p.guesses.length ? "nicht erraten" : "kein Tipp", el("span", "pts", p.solved ? " +" + p.pts : ""));
+    const wrong = p.guesses.filter(x => x.ok === false).map(x => x.text);
+    if (wrong.length) c.appendChild(el("small", null, "Tipps: " + wrong.join(", ")));
+    list.appendChild(c);
+  });
+  st.appendChild(list);
+  if (V.comment) st.appendChild(aiLine(V.comment));
+  const n = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächstes Rätsel"); n.onclick = () => host("next"); st.appendChild(n);
+}
+
 /* ---------- Ende ---------- */
 function renderEnd(st){
   const r = V.ranking || [];
@@ -668,7 +798,7 @@ function renderEnd(st){
   const top = r.filter(x => x.score === r[0]?.score);
   st.appendChild(el("p", "huge", top.length > 1 ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
   const p = el("div", "podium");
-  r.forEach((x, i) => { const d = el("div"); d.style.setProperty("--c", (V.game === "sch" && V.mode === "solo") || V.game === "slf" ? PC[i % PC.length] : TC(x.team));
+  r.forEach((x, i) => { const d = el("div"); d.style.setProperty("--c", isSolo(V) ? PC[i % PC.length] : TC(x.team));
     d.append(el("span", null, (i+1) + ". " + x.name), el("span", "num", x.score + " P")); p.appendChild(d); });
   st.appendChild(p);
   if (V.comment) st.appendChild(aiLine(V.comment));
