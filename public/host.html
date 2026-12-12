@@ -669,6 +669,7 @@ function renderAct(st){
   const drawing = V.mode === "draw" && V.phase === "run";
   if (!drawing) st.appendChild(el("p", "mode", mname));
   if (V.all && !drawing) st.appendChild(el("p", "verdict", "Alle Teams dürfen raten!"));
+  if (V.finalRound && V.phase !== "run") st.appendChild(el("p", "verdict", "Letzte Runde! Das Ziel ist erreicht, die übrigen Teams dürfen noch nachziehen."));
   if (V.phase === "who"){
     st.appendChild(el("p", "hq", "Wer aus " + tn + " macht es? Tippt am Handy auf „Ich mach's!“"));
     if (V.suggestName) st.appendChild(el("p", "muted", "Vorschlag: " + V.suggestName));

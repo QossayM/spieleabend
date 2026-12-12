@@ -260,14 +260,26 @@ function actStart(r, o){
   const modes = Array.isArray(o.modes) ? ACT_MODES.filter(m => o.modes.includes(m)) : [];
   r.g = { kind:"act", input:o.input === "tippen" ? "tippen" : "rufen", feed:[], time:[60,90,120].includes(+o.time) ? +o.time : 90, goal:[20,30,40,50].includes(+o.goal) ? +o.goal : 30,
           modes: modes.length ? modes : ACT_MODES.slice(), allTeams:o.all !== "aus", turn:pickRand(activeTeams(r)), expIdx:Array(r.teamCount).fill(0), teamScores:Array(r.teamCount).fill(0) };
+  r.g.first = r.g.turn;
   actTurn(r);
 }
 function actTurn(r){
   const g = r.g, ms = membersOf(r, g.turn), online = ms.filter(p => p.conns > 0), list = online.length ? online : ms;
   g.suggest = list.length ? list[g.expIdx[g.turn] % list.length].id : null;   // Vorschlag, das Team entscheidet selbst
   g.explainer = null;
-  g.mode = pickRand(g.modes); g.all = g.allTeams && Math.random() < 0.15;   // vom Host abschaltbar
+  g.mode = actNextMode(g, g.turn); g.all = g.allTeams && Math.random() < 0.15;   // vom Host abschaltbar
   g.phase = "who"; g.level = null; g.base = null; g.word = null; g.words = []; g.feed = []; g.endAt = null; actClearDrawing(g); clearTimer(r);
+}
+// Faire Verteilung: Jedes Team zieht aus seinem eigenen gemischten Stapel aller Modi.
+// So kommt jeder Modus bei jedem Team gleich oft dran (höchstens 1 Unterschied), nur die Reihenfolge ist zufällig.
+function actNextMode(g, team){
+  g.bags = g.bags || {}; g.lastMode = g.lastMode || {};
+  let bag = (g.bags[team] || []).filter(m => g.modes.includes(m));
+  if (!bag.length){
+    bag = shuffle(g.modes.slice());
+    if (bag.length > 1 && bag[0] === g.lastMode[team]) bag.push(bag.shift());   // nicht zweimal derselbe Modus direkt hintereinander
+  }
+  const m = bag.shift(); g.bags[team] = bag; g.lastMode[team] = m; return m;
 }
 function actDraw(r, exclude){
   const g = r.g, list = ACT[g.mode][g.level], key = w => "a|" + g.mode + "|" + w;
@@ -293,9 +305,12 @@ function actEnd(r){
 }
 function actNext(r){
   const g = r.g; if (g.phase !== "result") return;
-  if (g.teamScores.some(s => s >= g.goal)){ finish(r); return; }
+  // Gleich viele Züge für alle: Erreicht ein Team das Ziel, dürfen die anderen die Runde noch zu Ende spielen
+  const at = activeTeams(r), nextT = at[(at.indexOf(g.turn) + 1) % at.length] ?? at[0];
+  const roundDone = at.includes(g.first) ? nextT === g.first : at.indexOf(nextT) === 0;   // als Nächstes wäre wieder das Startteam dran
+  if (g.teamScores.some(s => s >= g.goal) && roundDone){ finish(r); return; }
   g.expIdx[g.turn]++;
-  const at = activeTeams(r); g.turn = at[(at.indexOf(g.turn) + 1) % at.length] ?? at[0];
+  g.turn = nextT;
   actTurn(r);
 }
 // Zeichnen: Striche kommen in kleinen Stücken vom Handy und gehen direkt an Host-Bildschirm und Zuschauer-Handys
@@ -851,7 +866,7 @@ function view(r, me, host){
     const isExp = me && me.id === g.explainer;
     // Begriff sehen: wer dran ist, und zum Mitfiebern alle aus Teams, die gerade nicht raten
     const watch = !!me && !isExp && !g.all && me.team !== g.turn && (g.phase === "ready" || g.phase === "run");
-    Object.assign(v, { turn:g.turn, explainer:g.explainer, explainerName:g.explainer ? nameOf(g.explainer) : null,
+    Object.assign(v, { finalRound:g.teamScores.some(s => s >= g.goal), turn:g.turn, explainer:g.explainer, explainerName:g.explainer ? nameOf(g.explainer) : null,
       suggest:g.suggest, suggestName:g.suggest ? nameOf(g.suggest) : null,
       mode:g.mode, modes:g.modes, all:g.all, level:g.level, pts:g.level ? actPts(g) : null, goal:g.goal, time:g.time, drawN:g.drawN,
       word: g.word != null && g.phase !== "result" && (isExp || watch) ? g.word : null, isExplainer:!!isExp, watching:watch,
