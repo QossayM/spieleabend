@@ -417,14 +417,26 @@ function slfAnswer(r, p, ci, text, draft, seq){
   const e = { t, st:"draft", hint:"", by:"" }; row[ci] = e;
   if (!draft) slfCheck(r, p, ci, e);
 }
-function slfCheck(r, p, ci, e){
+// Ohne KI wenigstens offensichtlichen Unsinn abfangen: ein einzelner Buchstabe oder nur derselbe Buchstabe wiederholt
+function slfRuleBad(t){
+  const L = slfNorm(t).replace(/[^a-z]/g, "");
+  if (L.length < 2) return "Nur ein Buchstabe";
+  if (/^(.)\1+$/.test(L)) return "Kein echtes Wort";
+  return "";
+}
+function slfCheck(r, p, ci, e, tries = 0){
   const g = r.g; e.st = "pend";
   if (!slfLetterOk(e.t, g.letter)){ e.st = "bad"; e.hint = "Fängt nicht mit " + g.letter + " an"; e.by = "regel"; return; }
+  const rule = slfRuleBad(e.t); if (rule){ e.st = "bad"; e.hint = rule; e.by = "regel"; return; }
   if (!aiOn(r)){ e.st = "ok"; e.by = "auto"; slfMaybeStop(r, p); return; }
   const cat = g.cats[ci];
   slfChecker.check("slf|" + cat + "|" + g.letter + "|" + slfNorm(e.t), { kategorie:cat, buchstabe:g.letter, antwort:e.t }, res => {
     if (r.g !== g || !g.ans[p.id] || g.ans[p.id][ci] !== e) return;   // inzwischen geändert
-    if (!res){ e.st = "ok"; e.by = "auto"; }                          // KI konnte nicht prüfen: im Zweifel gültig
+    if (!res){
+      // KI gerade nicht erreichbar (z. B. Minutenlimit): nicht einfach durchwinken, sondern kurz später nochmal versuchen
+      if (tries < 6 && g.phase === "write"){ setTimeout(() => { if (r.g === g && g.ans[p.id] && g.ans[p.id][ci] === e) slfCheck(r, p, ci, e, tries + 1); }, 4000); return; }
+      e.st = "ok"; e.by = "auto"; e.hint = "Ungeprüft, KI nicht erreichbar";   // zählt, der Host kann es streichen
+    }
     else { e.st = res.ok ? "ok" : "bad"; e.hint = res.ok ? "" : (res.hint || "Passt nicht"); e.by = "ki"; }
     slfMaybeStop(r, p); broadcast(r);
   });
@@ -432,7 +444,7 @@ function slfCheck(r, p, ci, e){
 function slfMaybeStop(r, p){
   const g = r.g; if (g.phase !== "write") return;
   const row = g.ans[p.id];
-  if (row && row.every(e => e && e.st === "ok")) slfStop(r, p.id);
+  if (row && row.every(e => e && e.st === "ok" && (e.by !== "auto" || !aiOn(r)))) slfStop(r, p.id);
 }
 function slfStop(r, pid){
   const g = r.g; if (g.phase !== "write") return;
