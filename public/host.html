@@ -298,6 +298,7 @@ function renderSlf(st){
         c.title = x.st === "ok" ? "Klicken, um zu streichen" : "Klicken, um gelten zu lassen";
         c.append(el("b", null, x.name + ": "), x.t, el("span", "pts", x.st === "ok" ? " +" + x.pts : x.st === "pend" ? " …" : " ✗"));
         if (x.hint && (x.st === "bad" || x.by === "auto")) c.appendChild(el("small", null, x.hint));
+        else if (x.info) c.appendChild(el("small", null, x.info));
         c.onclick = () => host("slfToggle", { id:x.id, ci });
         cells.appendChild(c);
       });

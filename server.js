@@ -353,14 +353,75 @@ const guessChecker = AI.makeChecker({
   render: items => JSON.stringify({ items:items.map((it, i) => ({ i, ...it })) }),
 });
 // Stadt-Land-Fluss-Schiedsrichter
+// Was in jeder Kategorie als richtig gilt. Die KI bekommt die Regel der Kategorie mit jeder Antwort mitgeschickt.
+const SLF_RULES = {
+  "Stadt": "eine echte Stadt irgendwo auf der Welt (kein Dorf, kein Stadtteil, kein Land)",
+  "Land": "ein heutiger, allgemein anerkannter Staat (kein Bundesland, keine Region, kein Kontinent, keine Stadt)",
+  "Fluss oder See": "ein echter, namentlich bekannter Fluss oder See (kein Ort, kein Meer, kein Bach, den kaum jemand kennt)",
+  "Tier": "eine echte Tierart oder Tiergruppe (keine Fantasiewesen, keine Rasse-Erfindungen)",
+  "Vorname": "ein tatsächlich gebräuchlicher Vorname aus irgendeinem Land",
+  "Beruf": "ein echter Beruf oder eine Tätigkeit, mit der man Geld verdient",
+  "Essen": "ein Lebensmittel oder Gericht, das man isst",
+  "Obst oder Gemüse": "eine echte Obst- oder Gemüsesorte",
+  "Getränk": "ein Getränk (Sorte oder bekannte Marke)",
+  "Süßigkeit oder Nachspeise": "eine Süßigkeit, ein Dessert oder süßes Gebäck",
+  "Marke": "eine echte, bekannte Marke oder Firma",
+  "Automarke": "eine echte Automarke (Hersteller, kein Modellname)",
+  "Sportart": "eine echte Sportart",
+  "Fußballer": "ein echter, bekannter Fußballspieler oder eine Fußballspielerin (Profi, aktuell oder früher)",
+  "Promi": "eine echte, öffentlich bekannte Person (Name, unter dem sie bekannt ist)",
+  "Film oder Serie": "ein echter Film oder eine echte Serie (Originaltitel oder deutscher Titel)",
+  "Zeichentrickfigur oder Superheld": "eine echte Figur aus Zeichentrick, Anime, Comic oder Superheldenwelt",
+  "Körperteil": "ein Teil des menschlichen Körpers",
+  "Kleidungsstück": "ein Kleidungsstück oder Accessoire, das man trägt",
+  "Musikinstrument": "ein echtes Musikinstrument",
+  "Pflanze oder Blume": "eine echte Pflanze, Blume oder ein Baum",
+  "Hauptstadt": "die Hauptstadt eines heutigen Staates (nicht nur irgendeine große Stadt)",
+  "Berg oder Gebirge": "ein echter, namentlich bekannter Berg oder ein Gebirge",
+  "Insel": "eine echte Insel oder Inselgruppe",
+  "Gegenstand im Haushalt": "ein Gegenstand, den man in einer Wohnung findet",
+  "Werkzeug": "ein Werkzeug oder Gerät zum Arbeiten",
+  "Spiel oder Spielzeug": "ein Spiel (Brett-, Karten-, Kinder- oder Videospiel) oder ein Spielzeug",
+  "Hobby": "eine Freizeitbeschäftigung",
+  "Krankheit oder Wehwehchen": "eine echte Krankheit, Verletzung oder ein Beschwerdebild",
+  "Etwas im Supermarkt": "etwas, das man in einem normalen Supermarkt kaufen kann",
+  "Etwas, das man im Koffer hat": "etwas, das man typischerweise auf Reisen im Koffer mitnimmt",
+  "Etwas Rundes": "ein Ding, das typischerweise rund ist",
+  "Etwas, das stinkt": "etwas, das typischerweise schlecht riecht",
+  "Verkehrsmittel": "ein Fahrzeug oder Verkehrsmittel",
+  "App oder Website": "eine echte, bekannte App oder Website",
+  "Videospiel": "ein echtes Videospiel (Titel)",
+  "Gericht aus aller Welt": "ein echtes, bekanntes Gericht aus irgendeiner Küche der Welt",
+  "Islamische Persönlichkeit": "eine echte, bekannte Persönlichkeit aus der islamischen Geschichte oder Gegenwart (Prophet, Gefährte, Gelehrter, Herrscher usw.)",
+  "Stadt in Österreich oder Deutschland": "eine echte Stadt in Österreich oder Deutschland (kein Dorf, keine Stadt in einem anderen Land)",
+  "Land in Afrika oder Asien": "ein heutiger Staat in Afrika oder Asien (nicht in Europa, Amerika oder Ozeanien)",
+  "Ausrede fürs Zuspätkommen": "eine verständliche Ausrede, warum man zu spät kommt (ein sinnvoller Begriff oder kurzer Satz)",
+  "Etwas, das man nicht verlieren will": "etwas, das man ungern verlieren würde",
+  "Was man am Strand findet": "etwas, das man typischerweise am Strand findet oder sieht",
+  "Schulfach oder Uni-Fach": "ein echtes Schul- oder Studienfach",
+};
 const slfChecker = AI.makeChecker({
-  system: "Du bist Schiedsrichter bei Stadt-Land-Fluss auf Deutsch (Spieler aus Österreich und Deutschland). Prüfe jedes Item: " +
-    "1) Passt 'antwort' wirklich zur 'kategorie' und gibt es das tatsächlich (auch international, arabisch oder türkisch ist ok)? " +
-    "2) Beginnt die Antwort mit 'buchstabe' (Artikel wie der/die/das zählen nicht, Ä=A, Ö=O, Ü=U)? " +
-    "Sei großzügig bei Schreibvarianten und kleinen Tippfehlern, streng bei erfundenen Wörtern und Dingen, die nicht zur Kategorie passen. " +
-    "Bei ok=false gib in 'hint' einen ganz kurzen Grund auf Deutsch (höchstens 6 Wörter). " +
-    "Antworte nur als JSON: {\"results\":[{\"i\":0,\"ok\":true,\"hint\":\"\"}]}",
+  system: "Du bist ein strenger, fairer Schiedsrichter bei Stadt-Land-Fluss auf Deutsch (Spieler aus Österreich und Deutschland). " +
+    "Jedes Item hat 'kategorie', 'regel' (was in dieser Kategorie zählt), 'buchstabe' und 'antwort'. Prüfe für jedes Item diese Voraussetzungen einzeln:\n" +
+    "1. was: Schreibe in wenigen Wörtern, was die Antwort konkret ist, mit einem überprüfbaren Detail (z. B. 'Fluss in Bayern, mündet in die Donau', " +
+    "'Hauptstadt von Peru'). Kannst du nichts Konkretes schreiben, lass es leer.\n" +
+    "2. buchstabe: Beginnt die Antwort mit dem verlangten Buchstaben? Ein Artikel am Anfang (der, die, das, ein, al, el, the) zählt nicht mit, Ä=A, Ö=O, Ü=U.\n" +
+    "3. echt: Gibt es das wirklich und kennst du es sicher? Bei Namen (Städte, Flüsse, Personen, Marken, Filme usw.) muss es allgemein bekannt oder leicht nachprüfbar sein; " +
+    "etwas, das nur so klingt, als könnte es das geben, ist NICHT echt. Ganz unbekannte Bäche, Weiler oder Namen zählen nicht. " +
+    "Nur bei offenen Kategorien wie Ausreden reicht es, dass es sinnvoll und verständlich ist. Erlaubt sind übliche Schreibweisen (auch international, arabisch, türkisch) " +
+    "und Tippfehler von höchstens einem Buchstaben bei einem eindeutig erkennbaren Begriff.\n" +
+    "4. kategorie: Erfüllt die Antwort genau die 'regel' der Kategorie? Ein Ort ist kein Fluss, ein Dorf keine Stadt, eine Stadt kein Land, ein Oberbegriff zählt nur, wenn die Regel ihn erlaubt.\n" +
+    "Im Zweifel false: lieber einmal zu streng als etwas Ausgedachtes durchlassen. " +
+    "Ist etwas false, gib in 'hint' einen ganz kurzen Grund auf Deutsch (höchstens 6 Wörter), sonst leer. " +
+    "Antworte nur als JSON: {\"results\":[{\"i\":0,\"was\":\"...\",\"buchstabe\":true,\"echt\":true,\"kategorie\":true,\"hint\":\"\"}]}",
   render: items => JSON.stringify({ items:items.map((it, i) => ({ i, ...it })) }),
+  temperature: 0,
+  // Richtig nur, wenn ALLE Voraussetzungen erfüllt sind. Das entscheidet der Server, nicht ein Gesamturteil der KI.
+  judge: x => {
+    const yes = v => v === true || v === "true";
+    const fail = !yes(x.buchstabe) ? "Falscher Anfangsbuchstabe" : !yes(x.echt) ? "Gibt es so nicht" : !yes(x.kategorie) ? "Passt nicht zur Kategorie" : "";
+    return { ok:!fail, hint:fail ? String(x.hint || "").slice(0, 80) || fail : "", info:String(x.was || "").slice(0, 80) };
+  },
 });
 // KI-Moderator: ein lockerer Satz zu einer Situation. Läuft im Hintergrund, das Spiel wartet nie darauf.
 function aiComment(r, situation, apply){
@@ -445,14 +506,14 @@ function slfCheck(r, p, ci, e, tries = 0){
   const rule = slfRuleBad(e.t); if (rule){ e.st = "bad"; e.hint = rule; e.by = "regel"; return; }
   if (!aiOn(r)){ e.st = "ok"; e.by = "auto"; slfMaybeStop(r, p); return; }
   const cat = g.cats[ci];
-  slfChecker.check("slf|" + cat + "|" + g.letter + "|" + slfNorm(e.t), { kategorie:cat, buchstabe:g.letter, antwort:e.t }, res => {
+  slfChecker.check("slf|" + cat + "|" + g.letter + "|" + slfNorm(e.t), { kategorie:cat, regel:SLF_RULES[cat] || "", buchstabe:g.letter, antwort:e.t }, res => {
     if (r.g !== g || !g.ans[p.id] || g.ans[p.id][ci] !== e) return;   // inzwischen geändert
     if (!res){
       // KI gerade nicht erreichbar (z. B. Minutenlimit): nicht einfach durchwinken, sondern kurz später nochmal versuchen
       if (tries < 6 && g.phase === "write"){ setTimeout(() => { if (r.g === g && g.ans[p.id] && g.ans[p.id][ci] === e) slfCheck(r, p, ci, e, tries + 1); }, 4000); return; }
       e.st = "ok"; e.by = "auto"; e.hint = "Ungeprüft, KI nicht erreichbar";   // zählt, der Host kann es streichen
     }
-    else { e.st = res.ok ? "ok" : "bad"; e.hint = res.ok ? "" : (res.hint || "Passt nicht"); e.by = "ki"; }
+    else { e.st = res.ok ? "ok" : "bad"; e.hint = res.ok ? "" : (res.hint || "Passt nicht"); e.info = res.info || ""; e.by = "ki"; }
     slfMaybeStop(r, p); broadcast(r);
   });
 }
@@ -826,7 +887,7 @@ function view(r, me, host){
       prog: r.players.map(p => { const row = (g.ans && g.ans[p.id]) || []; return { id:p.id, name:p.name, online:p.conns > 0,
         ok:row.filter(e => e && e.st === "ok").length, filled:row.filter(Boolean).length }; }),
       table: review ? g.cats.map((c, ci) => r.players.map(p => { const e = (g.ans[p.id] || [])[ci];
-        return { id:p.id, name:p.name, t:e ? e.t : "", st:e ? e.st : "empty", hint:e ? e.hint : "", by:e ? e.by : "", pts:(sc.pts[p.id] || [])[ci] || 0 }; })) : null });
+        return { id:p.id, name:p.name, t:e ? e.t : "", st:e ? e.st : "empty", hint:e ? e.hint : "", info:e && e.st === "ok" ? e.info || "" : "", by:e ? e.by : "", pts:(sc.pts[p.id] || [])[ci] || 0 }; })) : null });
   }
   if (g.kind === "bluff"){
     const [q, a, cat, note] = blfQ(g), rev = g.phase === "reveal";

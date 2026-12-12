@@ -15,7 +15,7 @@ const PROVIDERS = [
     [process.env.GEMINI_MODEL || "gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
     Number(process.env.GEMINI_MAX_PER_MIN) || 12, Number(process.env.GEMINI_MAX_PER_DAY) || Number(process.env.AI_MAX_PER_DAY) || 900),
   provider("Groq", process.env.GROQ_API_KEY, "https://api.groq.com/openai/v1/chat/completions",
-    [process.env.GROQ_MODEL || "openai/gpt-oss-20b", "llama-3.1-8b-instant"],
+    [process.env.GROQ_MODEL || "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"],
     Number(process.env.GROQ_MAX_PER_MIN) || 24, Number(process.env.GROQ_MAX_PER_DAY) || Number(process.env.AI_MAX_PER_DAY) || 900),
 ].filter(p => p.key);
 
@@ -95,7 +95,7 @@ async function ask(p, system, user, { maxTokens = 700, temperature = 0.2, model 
 /* ---------- Bündelnde Prüfwarteschlange ----------
    Viele kleine Prüfungen (z. B. Stadt-Land-Fluss-Antworten aller Spieler) werden gesammelt
    und alle ~1,5 s in EINER Anfrage geprüft. Gleiche Fragen landen im Zwischenspeicher. */
-function makeChecker({ system, render, maxBatch = 25, interval = 1500 }){
+function makeChecker({ system, render, maxBatch = 25, interval = 1500, temperature = 0.2, judge = null }){
   const cache = new Map(), queue = new Map();   // key -> { item, cbs:[] }
   let busy = false;
   async function tick(){
@@ -106,11 +106,11 @@ function makeChecker({ system, render, maxBatch = 25, interval = 1500 }){
     const batch = [...queue.entries()].slice(0, maxBatch);
     batch.forEach(([k]) => queue.delete(k));
     try {
-      const out = await chat(system, render(batch.map(([, v]) => v.item)), { maxTokens:900 });
+      const out = await chat(system, render(batch.map(([, v]) => v.item)), { maxTokens:1500, temperature });
       const res = Array.isArray(out.results) ? out.results : [];
       batch.forEach(([k, v], i) => {
         const r = res.find(x => +x.i === i) || res[i];
-        const val = r ? { ok:!!r.ok, hint:String(r.hint || "").slice(0, 80) } : null;
+        const val = !r ? null : judge ? judge(r) : { ok:r.ok === true || r.ok === "true", hint:String(r.hint || "").slice(0, 80), info:String(r.was || "").slice(0, 80) };
         if (val) cache.set(k, val);
         v.cbs.forEach(cb => cb(val));
       });
