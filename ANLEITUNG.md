@@ -62,10 +62,12 @@ Einrichten mit Gemini (empfohlen):
 3. Lokal: `GEMINI_API_KEY=dein_schlüssel node server.js`.
 Ist ein Gemini-Modell überlastet, nimmt das Spiel automatisch das nächste. Anderes Modell: `GEMINI_MODEL` setzen.
 
-Einrichten mit Groq (falls kein Gemini-Schlüssel gesetzt ist):
+Zusätzlich Groq als Ersatz (empfohlen, auch allein nutzbar):
 1. Auf https://console.groq.com anmelden → „API Keys“ → neuen Schlüssel erstellen und kopieren.
 2. Bei Render: Dienst „spieleabend“ → „Environment“ → `GROQ_API_KEY` mit dem Schlüssel eintragen → speichern (Render startet neu).
 3. Lokal: `GROQ_API_KEY=dein_schlüssel node server.js` (Windows: `set GROQ_API_KEY=dein_schlüssel && node server.js`).
+
+Sind beide Schlüssel gesetzt, prüft Gemini und Groq springt sofort ein, wenn Gemini am Limit ist oder nicht antwortet. So fällt die Prüfung bei vielen Spielern kaum noch aus. Mit nur einem der beiden Schlüssel läuft nur dieser.
 
 Am Host-Bildschirm steht in der Lobby, ob die KI bereit ist, und man kann sie dort ausschalten.
 Ohne Schlüssel laufen alle Spiele normal weiter, nur ohne KI-Prüfung (bei Stadt-Land-Fluss zählt dann der Anfangsbuchstabe, der Host kann streichen).
