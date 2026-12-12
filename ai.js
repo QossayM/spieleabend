@@ -107,11 +107,13 @@ function makeChecker({ system, render, maxBatch = 25, interval = 1500, temperatu
     batch.forEach(([k]) => queue.delete(k));
     try {
       const out = await chat(system, render(batch.map(([, v]) => v.item)), { maxTokens:1500, temperature });
-      const res = Array.isArray(out.results) ? out.results : [];
+      const res = (Array.isArray(out.results) ? out.results : []).filter(x => x && typeof x === "object");
+      // Nach Nummer zuordnen. Nur wenn die KI gar keine Nummern schickt, nach Reihenfolge (sonst bekäme ein Item das Urteil eines anderen)
+      const numbered = res.some(x => x.i != null);
       batch.forEach(([k, v], i) => {
-        const r = res.find(x => +x.i === i) || res[i];
+        const r = numbered ? res.find(x => +x.i === i) : res.length === batch.length ? res[i] : null;
         const val = !r ? null : judge ? judge(r) : { ok:r.ok === true || r.ok === "true", hint:String(r.hint || "").slice(0, 80), info:String(r.was || "").slice(0, 80) };
-        if (val) cache.set(k, val);
+        if (val){ if (cache.size >= 5000) cache.delete(cache.keys().next().value); cache.set(k, val); }
         v.cbs.forEach(cb => cb(val));
       });
     } catch(e){
@@ -137,7 +139,7 @@ function mock(system, user){
     return { results:items.map((it, i) => {
       const t = String(it.antwort || it.eingabe || "").toLowerCase();
       const bad = /xxx|quatsch|asdf/.test(t);
-      return { i, ok:!bad, hint:bad ? "Passt nicht zur Kategorie" : "" };
+      return { i, ok:!bad, hint:bad ? "Passt nicht zur Kategorie" : "", was:bad ? "" : "Testmodus", buchstabe:true, echt:!bad, kategorie:!bad };
     }) };
   }
   return { text:"KI-Moderator (Test): Starke Runde, alle!" };

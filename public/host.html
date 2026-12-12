@@ -306,6 +306,8 @@ function renderSlf(st){
     });
     st.appendChild(t);
     st.appendChild(el("p", "muted", "Einzige gültige Antwort 20, eigene 10, doppelte 5. Antwort anklicken, um ein Urteil umzudrehen."));
+    const pend = V.table.some(r => r.some(x => x.st === "pend"));
+    if (pend) st.appendChild(el("p", "notice", "Die KI prüft noch Antworten, die beim Stopp im Feld standen. Bitte kurz warten, sonst zählen sie nicht."));
     const n = el("button", "big", V.round + 1 >= V.rounds ? "Zum Ergebnis" : "Nächste Runde"); n.onclick = () => host("next"); st.appendChild(n);
   }
 }

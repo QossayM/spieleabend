@@ -689,7 +689,8 @@ function renderWords(c){
 function renderEnd(c){
   const r = V.ranking || [];
   c.appendChild(el("p", "eyebrow", "Spielende"));
-  c.appendChild(el("p", "title", (r[0]?.name || "–") + " gewinnt!"));
+  const tie = r.length > 1 && r[1].score === r[0].score;
+  c.appendChild(el("p", "title", tie ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
   const d = el("div", "rank");
   r.forEach((x, i) => { const row = el("div"); row.style.setProperty("--c", isSolo(V) ? PC[i % PC.length] : TC(x.team));
     row.append(el("span", null, (i+1) + ". " + x.name), el("span", "num", x.score + " P")); d.appendChild(row); });

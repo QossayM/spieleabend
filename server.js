@@ -127,7 +127,7 @@ const leoEntry = r => { const c = r.g.cur; return leoCat(r.g, c.ci).lv[c.lv][r.g
 function leoPick(r, ci, lv){
   const g = r.g; const k = ci+"-"+lv;
   if (g.phase !== "board" || !g.rows.includes(lv) || !(ci >= 0 && ci < g.cats.length) || g.used[k] !== undefined) return;
-  g.cur = { ci, lv, v:LEO_VALUES[lv], tried:[], wrongs:[], buzzTeam:null, buzzPlayer:null, ok:null, winner:-1 };
+  g.cur = { ci, lv, v:LEO_VALUES[lv], tried:[], wrongs:[], buzzTeam:null, buzzPlayer:null, ok:null, winner:-1, turn0:g.turn };
   if (g.input === "tippen") leoAllOpen(r); else leoBuzzOpen(r, BUZZ_MS);
 }
 /* Eintippen ohne Buzzer: alle Teams antworten gleichzeitig, eine Antwort pro Team.
@@ -174,7 +174,7 @@ function leoAllScore(r){
   const pts = {}; right.forEach((t, i) => pts[t] = i === 0 ? c.v : Math.round(c.v / 2));
   for (const t of new Set([...Object.keys(c.pts), ...Object.keys(pts)])) g.teamScores[t] += (pts[t] || 0) - (c.pts[t] || 0);
   c.pts = pts; c.ok = right.length > 0; c.winner = right.length ? right[0] : -1;
-  if (c.winner >= 0) g.turn = c.winner;
+  g.turn = c.winner >= 0 ? c.winner : c.turn0;   // Urteil umgedreht: wieder wer vorher dran war
 }
 function leoAllToggle(r, team){
   const g = r.g, c = g.cur; if (g.phase !== "result" || !c.ans || !c.ans[team]) return;
@@ -196,6 +196,7 @@ function leoBuzz(r, p){
 function leoAnswer(r, p, text){
   const g = r.g, c = g.cur;
   if (g.phase !== "answer" || p.team !== c.buzzTeam) return;
+  if (c.checking && text != null) return;                    // läuft schon eine KI-Prüfung, zählt kein zweiter Versuch
   if (g.input === "rufen" && text != null) return;          // beim Rausrufen entscheidet der Spielleiter
   const [q, a] = leoEntry(r);
   const ok = text != null && isCorrect(text, a, LEO.alt[a]);
@@ -238,7 +239,7 @@ function leoOverride(r, ok){
     c.ok = true; c.winner = w.team; g.turn = w.team; c.lastText = w.text; c.wrongs.splice(wi, 1);
   } else if (!ok && c.ok){
     g.teamScores[c.winner] -= 2*c.v; c.wrongs.push({ team:c.winner, text:c.lastText });
-    c.ok = false; c.winner = -1;
+    c.ok = false; c.winner = -1; g.turn = c.turn0;
   } else return;
   g.used[c.ci+"-"+c.lv] = c.winner;
   g.endAt = Date.now() + RESULT_MS; setTimer(r, RESULT_MS, () => leoContinue(r));
@@ -507,10 +508,10 @@ function slfCheck(r, p, ci, e, tries = 0){
   if (!aiOn(r)){ e.st = "ok"; e.by = "auto"; slfMaybeStop(r, p); return; }
   const cat = g.cats[ci];
   slfChecker.check("slf|" + cat + "|" + g.letter + "|" + slfNorm(e.t), { kategorie:cat, regel:SLF_RULES[cat] || "", buchstabe:g.letter, antwort:e.t }, res => {
-    if (r.g !== g || !g.ans[p.id] || g.ans[p.id][ci] !== e) return;   // inzwischen geändert
+    if (r.g !== g || !g.ans[p.id] || g.ans[p.id][ci] !== e || e.by === "host") return;   // inzwischen geändert oder vom Host entschieden
     if (!res){
       // KI gerade nicht erreichbar (z. B. Minutenlimit): nicht einfach durchwinken, sondern kurz später nochmal versuchen
-      if (tries < 6 && g.phase === "write"){ setTimeout(() => { if (r.g === g && g.ans[p.id] && g.ans[p.id][ci] === e) slfCheck(r, p, ci, e, tries + 1); }, 4000); return; }
+      if (tries < 6 && g.phase === "write"){ setTimeout(() => { if (r.g === g && g.ans[p.id] && g.ans[p.id][ci] === e && e.by !== "host") slfCheck(r, p, ci, e, tries + 1); }, 4000); return; }
       e.st = "ok"; e.by = "auto"; e.hint = "Ungeprüft, KI nicht erreichbar";   // zählt, der Host kann es streichen
     }
     else { e.st = res.ok ? "ok" : "bad"; e.hint = res.ok ? "" : (res.hint || "Passt nicht"); e.info = res.info || ""; e.by = "ki"; }
@@ -724,6 +725,7 @@ function spyStart(r, o){
 function spyRound(r){
   const g = r.g; g.round++;
   const pool = r.players.filter(p => p.conns > 0).length >= 3 ? r.players.filter(p => p.conns > 0) : r.players;
+  if (!pool.length){ finish(r); return; }
   const min = Math.min(...pool.map(p => g.spyCount[p.id] || 0));
   const spy = pickRand(pool.filter(p => (g.spyCount[p.id] || 0) === min));
   g.spy = spy.id; g.spyCount[spy.id] = (g.spyCount[spy.id] || 0) + 1;
@@ -1039,7 +1041,7 @@ const server = http.createServer(async (req, res) => {
       case "teams":   r.teamCount = Math.min(4, Math.max(2, +b.n || 2)); shuffleTeams(r); break;
       case "shuffle": shuffleTeams(r); break;
       case "rename":  if (b.team >= 0 && b.team < 4) r.teamNames[b.team] = cleanName(b.name) || TEAM_NAMES[b.team]; break;
-      case "kick":    r.players = r.players.filter(p => p.id !== b.id); break;
+      case "kick":    r.players = r.players.filter(p => p.id !== b.id); if (g) autoAdvance(r); break;
       case "start":
         if (b.game === "sch") schStart(r, b.opts || {});
         else if (b.game === "slf"){ if (!r.players.length) return json(res, 400, { error:"Dafür braucht es mindestens eine Person." }); slfStart(r, b.opts || {}); }
@@ -1068,7 +1070,7 @@ const server = http.createServer(async (req, res) => {
       case "override":if (k === "leo") leoOverride(r, !!b.ok); break;
       case "leoToggle": if (k === "leo") leoAllToggle(r, +b.team); break;
       case "skipExp": if (k === "act" && g.phase !== "result" && g.phase !== "run"){ g.explainer = null; g.level = null; g.word = null; g.phase = "who"; } break;
-      case "actGot":  if (k === "act") actMark(r, b.team == null ? null : +b.team); break;
+      case "actGot":  if (k === "act" && (b.team == null || (+b.team >= 0 && +b.team < r.teamCount))) actMark(r, b.team == null ? null : +b.team); break;
       case "actEnd":  if (k === "act") actEnd(r); break;
       case "score":   if (g && g.teamScores && g.teamScores[b.team] != null) g.teamScores[b.team] += +b.delta || 0; break;
     }
