@@ -6,20 +6,37 @@ holt sich dort die Sätze ab, spricht sie mit der gewählten KI-Stimme und schic
 Jeder Satz wird auf dem Mac gespeichert und nie zweimal erzeugt.
 
 Start:   ./Spieleabend-Stimme.command   (oder: python stimme.py)
+Autostart: ./Stimme-Autostart.command  -> läuft dann ab dem Anmelden im Hintergrund, Log: ~/.spieleabend-stimme/stimme.log
+Das Modell wird erst geladen, wenn wirklich ein neuer Satz gesprochen werden muss, und nach 20 Minuten
+ohne Arbeit wieder freigegeben. Solange die Stimme arbeitet, schläft der Mac nicht ein.
 Probe:   python stimme.py --probe "Ein Satz zum Anhören"   -> legt WAV-Dateien in ~/.spieleabend-stimme/proben/
 Einstellungen: ~/.spieleabend-stimme/config.json  {"server": "...", "key": "...", "stimme": "h"}
 """
-import hashlib, io, json, os, sys, time, urllib.error, urllib.parse, urllib.request, wave
+import gc, hashlib, io, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~/.spieleabend-stimme")
 CONFIG = os.path.join(HOME, "config.json")
 CACHE = os.path.join(HOME, "cache")
 MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"   # 8 Bit: gleiche Stimme, gut 40 % schneller
+IDLE = int(os.environ.get("SPIELEABEND_IDLE", 20 * 60))  # so lange ohne Sätze: Modell aus dem Speicher, Mac darf wieder schlafen
+
+
+LOGFILE = os.environ.get("SPIELEABEND_LOG")   # gesetzt beim Autostart: Ausgaben in eine Datei, die nicht endlos wächst
+_out = None
 
 
 def log(*a):
-    print(time.strftime("%H:%M:%S"), *a, flush=True)
+    global _out
+    if LOGFILE:
+        if _out is None or _out.tell() > 2_000_000:
+            if _out is not None:
+                _out.close()
+                os.replace(LOGFILE, LOGFILE + ".alt")
+            _out = sys.stdout = sys.stderr = open(LOGFILE, "a", encoding="utf-8", buffering=1)
+        print(time.strftime("%d.%m. %H:%M:%S"), *a, file=_out, flush=True)
+    else:
+        print(time.strftime("%H:%M:%S"), *a, flush=True)
 
 
 def load_config():
@@ -44,13 +61,44 @@ class Sprecher:
         # „ende3“: leise Wortenden bleiben, sanftes Ausblenden (der Host hängt dem Schlusssatz ein „…“ an,
         # damit er ausklingt). Ändert die Kennung, damit alte Aufnahmen neu erzeugt werden.
         self.tag = hashlib.sha1((MODEL + "|" + stimme + "|" + self.ref_text + "|ende3").encode()).hexdigest()[:10]
-        log(f"Lade Qwen3-TTS mit Stimme „{stimme}“ … (beim ersten Mal wird das Modell geladen, das dauert)")
+        self.stimme, self.model, self.awake, self.used = stimme, None, None, time.time()
         import numpy as np
-        from mlx_audio.tts.utils import load_model
         self.np = np
+
+    def load(self):
+        """Modell erst laden, wenn es gebraucht wird (dauert ein paar Sekunden)."""
+        if self.model is not None:
+            return
+        log(f"Lade Qwen3-TTS mit Stimme „{self.stimme}“ …")
+        from mlx_audio.tts.utils import load_model
         self.model = load_model(MODEL)
         self.wav("Los geht's!")   # Aufwärmen
         log("Stimme bereit.")
+
+    def touch(self):
+        """Es wird gespielt: Mac wach halten (macOS-eigenes caffeinate, endet spätestens mit diesem Programm)."""
+        self.used = time.time()
+        if self.awake is None or self.awake.poll() is not None:
+            try:
+                self.awake = subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
+            except OSError:
+                self.awake = None
+
+    def rest(self):
+        """Lange nichts zu tun: Modell freigeben und den Mac wieder schlafen lassen."""
+        if time.time() - self.used < IDLE:
+            return
+        if self.awake is not None:
+            self.awake.terminate(); self.awake = None
+        if self.model is not None:
+            self.model = None
+            gc.collect()
+            try:
+                import mlx.core as mx
+                mx.clear_cache()
+            except Exception:
+                pass
+            log("💤 Länger nichts zu tun – Modell aus dem Speicher genommen. Es lädt sich beim nächsten Satz von selbst.")
 
     def _pack(self, a, sr):
         np = self.np
@@ -108,6 +156,7 @@ class Sprecher:
             else:
                 todo.append(i)
         if todo:
+            self.load()
             for i, data in zip(todo, self.wavs([texts[i] for i in todo])):
                 f = self._file(texts[i])
                 with open(f + ".tmp", "wb") as h:
@@ -148,14 +197,16 @@ def run(cfg):
     log(f"Verbinde mit {base} …")
     connected, pause = False, 2
     while True:
+        sp.rest()
         try:
             status, body = call(f"{base}/voice/next?{q}&n=4", timeout=45)
             if not connected:
-                log("✅ Verbunden! Der Fernseher spricht jetzt mit dieser Stimme. (Fenster offen lassen, Beenden mit Ctrl+C)")
+                log("✅ Verbunden! Die Host-Seite spricht jetzt mit dieser Stimme.")
                 connected, pause = True, 2
             if status == 204 or not body:
                 continue
             jobs = json.loads(body)["jobs"]
+            sp.touch()
             t0 = time.time()
             try:
                 results = sp.get([j["text"] for j in jobs])
@@ -195,6 +246,7 @@ def run(cfg):
 def probe(cfg, texts):
     os.makedirs(os.path.join(HOME, "proben"), exist_ok=True)
     sp = Sprecher(cfg["stimme"])
+    sp.load()
     for i, t in enumerate(texts):
         t0 = time.time()
         data = sp.wav(t)
