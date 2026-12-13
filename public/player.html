@@ -125,12 +125,13 @@ let token = room ? (store.get("spieleabend-token-" + room) || "") : "";
 let V = null, sse = null, lastKey = "", autoFocused = "";
 const act = (what, data) => post("act", { room, token, do:what, ...(data||{}) }).catch(e => { if (e.status === 404) roomGone(); else if (e.status === 401){ store.del("spieleabend-token-" + room); token = ""; render(); } else toast(e.message); });
 // Raum ist weg (z. B. Server neu gestartet): zurück zur Code-Eingabe statt auf der alten Frage hängen zu bleiben
+// Raum weg (meist Server-Neustart, oft mit neuer Version): Seite neu laden, damit das neue Programm läuft
 function roomGone(){
   if (sse){ sse.close(); sse = null; }
   if (room){ store.del("spieleabend-token-" + room); }
-  store.del("spieleabend-room"); room = ""; token = ""; V = null; lastKey = "";
-  try { history.replaceState(null, "", "/"); } catch(e){}
-  renderCode("Der Raum ist weg, z. B. weil der Server neu gestartet wurde. Scanne den neuen QR-Code am Fernseher oder gib den neuen Code ein.");
+  store.del("spieleabend-room");
+  try { sessionStorage.setItem("spieleabend-gone", "1"); } catch(e){}
+  location.replace("/");
 }
 let connOk = true;
 const buzzFeel = () => { try { navigator.vibrate && navigator.vibrate(60); } catch(e){} };
@@ -139,7 +140,10 @@ function toast(m){ const p = el("p", "err", m); $("card").before(p); setTimeout(
 function focusOnce(id){ if (autoFocused === id) return; autoFocused = id; setTimeout(() => { const x = $(id); if (x && document.activeElement !== x) x.focus(); }, 50); }
 
 function start(){
-  if (!room){ renderCode(); return; }
+  if (!room){
+    let gone = false; try { gone = !!sessionStorage.getItem("spieleabend-gone"); sessionStorage.removeItem("spieleabend-gone"); } catch(e){}
+    renderCode(gone ? "Der Raum ist weg, z. B. weil der Server neu gestartet wurde. Scanne den neuen QR-Code am Fernseher oder gib den neuen Code ein." : undefined); return;
+  }
   store.set("spieleabend-room", room);
   if (sse) sse.close();
   sse = connect({ room, token }, v => {

@@ -258,14 +258,15 @@ async function boot(){
   (t, d) => { if (t === "seen") updateSeen(d); else if (t === "draw") board.add(d); else board.sync(d); },
   roomGone);
 }
-// Raum ist weg (z. B. Server neu gestartet): ohne Neuladen sofort einen neuen Raum anlegen, die Musik läuft weiter
 let newRoomNote = "", restarting = false;   // Hinweis bleibt in der Lobby, bis das nächste Spiel startet
+// Nach einem Neustart (z. B. neue Version auf dem Server) die Seite komplett neu laden, damit auch das neue Programm läuft
+try { if (sessionStorage.getItem("spieleabend-gone")){ sessionStorage.removeItem("spieleabend-gone"); newRoomNote = "Der alte Raum war weg, z. B. weil der Server neu gestartet wurde. Hier ist ein neuer: bitte alle nochmal scannen."; } } catch(e){}
 function roomGone(){
   if (restarting) return; restarting = true;
   if (sse) sse.close();
-  store.del("spieleabend-host"); H = null; confirmEnd = false; lastPhase = "";
-  newRoomNote = "Der alte Raum war weg, z. B. weil der Server neu gestartet wurde. Hier ist ein neuer: bitte alle nochmal scannen.";
-  boot().finally(() => { restarting = false; });
+  store.del("spieleabend-host");
+  try { sessionStorage.setItem("spieleabend-gone", "1"); } catch(e){}
+  location.reload();
 }
 
 
@@ -354,7 +355,7 @@ function renderTop(tb, inGame){
   if (V.game === "mafia"){
     const vb = el("button", "btn music", voiceOn ? "Erzähler an" : "Erzähler aus"); vb.setAttribute("aria-pressed", voiceOn);
     vb.title = "Erzählerstimme ein- oder ausschalten";
-    vb.onclick = () => { voiceOn = !voiceOn; store.set("spieleabend-voice", voiceOn); if (!voiceOn) speechSynthesis.cancel(); else say(mafNarration()); render(); }; tb.appendChild(vb);
+    vb.onclick = () => { voiceOn = !voiceOn; store.set("spieleabend-voice", voiceOn); if (!voiceOn){ narrSeq++; if (narrAudio) narrAudio.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); } else say(mafNarration()); render(); }; tb.appendChild(vb);
   }
   const fs = el("button", "btn", "Vollbild"); fs.onclick = () => document.documentElement.requestFullscreen?.().catch(() => {}); tb.appendChild(fs);
 }
@@ -889,47 +890,94 @@ function renderSpy(st){
   const n = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächste Runde"); n.onclick = () => host("next"); st.appendChild(n);
 }
 
-/* ---------- Erzähler (Mafia): spricht die Ansagen über die Sprachausgabe des Browsers ---------- */
-let voiceOn = store.get("spieleabend-voice") !== false, narrKey = "";
-function say(text){
-  if (!voiceOn || !window.speechSynthesis || !text) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang));
-  u.voice = vs.find(v => /google|anna|petra|markus|helena/i.test(v.name)) || vs[0] || null;
-  u.lang = "de-DE"; u.rate = 0.92; u.pitch = 0.9;
-  speechSynthesis.speak(u);
+/* ---------- Erzähler (Mafia) ----------
+   Spricht mit der KI-Stimme vom Server (Gemini). Klappt das nicht, springt die beste deutsche Browserstimme ein.
+   Mehrere Varianten pro Ansage, damit es nicht jede Nacht gleich klingt. <…> sind Einwürfe für die KI-Stimme (Kichern, Pausen). */
+let voiceOn = store.get("spieleabend-voice") !== false, narrKey = "", narrAudio = null, narrSeq = 0, ttsBroken = false;
+const ttsBlobs = new Map();
+const pickV = (list, seed) => { let h = 0; for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) | 0; return list[Math.abs(h) % list.length]; };
+const plain = t => t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();   // für die Browserstimme ohne Einwürfe
+function bestBrowserVoice(){
+  const vs = speechSynthesis.getVoices().filter(v => /^de(-|_|$)/i.test(v.lang));
+  const score = v => (/natural|neural|online/i.test(v.name) ? 40 : 0) + (/premium|enhanced|erweitert/i.test(v.name) ? 30 : 0) + (/google/i.test(v.name) ? 20 : 0) +
+    (/katja|conrad|seraphina|florian|amala|killian|anna|helena|markus|yannick|petra/i.test(v.name) ? 10 : 0) + (/de-DE/i.test(v.lang) ? 5 : 0);
+  return vs.sort((a, b) => score(b) - score(a))[0] || null;
 }
-const MAF_CLOSE = { mafia:"Mafia, schließt die Augen. ", doc:"Arzt, schließe die Augen. ", det:"Detektiv, schließe die Augen. " };
-function mafNewsText(){
-  const n = V.news; if (!n) return "";
-  return n.victim ? "Heute Nacht hat es " + n.victim + " erwischt. " + n.victim + " war " + n.victimRole + ". " :
-    n.saved ? "Die Mafia hat zugeschlagen, aber der Arzt war zur Stelle. Niemand ist raus. " : "Es war eine ruhige Nacht. Niemand ist raus. ";
+function browserSay(text){
+  if (!window.speechSynthesis) return;
+  const go = () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(plain(text)), v = bestBrowserVoice();
+    if (v) u.voice = v; u.lang = v ? v.lang : "de-DE"; u.rate = 1.0; u.pitch = 1.05; speechSynthesis.speak(u); };
+  if (speechSynthesis.getVoices().length) go(); else { speechSynthesis.onvoiceschanged = () => { speechSynthesis.onvoiceschanged = null; go(); }; setTimeout(go, 600); }
 }
-function mafVerdictText(){
-  const d = V.verdict; if (!d) return "";
-  return d.out ? "Die Stadt hat entschieden: " + d.out + " muss gehen. " + d.out + " war " + d.outRole + ". " : d.tie ? "Gleichstand. Heute muss niemand gehen. " : "Keine Mehrheit. Heute muss niemand gehen. ";
+// Audio vom Server holen (und merken). Gibt null zurück, wenn die KI-Stimme gerade nicht geht.
+function ttsFetch(text){
+  if (ttsBroken || !H) return Promise.resolve(null);
+  if (!ttsBlobs.has(text)) ttsBlobs.set(text, fetch("/tts?" + new URLSearchParams({ room:H.room, host:H.hostToken, t:text }))
+    .then(r => r.ok ? r.blob() : r.text().then(m => { throw new Error(m); }))
+    .then(b => URL.createObjectURL(b))
+    .catch(e => { ttsBlobs.delete(text); console.warn("KI-Stimme:", e.message); if (!ttsBroken){ ttsBroken = true; flash("KI-Stimme gerade nicht verfügbar, die Browserstimme springt ein."); setTimeout(() => ttsBroken = false, 60000); } return null; }));
+  return ttsBlobs.get(text);
 }
-// Text für den aktuellen Moment; "" = nichts sagen
-function mafNarration(){
-  const eyes = V.nightMode === "eyes", st = V.steps || [], prev = st[st.indexOf(V.step) - 1];
-  const morning = () => (eyes ? (MAF_CLOSE[st[st.length - 1]] || "") + "Es wird Morgen. Alle öffnen die Augen. " : "Es wird Morgen. ") + mafNewsText();
-  switch (V.phase){
-    case "roles": return "Willkommen in der Stadt. Schaut euch heimlich eure Rolle an. Niemand darf mitschauen.";
+async function say(text){
+  if (!voiceOn || !text) return;
+  const my = ++narrSeq;
+  if (narrAudio){ narrAudio.pause(); narrAudio = null; } if (window.speechSynthesis) speechSynthesis.cancel();
+  const url = await Promise.race([ttsFetch(text), new Promise(r => setTimeout(() => r("slow"), 9000))]);
+  if (my !== narrSeq) return;                                  // inzwischen kam schon die nächste Ansage
+  if (url && url !== "slow"){ narrAudio = new Audio(url); narrAudio.play().catch(() => browserSay(text)); }
+  else browserSay(text);
+}
+const MAF_CLOSE = { mafia:["Mafia, Augen wieder zu. ", "Mafia, schön die Augen zumachen. "], doc:["Arzt, Augen zu. ", "Danke, Herr Doktor, Augen wieder zu. "], det:["Detektiv, Augen zu. ", "Detektiv, Lupe weg und Augen zu. "] };
+function mafNewsText(n, seed){
+  if (!n) return "";
+  if (n.victim) return pickV([
+    "Oh nein! Heute Nacht hat es " + n.victim + " erwischt. <short pause> " + n.victim + " war übrigens " + n.victimRole + ". Tschüss, wir werden dich vermissen. Ein bisschen.",
+    "Schlechte Nachrichten: " + n.victim + " wurde heute Nacht von der Mafia erwischt. Und " + n.victim + " war <short pause> " + n.victimRole + "!",
+    "Leider ist " + n.victim + " heute Nacht der Mafia in die Arme gelaufen. " + n.victim + " war " + n.victimRole + ". Wer war das bloß?"], seed);
+  if (n.saved) return pickV(["Die Mafia hat zugeschlagen, aber unser Arzt war schneller! <chuckle> Niemand ist raus. Applaus für den Doktor!",
+    "Fast hätte es jemanden erwischt, aber der Arzt hat gerettet! Niemand ist raus. Pech gehabt, Mafia!"], seed);
+  return pickV(["Was für eine ruhige Nacht. Niemand ist raus. <short pause> Verdächtig ruhig, oder?", "Niemand wurde erwischt. Hat die Mafia etwa verschlafen?"], seed);
+}
+function mafVerdictText(d, seed){
+  if (!d) return "";
+  if (d.out) return pickV(["Die Stadt hat gesprochen: " + d.out + " muss gehen! Und " + d.out + " war <long pause> " + d.outRole + "!",
+    "Raus mit dir, " + d.out + "! Mal schauen, ob das richtig war. " + d.out + " war <long pause> " + d.outRole + "!"], seed);
+  return d.tie ? pickV(["Gleichstand! Heute fliegt niemand. Glück gehabt!", "Unentschieden! Alle dürfen bleiben. Noch."], seed)
+               : pickV(["Keine Mehrheit. Heute darf jeder bleiben. <short pause> Noch.", "Ihr konntet euch nicht einigen. Niemand fliegt raus."], seed);
+}
+// Text für einen Moment im Spiel (S = Ansicht, z. B. V). "" = nichts sagen
+function mafNarration(S){
+  S = S || V;
+  const eyes = S.nightMode === "eyes", st = S.steps || [], prev = st[st.indexOf(S.step) - 1], seed = [S.code, S.round, S.night, S.phase, S.step].join("|");
+  const close = k => k && MAF_CLOSE[k] ? pickV(MAF_CLOSE[k], seed) : "";
+  const morning = () => (eyes ? close(st[st.length - 1]) : "") + pickV(["Guten Morgen, liebe Stadt! Alle Augen auf. ", "Kikeriki! Alle aufwachen, Augen auf! ", "Die Sonne geht auf. Augen auf, Leute! "], seed) + mafNewsText(S.news, seed);
+  switch (S.phase){
+    case "roles": return pickV(["Servus und willkommen in unserer kleinen, ganz sicher völlig harmlosen Stadt! <chuckle> Schaut euch heimlich eure Rolle an. Und nicht beim Nachbarn spicken!",
+                                "Willkommen in der Stadt! Jeder schaut jetzt heimlich auf sein Handy. Pokerface, Leute, Pokerface!"], seed);
     case "night":
-      if (!eyes) return "Die Stadt schläft. Macht jetzt heimlich eure Nachtaufgabe am Handy.";
-      if (V.step === "sleep") return "Die Nacht bricht herein. Alle schließen die Augen.";
-      if (V.step === "mafia") return V.night === 1 ? "Mafia, öffnet die Augen. Schaut euch an, damit ihr wisst, wer zu euch gehört. Einigt euch still auf ein Opfer und tippt es am Handy an."
-                                                  : "Mafia, öffnet die Augen. Wählt still euer Opfer.";
-      if (V.step === "doc") return (MAF_CLOSE[prev] || "") + "Arzt, öffne die Augen. Wen beschützt du heute Nacht?";
-      if (V.step === "det") return (MAF_CLOSE[prev] || "") + "Detektiv, öffne die Augen. Wen willst du überprüfen?";
+      if (!eyes) return pickV(["Die Stadt schläft. Jetzt macht jeder heimlich seine Nachtaufgabe am Handy. Psst!", "Es wird Nacht. Alle tippen heimlich am Handy, und keiner schaut zum Nachbarn!"], seed);
+      if (S.step === "sleep") return pickV(["Die Nacht bricht herein. Alle Augen zu! Ja, du auch. <chuckle> Ich seh dich!", "Es wird dunkel in der Stadt. Augen zu, und bitte nicht schnarchen.", "Gute Nacht, liebe Stadt. Augen zu und schön brav sein."], seed);
+      if (S.step === "mafia") return S.night === 1 ? "Mafia, Augen auf! <short pause> Schaut euch an, das sind eure Komplizen. Einigt euch ganz leise auf ein Opfer und tippt es am Handy an. <whisper> Psst!"
+                                                   : pickV(["Mafia, Augen auf! Wer muss heute dran glauben? Ganz leise tippen, bitte.", "Mafia, aufwachen! Zeit für ein bisschen Ärger. Wählt still euer Opfer."], seed);
+      if (S.step === "doc") return close(prev) + pickV(["Arzt, Augen auf! Wen rettest du heute Nacht? Pflaster liegt bereit.", "Herr Doktor, aufwachen! Wen beschützt du heute?"], seed);
+      if (S.step === "det") return close(prev) + pickV(["Detektiv, Augen auf! Lupe raus. Wen nimmst du heute unter die Lupe?", "Detektiv, aufwachen! Zeit für ein bisschen Schnüffelei. Wen überprüfst du?"], seed);
       return "";
     case "morning": return morning();
-    case "day": return "Diskutiert jetzt: Wer gehört zur Mafia?";
-    case "vote": return "Zeit für die Abstimmung. Wer soll die Stadt verlassen?";
-    case "verdict": return mafVerdictText();
-    case "over": return (V.verdict ? mafVerdictText() : V.news ? morning() : "") + (V.winner === "town" ? "Die Stadt gewinnt! Alle Mafiosi sind gefunden." : "Die Mafia gewinnt! Sie hat die Stadt übernommen.");
+    case "day": return pickV(["Jetzt wird diskutiert! Wer von euch lügt hier wie gedruckt?", "Diskussion! Schaut euch tief in die Augen. Wer gehört zur Mafia?", "Zeit zum Reden! Irgendwer hier hat ziemlich viel zu verbergen."], seed);
+    case "vote": return pickV(["Genug geredet, jetzt wird abgestimmt! Wer muss die Stadt verlassen?", "Abstimmungszeit! Zeigt mit dem Handy, wem ihr nicht traut."], seed);
+    case "verdict": return mafVerdictText(S.verdict, seed);
+    case "over": return (S.verdict ? mafVerdictText(S.verdict, seed) + " " : S.news ? morning() + " " : "") +
+      (S.winner === "town" ? pickV(["Die Stadt gewinnt! Alle Mafiosi sind geschnappt. Ihr seid Helden!", "Sieg für die Stadt! Die Mafia ist erledigt. Gut gemacht, Leute!"], seed)
+                           : pickV(["Die Mafia gewinnt! <laugh> Die Stadt gehört jetzt ihnen. Nicht schlecht, ihr Gauner!", "Die Mafia hat gewonnen! Tja, die Stadt war wohl ein bisschen zu gutgläubig."], seed));
   }
   return "";
+}
+// Ansagen der kommenden Nacht schon vorab erzeugen lassen, damit sie sofort kommen
+function prefetchNight(){
+  if (!voiceOn || V.nightMode !== "eyes" || !V.setup) return;
+  const night = V.phase === "roles" ? 1 : V.night + 1;
+  const steps = ["sleep", "mafia", ...(V.setup.doc ? ["doc"] : []), ...(V.setup.det ? ["det"] : [])];
+  steps.forEach(step => { const t = mafNarration({ ...V, phase:"night", night, step, steps }); if (t) ttsFetch(t); });
 }
 function narrate(){
   if (V.game !== "mafia"){ narrKey = ""; music.volume = 0.35; return; }
@@ -938,8 +986,13 @@ function narrate(){
   if (k === narrKey) return;
   const first = !narrKey; narrKey = k;
   if (!first || V.phase === "roles") say(mafNarration());   // nach Neuladen mitten im Spiel nicht nachplappern
+  if (V.phase === "roles" || V.phase === "verdict") prefetchNight();
 }
-if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
+if (window.speechSynthesis){
+  speechSynthesis.getVoices();
+  const unlock = () => { try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch(e){} };
+  document.addEventListener("pointerdown", unlock, { once:true }); document.addEventListener("keydown", unlock, { once:true });
+}
 
 /* ---------- Mafia ---------- */
 function renderMafia(st){

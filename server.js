@@ -1160,6 +1160,16 @@ setInterval(() => {
   }
 }, 20000);
 
+/* ---------------- Erzählerstimme: zwischengespeichert, gleiche Sätze nur einmal erzeugen ---------------- */
+const ttsCache = new Map(), ttsPending = new Map();
+function ttsAudio(text){
+  if (ttsCache.has(text)) return Promise.resolve(ttsCache.get(text));
+  if (ttsPending.has(text)) return ttsPending.get(text);
+  const p = AI.speak(text).then(buf => { if (ttsCache.size >= 300) ttsCache.delete(ttsCache.keys().next().value); ttsCache.set(text, buf); return buf; })
+    .finally(() => ttsPending.delete(text));
+  ttsPending.set(text, p); return p;
+}
+
 /* ---------------- HTTP ---------------- */
 function body(req){
   return new Promise(res => { let s = ""; req.on("data", d => { s += d; if (s.length > 3e5) req.destroy(); });
@@ -1193,6 +1203,14 @@ const server = http.createServer(async (req, res) => {
     return fs.createReadStream(f).pipe(res);
   }
   if (url.pathname === "/ping"){ res.writeHead(204); return res.end(); }   // hält Gratis-Hoster wach
+  // Erzählerstimme: nur für den Host eines Raums (sonst könnte jeder das KI-Kontingent verbrauchen)
+  if (req.method === "GET" && url.pathname === "/tts"){
+    const r = rooms.get((url.searchParams.get("room") || "").toUpperCase());
+    const text = String(url.searchParams.get("t") || "").slice(0, 500).trim();
+    if (!r || url.searchParams.get("host") !== r.hostToken || !text){ res.writeHead(403); return res.end(); }
+    return ttsAudio(text).then(buf => { res.writeHead(200, { "Content-Type":"audio/wav", "Content-Length":buf.length, "Cache-Control":"private, max-age=86400" }); res.end(buf); },
+      e => { res.writeHead(503, { "Content-Type":"text/plain; charset=utf-8" }); res.end(String(e.message || e).slice(0, 200)); });
+  }
   if (req.method === "GET" && url.pathname === "/music.mp3") return sendMusic(req, res);
   // Leichte Prüfung, ob ein Raum noch existiert (für den automatischen Neustart der Seiten)
   if (req.method === "GET" && url.pathname === "/exists"){
