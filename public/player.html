@@ -723,6 +723,12 @@ function renderMafia(c){
     c.appendChild(el("p", "wait", "In der nächsten Partie bekommst du eine Rolle. Bis dahin: zuschauen!"));
     return;
   }
+  if (V.hold){                                         // der Erzähler hat es noch nicht verkündet
+    c.appendChild(el("p", "q", V.phase === "morning" ? "Die Stadt erwacht …" : "Psst …"));
+    if (V.hold === 2) mafNews(c);
+    c.appendChild(el("p", "wait", V.hold === 2 ? "Und wer gewinnt? Hör auf den Erzähler." : "Hör auf den Erzähler."));
+    return;
+  }
   if (V.phase === "over"){
     const pts = V.roundPts ? V.roundPts[V.you.id] || 0 : 0;
     c.appendChild(el("p", "bigteam", "+" + pts + (pts === 1 ? " Punkt" : " Punkte")));
