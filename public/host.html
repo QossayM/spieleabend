@@ -919,18 +919,19 @@ function browserSay(text){
     if (speechSynthesis.getVoices().length) go(); else { speechSynthesis.onvoiceschanged = () => { speechSynthesis.onvoiceschanged = null; go(); }; setTimeout(go, 600); }
   });
 }
-// Ansage in Stücke zerlegen. <short pause>/<long pause> = Pause, <br> = Grenze zwischen zwei Sprüchen.
+// Ansage in Stücke zerlegen. <br> = Grenze zwischen zwei Sprüchen. <short pause>/<long pause> = Kunstpause mitten im Spruch:
+// die spricht die Stimme selbst („…“) im selben Stück. Eingefügte Stille vor einem einzeln erzeugten Wort („war … Arzt!“)
+// klang wie ein Hänger.
 // Ein Spruch wird am Stück gesprochen (klingt natürlicher als Satz für Satz). Sprüche mit Namen bestellt
 // der Fernseher vorab (mafPlan, mit der Vorschau vom Server), damit auch sie sofort da sind.
-const GAP = 220, GAP_BR = 380, PAUSE_SHORT = 500, PAUSE_LONG = 1300;
+const GAP = 220, GAP_BR = 380;
 const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function chunks(text){
   const names = (V.prog || []).map(p => p.name).filter(n => n && n.length > 1);
   const nameRe = names.length ? new RegExp("(^|[^\\p{L}])(" + names.map(escRe).join("|") + ")(?=$|[^\\p{L}])", "u") : null;
   const out = []; let pause = 0;
-  for (const part of String(text).split(/(<short pause>|<long pause>|<br>)/)){
-    if (part === "<short pause>"){ pause = Math.max(pause, PAUSE_SHORT); continue; }
-    if (part === "<long pause>"){ pause = Math.max(pause, PAUSE_LONG); continue; }
+  text = String(text).replace(/\.?\s*<(short|long) pause>\s*/g, "… ");
+  for (const part of text.split(/(<br>)/)){
     if (part === "<br>"){ pause = Math.max(pause, GAP_BR); continue; }
     let cur = null;
     for (const s of plain(part).match(/[^.!?…]+[.!?…]*/g) || []){
@@ -1153,6 +1154,10 @@ function mafPlan(){
   const nightSteps = night => mode === "eyes" ? steps.forEach(step => add({ phase:"night", night, step, steps, setup, nightMode:mode, news:null, verdict:null }))
                                               : add({ phase:"night", night, step:null, setup, nightMode:mode, news:null, verdict:null });
   const pv = V.preview || {};
+  const gone = name => (V.prog || []).map(p => p.name === name ? { ...p, alive:false } : p);   // danach ist er nicht mehr dabei
+  // Urteil bzw. Morgen, oder gleich die Schlussansage, wenn das Spiel damit endet
+  const addVerdict = verdict => add(verdict.win ? { phase:"over", step:null, verdict, news:null, winner:verdict.win, prog:gone(verdict.out) }
+                                                : { phase:"verdict", step:null, verdict });
   if (V.game !== "mafia"){                       // Lobby: so, wie die erste Partie mit den Leuten hier anfangen würde
     const prog = (V.teams || []).flatMap(t => t.members).filter(m => m.online).map(m => ({ id:m.id, name:m.name, inGame:true, alive:true, online:true }));
     const add0 = S => { const t = mafNarration({ ...V, prog, ...S }); if (t) chunks(t).forEach(c => out.push(c.t)); };
@@ -1164,15 +1169,14 @@ function mafPlan(){
     case "roles": nightSteps(1); break;
     case "night":
       if (V.nightMode === "eyes") steps.slice(steps.indexOf(V.step) + 1).forEach(step => add({ phase:"night", step }));
-      (pv.news || []).forEach(news => add({ phase:"morning", step:null, news,                 // am Morgen ist das Opfer nicht mehr dabei
-        prog:(V.prog || []).map(p => p.name === news.victim ? { ...p, alive:false } : p) }));
+      (pv.news || []).forEach(news => add({ phase:news.win ? "over" : "morning", step:null, news, verdict:null, winner:news.win, prog:gone(news.victim) }));
       break;
     case "morning": add({ phase:"day", step:null }); add({ phase:"vote", step:null }); break;
-    case "day": add({ phase:"vote", step:null });   // vom Urteil nur der Anfang: die Rolle kennt noch keiner
-      (V.prog || []).filter(p => p.inGame && p.alive).forEach(p => { const t = mafNarration({ ...V, phase:"verdict", step:null, verdict:{ out:p.name } });
-        const c = t && chunks(t)[0]; if (c) out.push(c.t); }); break;
-    case "vote": if (pv.verdict) add({ phase:"verdict", step:null, verdict:pv.verdict });
-      nightSteps(V.night + 1); break;
+    case "day": add({ phase:"vote", step:null }); (pv.also || []).forEach(addVerdict); break;   // alle möglichen Urteile (Vorschau vom Server)
+    case "vote": if (pv.verdict) addVerdict(pv.verdict);
+      (pv.also || []).slice(0, 2).forEach(addVerdict);   // falls die letzte Stimme alles dreht
+      nightSteps(V.night + 1);
+      (pv.also || []).slice(2).forEach(addVerdict); break;
     case "verdict": nightSteps(V.night + 1); break;
     case "over": add({ phase:"roles", round:V.round + 1, night:0, step:null, news:null, verdict:null }); break;
   }

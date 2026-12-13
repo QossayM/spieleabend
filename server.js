@@ -970,13 +970,21 @@ function mafTally(r){
 // Für den Erzähler: was gleich verkündet wird (nur der Fernseher bekommt das, nie ein Handy)
 function mafPreview(r){
   const g = r.g, nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
+  // win: endet das Spiel, wenn dieser Mensch rausfliegt? Dann sagt der Erzähler gleich die Schlussansage
+  const win = gone => { const liv = mafLiving(r).filter(p => p.id !== gone), m = liv.filter(p => g.roles[p.id] === "mafia").length;
+    return m === 0 ? "town" : m >= liv.length - m ? "mafia" : null; };
   if (g.phase === "night" && g.pending){ const v = g.pending.victim;   // ob der Arzt rettet, steht evtl. noch nicht fest: beides vorbereiten
-    return { news:v ? [{ victim:nm(v), victimRole:MAF_NAMES[g.roles[v]] }, { saved:true }] : [{}] }; }
+    return { news:v ? [{ victim:nm(v), victimRole:MAF_NAMES[g.roles[v]], win:win(v) }, { saved:true }] : [{}] }; }
+  if (g.phase === "day")   // schon während der Diskussion alle möglichen Urteile vorbereiten (der Mac hat da Zeit)
+    return { also:mafLiving(r).map(p => ({ out:p.name, outRole:MAF_NAMES[g.roles[p.id]], win:win(p.id) })) };
   if (g.phase === "vote"){
     const cnt = {}; let skip = 0;
     Object.entries(g.votes).forEach(([v, t]) => { if (!mafIn(r, v)) return; if (t === "skip") skip++; else if (mafIn(r, t)) cnt[t] = (cnt[t] || 0) + 1; });
     const max = Math.max(0, ...Object.values(cnt)), top = Object.keys(cnt).filter(k => cnt[k] === max), out = top.length === 1 && max > skip ? top[0] : null;
-    return { verdict:out ? { out:nm(out), outRole:MAF_NAMES[g.roles[out]] } : { tie:top.length > 1 } };
+    // Die letzte Stimme kann noch alles drehen: auch die Urteile für alle anderen vorbereiten (mit den meisten Stimmen zuerst)
+    const also = mafLiving(r).filter(p => p.id !== out).sort((a, b) => (cnt[b.id] || 0) - (cnt[a.id] || 0))
+      .map(p => ({ out:p.name, outRole:MAF_NAMES[g.roles[p.id]], win:win(p.id) }));
+    return { verdict:out ? { out:nm(out), outRole:MAF_NAMES[g.roles[out]], win:win(out) } : { tie:top.length > 1 }, also };
   }
   return null;
 }
