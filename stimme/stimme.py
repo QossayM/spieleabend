@@ -41,7 +41,9 @@ class Sprecher:
         with open(ref + ".txt", encoding="utf-8") as f:
             self.ref_text = f.read().strip()
         self.ref_wav = ref + ".wav"
-        self.tag = hashlib.sha1((MODEL + "|" + stimme + "|" + self.ref_text).encode()).hexdigest()[:10]
+        # „ende2“: Sätze klingen aus statt abgehackt (siehe _text). Ändert die Kennung, damit alte,
+        # abgeschnittene Aufnahmen nicht mehr benutzt werden (Server und Host holen dann neu).
+        self.tag = hashlib.sha1((MODEL + "|" + stimme + "|" + self.ref_text + "|ende2").encode()).hexdigest()[:10]
         log(f"Lade Qwen3-TTS mit Stimme „{stimme}“ … (beim ersten Mal wird das Modell geladen, das dauert)")
         import numpy as np
         from mlx_audio.tts.utils import load_model
@@ -53,11 +55,15 @@ class Sprecher:
     def _pack(self, a, sr):
         np = self.np
         a = np.array(a, dtype=np.float32).reshape(-1)
-        # Stille am Anfang/Ende kürzen (etwas Luft lassen), Lautstärke angleichen
-        loud = np.where(np.abs(a) > 0.02)[0]
-        if len(loud):
-            a = a[max(0, loud[0] - int(0.06 * sr)): min(len(a), loud[-1] + int(0.15 * sr))]
+        # Stille am Anfang/Ende kürzen (etwas Luft lassen, damit leise Wortenden wie s, t, ch bleiben), Lautstärke angleichen
         peak = float(np.max(np.abs(a))) if len(a) else 0
+        loud = np.where(np.abs(a) > max(0.006, peak * 0.03))[0]
+        if len(loud):
+            a = a[max(0, loud[0] - int(0.06 * sr)): min(len(a), loud[-1] + int(0.2 * sr))]
+        # sanft aus- und einblenden: kein Knacken, falls die Stimme doch mitten im Laut aufhört
+        fo, fi = min(len(a), int(0.04 * sr)), min(len(a), int(0.005 * sr))
+        if fo: a[-fo:] *= np.linspace(1, 0, fo, dtype=np.float32)
+        if fi: a[:fi] *= np.linspace(0, 1, fi, dtype=np.float32)
         if peak > 0:
             a = a * (0.89 / peak)
         buf = io.BytesIO()
@@ -68,12 +74,19 @@ class Sprecher:
         return buf.getvalue()
 
     @staticmethod
+    def _text(t):
+        # Ohne Nachlauf setzt das Modell sein Ende direkt auf den letzten Laut, das letzte Wort klingt abgehackt.
+        # Ein „…“ dahinter lässt es natürlich ausklingen (getestet: keine zusätzlichen Wörter).
+        t = t.rstrip()
+        return t if t.endswith(("…", "...")) else t + " …"
+
+    @staticmethod
     def _max_tokens(texts):
         # Grenze gegen „Weiterplappern“: gut 12 Töne pro Sekunde, großzügig nach Textlänge
         return int(60 + max(len(t) for t in texts) * 2.2)
 
     def wav(self, text):
-        rs = list(self.model.generate(text=text, ref_audio=self.ref_wav, ref_text=self.ref_text,
+        rs = list(self.model.generate(text=self._text(text), ref_audio=self.ref_wav, ref_text=self.ref_text,
                                       lang_code="german", max_tokens=self._max_tokens([text])))
         return self._pack(self.np.concatenate([self.np.array(r.audio, dtype=self.np.float32).reshape(-1) for r in rs]), rs[0].sample_rate)
 
@@ -82,7 +95,7 @@ class Sprecher:
         if len(texts) == 1:
             return [self.wav(texts[0])]
         out = [None] * len(texts)
-        for r in self.model.batch_generate(texts=texts, ref_audio=self.ref_wav, ref_text=self.ref_text,
+        for r in self.model.batch_generate(texts=[self._text(t) for t in texts], ref_audio=self.ref_wav, ref_text=self.ref_text,
                                            lang_code="german", max_tokens=self._max_tokens(texts)):
             out[r.sequence_idx] = self._pack(r.audio, r.sample_rate)
         return [o if o is not None else self.wav(t) for o, t in zip(out, texts)]

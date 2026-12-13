@@ -822,6 +822,7 @@ const MAF_STEP_MS = { sleep:7000, mafia:22000, doc:14000, det:14000 };
 // Der Fernseher-Erzähler gibt den Takt vor: Die Zeit einer Phase läuft erst, wenn seine Ansage fertig ist
 // (min = so lange dauert die Phase mindestens, after = so lange geht es nach der Ansage noch weiter).
 // Meldet sich der Fernseher nicht (zu, abgestürzt), geht es nach MAF_NARR_MAX trotzdem weiter.
+const MAF_GHOST_MS = 1200;   // nach dem Spott über eine tote Rolle kurz durchatmen, dann weiter
 const MAF_AFTER = { sleep:2500, mafia:15000, doc:10000, det:10000 }, MAF_NARR_MAX = 60000;
 const mafKey = g => [g.round, g.night, g.phase, g.step || ""].join("|");
 function mafTimed(r, min, after, fn){
@@ -888,17 +889,25 @@ function mafNight(r){
   const g = r.g; if (g.phase !== "roles" && g.phase !== "verdict") return;
   g.night++; g.acts = {}; g.ready = {}; g.news = null; g.verdict = null; g.closing = false; g.pending = null; g.phase = "night"; g.comment = "";
   if (g.nightMode === "eyes"){
-    const has = t => Object.values(g.roles).includes(t);   // welche Rollen es in dieser Partie gibt, ist bekannt
-    g.steps = ["sleep", "mafia", ...(has("doc") ? ["doc"] : []), ...(has("det") ? ["det"] : [])];
+    g.steps = mafSteps(r); g.ghost = mafGhosts(r);
     mafStep(r, 0); return;
   }
   mafTimed(r, MAF_NIGHT_MS, MAF_NIGHT_MS, () => mafMorning(r));
 }
+// Wer nachts aufgerufen wird: alle Rollen der Partie. Ist der Arzt oder Detektiv schon raus (dann ist seine Rolle
+// ohnehin aufgedeckt), wird er trotzdem aufgerufen, aber nur, damit der Erzähler sich über ihn lustig macht („ghost“):
+// kurz, ohne auf jemanden zu warten.
+function mafSteps(r){
+  const has = t => Object.values(r.g.roles).includes(t);
+  return ["sleep", "mafia", ...(has("doc") ? ["doc"] : []), ...(has("det") ? ["det"] : [])];
+}
+const mafGhosts = r => ["doc", "det"].filter(t => mafSteps(r).includes(t) && !mafLiving(r).some(p => r.g.roles[p.id] === t));
 function mafStep(r, i){
   const g = r.g; if (g.phase !== "night") return;
   if (i >= g.steps.length){ g.step = null; mafMorning(r); return; }
   g.stepI = i; g.step = g.steps[i]; mafSettle(r);
   const extra = g.step === "mafia" && g.night === 1 ? 6000 : 0;   // in der 1. Nacht erkennt sich die Mafia erst
+  if ((g.ghost || []).includes(g.step)){ mafTimed(r, 0, MAF_GHOST_MS, () => mafStep(r, i + 1)); return; }   // tot: nur der Spruch
   mafTimed(r, MAF_STEP_MS[g.step] + extra, MAF_AFTER[g.step] + extra, () => mafStep(r, i + 1));
 }
 // Gültige Ziele für die Nachtaufgabe (auch fürs Handy, damit es nur antippbare Namen zeigt)
@@ -1178,7 +1187,8 @@ function view(r, me, host){
     const roleCount = t => Object.values(g.roles).filter(x => x === t).length;
     Object.assign(v, { round:g.round, total:g.total, time:g.time, night:g.night, scores:g.scores, closing:!!g.closing && g.phase === "night", nightMode:g.nightMode,
       narrating:!!g.narr, narrKey:host ? mafKey(g) : undefined, preview:host ? mafPreview(r) : undefined,
-      step: g.phase === "night" && g.nightMode === "eyes" ? g.step : null, steps: g.nightMode === "eyes" ? g.steps || null : null,
+      step: g.phase === "night" && g.nightMode === "eyes" ? g.step : null, steps: g.nightMode !== "eyes" ? null : ["night","morning"].includes(g.phase) ? g.steps || null : mafSteps(r),   // sonst: die kommende Nacht
+      ghost: g.nightMode !== "eyes" ? null : ["night","morning"].includes(g.phase) ? g.ghost || [] : mafGhosts(r),
       roundPts: over ? g.last : null, winner: over ? g.winner : null,
       setup:{ mafia:roleCount("mafia"), det:roleCount("det"), doc:roleCount("doc"), cit:roleCount("cit") },
       hold,

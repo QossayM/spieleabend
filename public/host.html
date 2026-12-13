@@ -1043,6 +1043,18 @@ async function say(text){
 const MAF_CLOSE = { mafia:["Mafia, Augen wieder zu, yallah. ", "Okay Mafia, Augen zu und unschuldig gucken. ", "Mafia, Augen zu. Und schön harmlos aussehen. "],
   doc:["Doktor, Augen zu. ", "Danke, Doc. Augen wieder zu. ", "Doc, Augen zu. Hoffentlich hast du richtig getippt. "],
   det:["Detektiv, Augen zu. ", "Detektiv, Lupe weg und Augen zu. ", "Detektiv, Augen zu. Und nich gleich alles rausposaunen. "] };
+// Tote Rolle wird nachts trotzdem aufgerufen, zum Spaß (ohne Namen, damit der Mac sie vorab sprechen kann)
+const MAF_GHOST = {
+  doc:["Doktor, Augen auf! <short pause> Ach warte. Der Doc is ja tot. Tja, Bruder. Konntest dich nich mal selbst retten.",
+       "Doc, aufwachen! <short pause> Hallo? Doc? <short pause> Ach stimmt. Der liegt ja selber flach. Für immer.",
+       "Arzt, Augen auf! <short pause> Oh. Der Arzt is raus. Und wer rettet jetzt den Retter? Keiner, Digga.",
+       "Doktor, Augen auf! <short pause> Nee, Moment. Der Doc hat Feierabend. Für immer. Tschüss, Doc!",
+       "Doc, Augen auf! <short pause> Ach ne, vergessen. Die Praxis is geschlossen. Wegen Tod."],
+  det:["Detektiv, Augen auf! <short pause> Ach ne. Der Detektiv is ja tot. Den Fall hat er wohl nich mehr gelöst, ne?",
+       "Sherlock, aufwachen! <short pause> Oh. Sherlock is raus. Die Lupe liegt jetzt im Fundbüro.",
+       "Detektiv, Augen auf! <short pause> Hallo? <short pause> Ach stimmt. Der ermittelt jetzt nur noch im Himmel.",
+       "Detektiv, Augen auf! <short pause> Moment. Der Detektiv is tot. Hat wohl zu viel rumgeschnüffelt, Bruder.",
+       "Detektiv, aufwachen! <short pause> Ach, der is ja raus. Und keiner hat's vorher gecheckt. Nich mal er selbst."] };
 // Bissiger Kommentar nach der Enthüllung, je nach Rolle (ohne Namen, damit der Mac sie vorab sprechen kann)
 const MAF_REACT = {
   victim:{
@@ -1110,7 +1122,7 @@ function mafNarration(S){
   S = S || V;
   const solo = !!(S.setup && S.setup.mafia === 1), later = (S.night || 0) >= 2;
   const eyes = S.nightMode === "eyes", st = S.steps || [], prev = st[st.indexOf(S.step) - 1], seed = [S.code, S.round, S.night, S.phase, S.step].join("|");
-  const close = k => k && MAF_CLOSE[k] ? pickV(MAF_CLOSE[k], seed) + " <br> " : "";
+  const gh = S.ghost || [], close = k => k && !gh.includes(k) && MAF_CLOSE[k] ? pickV(MAF_CLOSE[k], seed) + " <br> " : "";
   const roast = key => mafRoast(key, mafSomeone(S, seed), seed);
   const morning = () => (eyes ? close(st[st.length - 1]) : "") + pickV(["Guten Morgen, Leute! Alle Augen auf. ", "Ey, aufwachen! Augen auf, yallah! ", "Die Sonne is da. Augen auf, ihr Schlafmützen! ",
     "Morgen, Kiez! Augen auf. Mal gucken, wer noch lebt. ", "Augen auf, Leute! Kaffee gibt's keinen, aber Neuigkeiten. "], seed) + " <br> " + mafNewsText(S.news, seed) + roast("morning");
@@ -1135,6 +1147,7 @@ function mafNarration(S){
         : pickV(["Mafia, Augen auf! Wen erwischt's heute? Ganz leise tippen, Bruder.", solo ? "Mafia, aufwachen! Zeit für bisschen Ärger. Such dir leise einen aus." : "Mafia, aufwachen! Zeit für bisschen Ärger. Sucht euch leise einen aus.",
                  "Mafia, Augen auf! Wer hat heute zu viel gequatscht? Genau. Leise tippen.", solo ? "Mafia, wach werden. Die Stadt schläft, du nich. Wer is dran?" : "Mafia, wach werden. Die Stadt schläft, ihr nich. Wer is dran?",
                  "Mafia, Augen auf. Und bitte diesmal nich so auffällig grinsen."], seed);
+      if (gh.includes(S.step)) return close(prev) + pickV(MAF_GHOST[S.step], seed);   // tote Rolle: nur verarschen
       if (S.step === "doc") return close(prev) + pickV(["Doktor, Augen auf! Wen rettest du heute Nacht, Bruder?", "Doc, aufwachen! Wen beschützt du heute?",
                                                         later ? "Doc, Augen auf! Kleiner Tipp: Rette nich wieder den Falschen." : "Doc, Augen auf! Erste Nacht, erster Patient. Wen rettest du?", "Doktor, aufwachen! Zeit, Leben zu retten. Oder es zumindest zu versuchen."], seed);
       if (S.step === "det") return close(prev) + pickV(["Detektiv, Augen auf! Lupe raus. Wen checkst du heute ab?", "Detektiv, aufwachen! Zeit zum Schnüffeln, Digga. Wen überprüfst du?",
@@ -1258,6 +1271,8 @@ function renderMafia(st){
     const T = { sleep:["Alle schließen die Augen …", "Die Nacht bricht herein."],
                 mafia:["Mafia, öffnet die Augen", V.night === 1 ? "Erkennt euch, einigt euch still auf ein Opfer und tippt es am Handy an." : "Wählt still euer Opfer am Handy."],
                 doc:["Arzt, öffne die Augen", "Wen beschützt du heute Nacht?"], det:["Detektiv, öffne die Augen", "Wen willst du überprüfen?"] }[V.step] || ["Die Stadt schläft …", ""];
+    if ((V.ghost || []).includes(V.step)) T.splice(0, 2, V.step === "doc" ? "Arzt, öffne die … ach nee." : "Detektiv, öffne die … ach nee.",
+                                                   V.step === "doc" ? "Der Arzt ist tot. Ruhe in Frieden, Doc. 🪦" : "Der Detektiv ist tot. Fall geschlossen. 🪦");
     st.appendChild(el("p", "huge", T[0])); st.appendChild(el("p", "hq", T[1]));
     st.append(countdown(V.endAt));
     st.appendChild(el("p", "muted", "Alle anderen: Augen zu! Nur wer aufgerufen wird, schaut kurz aufs Handy."));
