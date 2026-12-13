@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~/.spieleabend-stimme")
 CONFIG = os.path.join(HOME, "config.json")
 CACHE = os.path.join(HOME, "cache")
-MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"   # 8 Bit: gleiche Stimme, gut 40 % schneller
+MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit"   # 4 Bit: gleiche Stimme, einzelne Sätze gut 20 % schneller als 8 Bit
 IDLE = int(os.environ.get("SPIELEABEND_IDLE", 20 * 60))  # so lange ohne Sätze: Modell aus dem Speicher, Mac darf wieder schlafen
 
 
