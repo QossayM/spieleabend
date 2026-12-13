@@ -208,6 +208,7 @@ if (!Array.isArray(opts.act.modes) || !opts.act.modes.length) opts.act.modes = [
 if (!opts.bluff || ![5,8,10].includes(opts.bluff.rounds)) opts.bluff = { rounds:8 };
 if (!opts.who || ![5,8,10].includes(opts.who.rounds)) opts.who = { rounds:8, tempo:20 };
 if (![12,20,0].includes(opts.who.tempo)) opts.who.tempo = 20;
+if (!opts.mafia || ![1,3,5].includes(opts.mafia.rounds) || ![120,180,300].includes(opts.mafia.time)) opts.mafia = { rounds:3, time:180 };
 if (!opts.spy || ![3,5,8].includes(opts.spy.rounds) || ![180,300,420].includes(opts.spy.time)) opts.spy = { rounds:5, time:300 };
 const MODE_N = { say:"Erklären", mime:"Pantomime", draw:"Zeichnen" }, MODE_C = { say:"var(--say)", mime:"var(--mime)", draw:"var(--draw)" };
 const board = makeBoard();
@@ -361,11 +362,12 @@ function renderStage(st, inGame){
   else if (V.game === "bluff") renderBluff(st);
   else if (V.game === "who") renderWho(st);
   else if (V.game === "spy") renderSpy(st);
+  else if (V.game === "mafia") renderMafia(st);
 }
 
 function renderScores(s){
   if (!V.game) return;
-  if (V.game === "bluff" || V.game === "who" || V.game === "spy"){
+  if (V.game === "bluff" || V.game === "who" || V.game === "spy" || V.game === "mafia"){
     const list = V.prog.map((p, i) => ({ ...p, c:PC[i % PC.length], score:V.scores[p.id] || 0 })).sort((a, b) => b.score - a.score);
     list.forEach((p, i) => { const d = el("div", "sc"); d.style.setProperty("--c", p.c); d.append(el("span", "n", (i + 1) + ". " + p.name), el("span", "p", p.score)); s.appendChild(d); });
     return;
@@ -527,6 +529,14 @@ function renderLobby(st){
       box.append(opt("Runden", seg([3,5,8], opts.spy.rounds, n => n + " Runden", n => opts.spy.rounds = n)),
                  opt("Fragezeit", seg([180,300,420], opts.spy.time, n => n / 60 + " Min.", n => opts.spy.time = n)));
       note(box, "Jeder sieht am Handy den geheimen Ort und seine Rolle, nur der Spion nicht. Ihr stellt euch reihum laut Fragen, danach wird abgestimmt. Spion entlarvt: alle anderen +2, wer auf ihn getippt hat +1 extra. Unerkannt: Spion +4. Der Spion darf jederzeit den Ort raten: richtig +4, falsch bekommen alle anderen +2. Wird er entlarvt, hat er eine letzte Chance auf den Ort (+3).");
+    } }));
+  gs.appendChild(gameTile("mafia", { title:"Mafia", tag:"Geheime Rollen: Die Mafia schlägt nachts zu, tagsüber sucht die Stadt die Täter.", color:"var(--mime)", need:"ab 4 Personen",
+    summary:[opts.mafia.rounds + (opts.mafia.rounds === 1 ? " Partie" : " Partien"), opts.mafia.time / 60 + " Min. Diskussion"].join(" · "),
+    start:() => host("start", { game:"mafia", opts:opts.mafia }),
+    settings:box => {
+      box.append(opt("Partien", seg([1,3,5], opts.mafia.rounds, n => n + (n === 1 ? " Partie" : " Partien"), n => opts.mafia.rounds = n)),
+                 opt("Diskussion pro Tag", seg([120,180,300], opts.mafia.time, n => n / 60 + " Min.", n => opts.mafia.time = n)));
+      note(box, "Rollen geheim am Handy: Mafia (1 bis 4, je nach Anzahl), Detektiv (ab 5 Personen) prüft nachts eine Person, Arzt beschützt nachts eine, alle anderen sind Bürger. Der Fernseher erzählt: Nachts handeln alle heimlich am Handy, tagsüber wird diskutiert und abgestimmt. Die Stadt gewinnt, wenn alle Mafiosi raus sind, die Mafia, sobald sie gleich viele sind wie der Rest. Gewinnerseite +2, wer dabei noch lebt +1.");
     } }));
   side.appendChild(gs);
   L.appendChild(side); st.appendChild(L);
@@ -869,6 +879,92 @@ function renderSpy(st){
   st.appendChild(list);
   if (V.comment) st.appendChild(aiLine(V.comment));
   const n = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächste Runde"); n.onclick = () => host("next"); st.appendChild(n);
+}
+
+/* ---------- Mafia ---------- */
+function renderMafia(st){
+  const ey = el("p", "eyebrow"); ey.append("Mafia · Partie "); ey.appendChild(el("b", null, (V.round + 1) + " / " + V.total));
+  if (V.night && V.phase !== "roles") ey.append(" · " + (V.phase === "night" ? "Nacht " : "Tag ") + V.night);
+  st.appendChild(ey);
+  const pc = id => PC[V.prog.findIndex(p => p.id === id) % PC.length];
+  const inGame = V.prog.filter(p => p.inGame);
+  const chips = (label) => { const ch = el("div", "chips");
+    inGame.forEach(p => { const t = label(p); const c = el("span", "chip" + (t.done ? " done" : "") + (p.alive && p.online ? "" : " off"), p.name + t.text); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
+    return ch; };
+  const deadText = p => p.alive ? null : { text:" ✝ " + (p.role || ""), done:false };
+  const S = V.setup, setupLine = S.mafia + " Mafia" + (S.det ? ", 1 Detektiv" : "") + (S.doc ? ", 1 Arzt" : "") + ", " + S.cit + " Bürger";
+  const btn = (label, cls) => { const b = el("button", cls || "btn", label); b.onclick = () => host("next"); st.appendChild(b); };
+  if (V.phase === "roles"){
+    st.appendChild(el("p", "huge", "Mafia"));
+    st.appendChild(el("p", "hq", "Schaut euch heimlich eure Rolle am Handy an. Niemand darf mitschauen!"));
+    st.appendChild(el("p", "verdict tally", "In dieser Stadt: " + setupLine));
+    st.append(countdown(V.endAt), timebar(V.endAt, 45));
+    st.appendChild(chips(p => ({ text:p.ready ? " ✓" : " …", done:p.ready })));
+    btn("Die Nacht beginnt"); return;
+  }
+  if (V.phase === "night"){
+    st.appendChild(el("p", "huge", "Die Stadt schläft …"));
+    st.appendChild(el("p", "hq", V.closing ? "Alle sind fertig. Gleich wird es Morgen …" : "Jeder macht jetzt heimlich seine Nachtaufgabe am Handy. Alle haben eine, also tippt alle, damit niemand auffällt."));
+    st.append(countdown(V.endAt), timebar(V.endAt, 60));
+    st.appendChild(chips(p => deadText(p) || { text:p.acted ? " ✓" : " …", done:p.acted }));
+    btn("Morgen anbrechen lassen"); return;
+  }
+  if (V.phase === "morning" || (V.phase === "over" && V.news && !V.verdict)){
+    const n = V.news;
+    if (V.phase === "morning") st.appendChild(el("p", "eyebrow", "Die Stadt erwacht …"));
+    if (n.victim){ st.appendChild(el("p", "spyname", n.victim)); st.appendChild(el("p", "verdict", "wurde in der Nacht von der Mafia erwischt. " + n.victim + " war " + n.victimRole + "."));
+    } else st.appendChild(el("p", "verdict", n.saved ? "Niemand ist raus! Der Arzt war zur Stelle und hat das Opfer gerettet." : "Niemand wurde in der Nacht erwischt."));
+    if (n.suspect && V.phase === "morning") st.appendChild(el("p", "muted", "Heimlicher Verdacht der Bürger heute Nacht: " + n.suspect + " (" + n.sus + (n.sus === 1 ? " Stimme)" : " Stimmen)")));
+  }
+  if (V.phase === "morning"){
+    if (V.comment) st.appendChild(aiLine(V.comment));
+    st.append(countdown(V.endAt)); btn("Zur Diskussion", "big"); return;
+  }
+  if (V.phase === "day"){
+    st.appendChild(el("p", "huge", "Wer gehört zur Mafia?"));
+    st.appendChild(el("p", "hq", "Diskutiert! Wer ausgeschieden ist, schweigt."));
+    st.append(countdown(V.endAt), timebar(V.endAt, V.time));
+    if (V.comment) st.appendChild(aiLine(V.comment));
+    st.appendChild(chips(p => deadText(p) || { text:p.ready ? " will abstimmen" : "", done:p.ready }));
+    const liv = inGame.filter(p => p.alive && p.online).length, want = inGame.filter(p => p.alive && p.ready).length;
+    st.appendChild(el("p", "muted", "Wer abstimmen will, tippt am Handy auf „Abstimmen!“. Ab " + (Math.floor(liv / 2) + 1) + " Stimmen geht es los (bisher " + want + ")."));
+    btn("Jetzt abstimmen"); return;
+  }
+  if (V.phase === "vote"){
+    st.appendChild(el("p", "huge", "Abstimmung!"));
+    st.appendChild(el("p", "verdict", "Wer soll die Stadt verlassen? Tippt am Handy."));
+    st.append(countdown(V.endAt), timebar(V.endAt, 60));
+    st.appendChild(chips(p => deadText(p) || { text:p.voted ? " ✓" : " …", done:p.voted }));
+    btn("Auswerten"); return;
+  }
+  const voteList = () => { const l = el("div", "chips");
+    inGame.filter(p => p.voteFor).forEach(p => { const c = el("span", "chip", p.name + " → " + p.voteFor); c.style.setProperty("--c", pc(p.id)); l.appendChild(c); });
+    if (l.childNodes.length) st.appendChild(l); };
+  const verdictText = () => {
+    const vd = V.verdict; if (!vd) return;
+    if (vd.out){ st.appendChild(el("p", "spyname", vd.out)); st.appendChild(el("p", "verdict", "wurde rausgewählt und war " + vd.outRole + "."));
+    } else st.appendChild(el("p", "verdict", vd.tie ? "Gleichstand! Niemand scheidet aus." : "Keine Mehrheit, niemand scheidet aus."));
+    voteList();
+  };
+  if (V.phase === "verdict"){
+    st.appendChild(el("p", "eyebrow", "Die Stadt hat entschieden"));
+    verdictText();
+    if (V.comment) st.appendChild(aiLine(V.comment));
+    btn("Die nächste Nacht beginnt", "big"); return;
+  }
+  // Partie vorbei
+  if (V.verdict) verdictText();
+  st.appendChild(el("p", "huge", V.winner === "town" ? "Die Stadt gewinnt!" : "Die Mafia gewinnt!"));
+  const list = el("div", "slf-cells"); list.style.justifyContent = "center";
+  inGame.slice().sort((x, y) => (V.roundPts[y.id] || 0) - (V.roundPts[x.id] || 0)).forEach(p => {
+    const pts = V.roundPts[p.id] || 0, maf = p.role === "Mafia";
+    const c = el("span", "slf-ans " + (pts ? "ok" : "bad")); c.style.setProperty("--c", maf ? "var(--bad)" : pc(p.id)); c.style.textDecoration = "none";
+    c.append(el("b", null, p.name + ": "), p.role + (p.alive ? "" : " ✝"), el("span", "pts", pts ? " +" + pts : ""));
+    list.appendChild(c);
+  });
+  st.appendChild(list);
+  if (V.comment) st.appendChild(aiLine(V.comment));
+  btn(V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächste Partie", "big");
 }
 
 /* ---------- Ende ---------- */
