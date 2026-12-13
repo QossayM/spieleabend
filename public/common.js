@@ -52,8 +52,11 @@ setInterval(() => {
     x.classList.toggle("low", s <= 5);
   });
 }, 200);
-function countdown(endAt, cls){ const s = el("span", "clock " + (cls || "")); s.dataset.end = endAt; s.textContent = mmss(secsLeft(endAt)); return s; }
-function timebar(endAt, totalSec){ const b = el("div", "bar"); b.dataset.end = endAt; b.dataset.total = totalSec; b.style.setProperty("--p", secsLeft(endAt)/totalSec); return b; }
+// Ohne Endzeit (z. B. solange der Mafia-Erzähler spricht): Uhr wartet, Balken bleibt voll
+function countdown(endAt, cls){ if (!endAt) return el("span", "clock wait " + (cls || ""), "…");
+  const s = el("span", "clock " + (cls || "")); s.dataset.end = endAt; s.textContent = mmss(secsLeft(endAt)); return s; }
+function timebar(endAt, totalSec){ const b = el("div", "bar"); if (!endAt){ b.style.setProperty("--p", 1); return b; }
+  b.dataset.end = endAt; b.dataset.total = totalSec; b.style.setProperty("--p", secsLeft(endAt)/totalSec); return b; }
 
 /* „2.850“, „3,05“, „1,8 Mio“ */
 function parseNum(s){
