@@ -869,7 +869,7 @@ function mafReady(r, p){
 }
 function mafNight(r){
   const g = r.g; if (g.phase !== "roles" && g.phase !== "verdict") return;
-  g.night++; g.acts = {}; g.ready = {}; g.news = null; g.verdict = null; g.closing = false; g.phase = "night"; g.comment = "";
+  g.night++; g.acts = {}; g.ready = {}; g.news = null; g.verdict = null; g.closing = false; g.pending = null; g.phase = "night"; g.comment = "";
   if (g.nightMode === "eyes"){
     const has = t => Object.values(g.roles).includes(t);   // welche Rollen es in dieser Partie gibt, ist bekannt
     g.steps = ["sleep", "mafia", ...(has("doc") ? ["doc"] : []), ...(has("det") ? ["det"] : [])];
@@ -880,7 +880,7 @@ function mafNight(r){
 function mafStep(r, i){
   const g = r.g; if (g.phase !== "night") return;
   if (i >= g.steps.length){ g.step = null; mafMorning(r); return; }
-  g.stepI = i; g.step = g.steps[i];
+  g.stepI = i; g.step = g.steps[i]; mafSettle(r);
   const extra = g.step === "mafia" && g.night === 1 ? 6000 : 0;   // in der 1. Nacht erkennt sich die Mafia erst
   mafTimed(r, MAF_STEP_MS[g.step] + extra, MAF_AFTER[g.step] + extra, () => mafStep(r, i + 1));
 }
@@ -904,16 +904,27 @@ function mafAct(r, p, target){
   g.acts[p.id] = target;                            // Mafia, Arzt und Bürger dürfen bis zum Morgen umentscheiden
   mafAuto(r);
 }
+function mafVictim(r){
+  const g = r.g, maf = mafLiving(r).filter(p => g.roles[p.id] === "mafia");
+  const cnt = {}; maf.forEach(p => { const t = g.acts[p.id]; if (mafIn(r, t) && g.roles[t] !== "mafia") cnt[t] = (cnt[t] || 0) + 1; });
+  const max = Math.max(0, ...Object.values(cnt)), top = Object.keys(cnt).filter(k => cnt[k] === max);
+  return top.length ? pickRand(top) : null;   // uneinig: zufällig eines der meistgewählten Ziele
+}
+// Ist die Mafia fertig (kann nichts mehr ändern)? Dann das Opfer festlegen: Morgen und Vorab-Ansage nutzen dasselbe.
+function mafSettle(r){
+  const g = r.g; if (g.phase !== "night" || g.pending) return;
+  const past = g.nightMode !== "eyes" ? g.closing : !g.steps.slice(g.stepI).includes("mafia");
+  if (past) g.pending = { victim:mafVictim(r) };
+}
 function mafMorning(r){
   const g = r.g; if (g.phase !== "night") return;
   clearTimer(r); g.narr = null;
-  const liv = mafLiving(r), maf = liv.filter(p => g.roles[p.id] === "mafia");
-  const cnt = {}; maf.forEach(p => { const t = g.acts[p.id]; if (mafIn(r, t) && g.roles[t] !== "mafia") cnt[t] = (cnt[t] || 0) + 1; });
-  const max = Math.max(0, ...Object.values(cnt)), top = Object.keys(cnt).filter(k => cnt[k] === max);
-  const victim = top.length ? pickRand(top) : null;   // uneinig: zufällig eines der meistgewählten Ziele
+  const liv = mafLiving(r);
+  const victim = g.pending && (!g.pending.victim || mafIn(r, g.pending.victim)) ? g.pending.victim : mafVictim(r);
+  g.pending = null;
   const doc = liv.find(p => g.roles[p.id] === "doc"), prot = doc && mafIn(r, g.acts[doc.id]) ? g.acts[doc.id] : null;
-  g.lastProtect = prot;
   const saved = !!victim && victim === prot;
+  g.lastProtect = prot;
   if (victim && !saved) g.alive[victim] = false;
   // Verdacht der Bürger (harmlos, macht ihre Nachtaufgabe sinnvoll)
   const sus = {}; liv.forEach(p => { const t = g.acts[p.id]; if (g.roles[p.id] === "cit" && mafIn(r, t)) sus[t] = (sus[t] || 0) + 1; });
@@ -956,6 +967,19 @@ function mafTally(r){
   aiComment(r, "Spiel Mafia, Abstimmung am Tag " + g.night + ". " + (out ? "Die Stadt hat " + nm(out) + " rausgewählt, " + nm(out) + " war " + MAF_NAMES[g.roles[out]] + "." :
     "Keine Mehrheit, niemand scheidet aus.") + " Verrate keine Rollen, die nicht genannt sind.", t => { if (r.g !== g || g.phase !== "verdict") return false; g.comment = t; });
 }
+// Für den Erzähler: was gleich verkündet wird (nur der Fernseher bekommt das, nie ein Handy)
+function mafPreview(r){
+  const g = r.g, nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
+  if (g.phase === "night" && g.pending){ const v = g.pending.victim;   // ob der Arzt rettet, steht evtl. noch nicht fest: beides vorbereiten
+    return { news:v ? [{ victim:nm(v), victimRole:MAF_NAMES[g.roles[v]] }, { saved:true }] : [{}] }; }
+  if (g.phase === "vote"){
+    const cnt = {}; let skip = 0;
+    Object.entries(g.votes).forEach(([v, t]) => { if (!mafIn(r, v)) return; if (t === "skip") skip++; else if (mafIn(r, t)) cnt[t] = (cnt[t] || 0) + 1; });
+    const max = Math.max(0, ...Object.values(cnt)), top = Object.keys(cnt).filter(k => cnt[k] === max), out = top.length === 1 && max > skip ? top[0] : null;
+    return { verdict:out ? { out:nm(out), outRole:MAF_NAMES[g.roles[out]] } : { tie:top.length > 1 } };
+  }
+  return null;
+}
 function mafWin(r){
   const g = r.g, liv = mafLiving(r), m = liv.filter(p => g.roles[p.id] === "mafia").length;
   const w = m === 0 ? "town" : m >= liv.length - m ? "mafia" : null;
@@ -980,7 +1004,7 @@ function mafAuto(r){
     const on = mafLiving(r).filter(p => p.conns > 0), maf = on.filter(p => g.roles[p.id] === "mafia");
     const agree = maf.every(p => g.acts[p.id]) && new Set(maf.map(p => g.acts[p.id])).size <= 1;   // Mafia muss sich einig sein
     // Alle fertig: noch 3 Sekunden, damit z. B. der Detektiv sein Ergebnis in Ruhe sieht
-    if (on.length && on.every(p => g.acts[p.id]) && agree && !g.closing){ g.closing = true; g.endAt = Date.now() + 3000; setTimer(r, 3000, () => mafMorning(r)); }
+    if (on.length && on.every(p => g.acts[p.id]) && agree && !g.closing){ g.closing = true; mafSettle(r); g.endAt = Date.now() + 3000; setTimer(r, 3000, () => mafMorning(r)); }
   } else if (g.phase === "day"){
     const on = mafLiving(r).filter(p => p.conns > 0);
     if (on.length && on.filter(p => g.ready[p.id]).length * 2 > on.length) mafVote(r);
@@ -1122,7 +1146,7 @@ function view(r, me, host){
     const showVotes = g.phase === "verdict" || (over && g.verdict);
     const roleCount = t => Object.values(g.roles).filter(x => x === t).length;
     Object.assign(v, { round:g.round, total:g.total, time:g.time, night:g.night, scores:g.scores, closing:!!g.closing && g.phase === "night", nightMode:g.nightMode,
-      narrating:!!g.narr, narrKey:host && g.narr ? mafKey(g) : undefined,
+      narrating:!!g.narr, narrKey:host && g.narr ? mafKey(g) : undefined, preview:host ? mafPreview(r) : undefined,
       step: g.phase === "night" && g.nightMode === "eyes" ? g.step : null, steps: g.nightMode === "eyes" ? g.steps || null : null,
       roundPts: over ? g.last : null, winner: over ? g.winner : null,
       setup:{ mafia:roleCount("mafia"), det:roleCount("det"), doc:roleCount("doc"), cit:roleCount("cit") },
@@ -1193,10 +1217,10 @@ function ttsKeep(text, buf){
   ttsCache.set(text, buf); ttsBytes += buf.length;
   while (ttsBytes > 60e6 && ttsCache.size){ const [k, b] = ttsCache.entries().next().value; ttsCache.delete(k); ttsBytes -= b.length; }
 }
-function voiceHandOut(){                                 // wartendem Mac Sätze geben: Dringendes einzeln (schnell da),
-  while (voice.waiting.length && (voice.urgent.length || voice.normal.length)){   // Vorab-Sätze im Stapel, solange keine Mafia-Partie läuft
+function voiceHandOut(){                                 // wartendem Mac den nächsten Satz geben: Dringendes zuerst
+  while (voice.waiting.length && (voice.urgent.length || voice.normal.length)){
     const w = voice.waiting[0], jobs = [];
-    const max = [...rooms.values()].some(r => r.g && r.g.kind === "mafia") ? 1 : w.n;
+    const max = 1;   // immer nur ein Satz: so kommt Dringendes nie hinter einem ganzen Stapel zu stehen
     while (voice.urgent.length && !jobs.length){ const j = voice.urgent.shift(); if (voice.jobs.has(j.id)) jobs.push(j); }
     while (!jobs.length || (jobs.length < max && !jobs.some(j => j.urgent))){
       const j = voice.normal.shift(); if (!j) break; if (voice.jobs.has(j.id)) jobs.push(j);
@@ -1207,10 +1231,15 @@ function voiceHandOut(){                                 // wartendem Mac Sätze
     json(w.res, 200, { jobs:jobs.map(j => ({ id:j.id, text:j.text })) });
   }
 }
-function ttsAudio(text, urgent){
+function ttsAudio(text, urgent, front){
   if (ttsCache.has(text)) return Promise.resolve(ttsCache.get(text));
   const old = [...voice.jobs.values()].find(j => j.text === text);
-  if (old){ if (urgent && !old.sent && voice.normal.includes(old)){ voice.normal.splice(voice.normal.indexOf(old), 1); old.urgent = true; voice.urgent.push(old); } return old.p; }
+  if (old){
+    const i = voice.normal.indexOf(old);
+    if (urgent && !old.sent && i >= 0){ voice.normal.splice(i, 1); old.urgent = true; voice.urgent.push(old); }
+    else if (front && !old.sent && i > 0){ voice.normal.splice(i, 1); voice.normal.unshift(old); }   // wird bald gebraucht: nach vorn
+    return old.p;
+  }
   if (!voiceOnline()) return Promise.reject(new Error("Mac-Stimme nicht verbunden"));
   const j = { id:rid(10), text, sent:0, urgent:!!urgent };
   j.p = new Promise((ok, fail) => {
@@ -1219,7 +1248,9 @@ function ttsAudio(text, urgent){
     j.done = (buf, keep) => { end(); if (keep) ttsKeep(text, buf); ok(buf); };
     j.fail = e => { end(); fail(e); };
   });
-  voice.jobs.set(j.id, j); (urgent ? voice.urgent : voice.normal).push(j); voiceHandOut();
+  voice.jobs.set(j.id, j);
+  if (urgent) voice.urgent.push(j); else if (front) voice.normal.unshift(j); else voice.normal.push(j);
+  voiceHandOut();
   return j.p;
 }
 function rawBody(req, max){
@@ -1297,9 +1328,9 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && url.pathname === "/tts/prefetch"){          // Host meldet Sätze an, die bald gebraucht werden
     const b = await body(req), r = rooms.get(String(b.room || "").toUpperCase());
     if (!r || b.host !== r.hostToken){ res.writeHead(403); return res.end(); }
-    if (voiceOnline()) for (const t of (Array.isArray(b.texts) ? b.texts : []).slice(0, 200)){
-      const text = String(t || "").slice(0, 500).trim(); if (text) ttsAudio(text, false).catch(() => {});
-    }
+    // Rückwärts nach vorn schieben: danach steht der erste Satz der Liste ganz vorn in der Warteschlange
+    const list = (Array.isArray(b.texts) ? b.texts : []).slice(0, 200).map(t => String(t || "").slice(0, 500).trim()).filter(Boolean);
+    if (voiceOnline()) for (const text of b.later ? list : list.reverse()) ttsAudio(text, false, !b.later).catch(() => {});   // later: hinten anstellen
     res.writeHead(204); return res.end();
   }
   if (url.pathname.startsWith("/voice/")) return voiceRoute(req, res, url);

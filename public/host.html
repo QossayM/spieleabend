@@ -895,7 +895,7 @@ function renderSpy(st){
    Ist der Mac nicht verbunden, springt die beste deutsche Browserstimme ein. Ansagen werden in Stücke zerlegt (siehe chunks),
    die nahtlos hintereinander laufen. Der Server wartet mit der Zeit einer Phase, bis der Erzähler fertig ist (narrDone).
    Mehrere Varianten pro Ansage, damit es nicht jede Nacht gleich klingt. */
-let voiceOn = store.get("spieleabend-voice") !== false, narrKey = "", narrSeq = 0, narrStop = null, ttsBroken = false, prefetched = "", voiceSeen = false, voiceTag = "";
+let voiceOn = store.get("spieleabend-voice") !== false, narrKey = "", narrShown = "", narrSeq = 0, narrStop = null, ttsBroken = false, prefetched = "", voiceSeen = false, voiceTag = "";
 const ttsBlobs = new Map();
 const pickV = (list, seed) => { let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);   // gut gemischt, damit Varianten wirklich wechseln
   h = Math.imul(h ^ (h >>> 15), 2246822507); h ^= h >>> 13; return list[(h >>> 0) % list.length]; };
@@ -921,7 +921,7 @@ function browserSay(text){
 }
 // Ansage in Stücke zerlegen. <short pause>/<long pause> = Pause, <br> = Grenze zwischen zwei Sprüchen.
 // Ein Spruch wird am Stück gesprochen (klingt natürlicher als Satz für Satz). Sprüche mit Namen bestellt
-// der Fernseher vorab für alle, die es treffen könnte (prefetchAhead), damit auch sie sofort da sind.
+// der Fernseher vorab (mafPlan, mit der Vorschau vom Server), damit auch sie sofort da sind.
 const GAP = 220, GAP_BR = 380, PAUSE_SHORT = 500, PAUSE_LONG = 1300;
 const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function chunks(text){
@@ -987,11 +987,25 @@ function stopNarr(){
 // Warten bis Zeitpunkt t der Audio-Uhr (oder bis abgebrochen wird)
 const untilAudio = t => new Promise(ok => { const to = setTimeout(() => ok(true), Math.max(0, (t - actx.currentTime) * 1000)); narrStop = () => { clearTimeout(to); ok(false); }; });
 // Ansage sprechen. Ergebnis: true = ganz fertig gesprochen, false = von der nächsten Ansage abgelöst
+function narrShow(){ if (narrShown !== narrKey){ narrShown = narrKey; setTimeout(render, 0); } }   // jetzt darf die Host-Seite verraten, was passiert ist
 async function say(text){
-  if (!voiceOn || !text) return true;
+  if (!voiceOn || !text){ narrShow(); return true; }
   stopNarr(); const my = narrSeq, parts = chunks(text);
-  if (!V.voice || ttsBroken || !parts.length || !audioCtx()) return browserSay(text);
-  parts.forEach(p => ttsFetch(p.t));                          // alle gleich anstoßen, der Mac arbeitet sie der Reihe nach ab
+  if (!V.voice || ttsBroken || !parts.length || !audioCtx()){ narrShow(); return browserSay(text); }
+  const all = Promise.all(parts.map(p => ttsFetch(p.t)));      // alle gleich anstoßen, der Mac arbeitet sie der Reihe nach ab
+  // Erst loslegen, wenn die ganze Ansage da ist: dann läuft sie ohne Hänger durch (das Spiel wartet so lange).
+  // Dauert es zu lange, Stück für Stück weiter wie bisher.
+  const ready = await Promise.race([all, wait(25000).then(() => null)]);
+  if (my !== narrSeq) return false;
+  narrShow();
+  if (ready && ready.every(Boolean) && actx.state === "running"){
+    let t = actx.currentTime + 0.05;
+    ready.forEach((buf, i) => { if (i) t += Math.max(parts[i].pause, GAP) / 1000;
+      const src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination); src.start(t); narrSrcs.push(src); t += buf.duration; });
+    const ok = await untilAudio(t);
+    if (my === narrSeq){ narrSrcs = []; narrStop = null; }
+    return ok && my === narrSeq;
+  }
   let end = 0;
   for (let i = 0; i < parts.length; i++){
     const buf = await Promise.race([ttsFetch(parts[i].t), wait(30000).then(() => "slow")]);
@@ -1042,19 +1056,20 @@ const MAF_ROAST = {
     x + ", fang du doch an. Du hast eh am meisten zu erklären.", "Guckt euch mal " + x + " an. Sieht so ein unschuldiger Mensch aus? Ich mein ja nur.",
     x + ", hör auf zu grinsen. Das macht's nich besser."],
   vote: x => ["Kleiner Tipp: " + x + " guckt grad ganz schön schuldig.", x + ", ich würd jetzt nich zu laut lachen.",
-    "Und " + x + ": Diesmal bitte nich wieder für dich selbst stimmen.", "Ich will nix sagen, aber " + x + " hat die ganze Zeit auffällig wenig gesagt."],
+    x + ", du guckst schon wieder so unschuldig. Verdächtig.", "Ich will nix sagen, aber " + x + " hat die ganze Zeit auffällig wenig gesagt."],
   over: x => [x + ", du hast dich heute echt nich mit Ruhm bekleckert.", "Besonderen Dank an " + x + ". Für, naja, gar nix.", ""] };
 const mafRoast = (key, name, seed) => { if (!name) return ""; const t = pickV(MAF_ROAST[key](name), seed + "|" + key); return t ? " <br> " + t : ""; };
-const mafSomeone = (S, seed) => { const al = (S.prog || []).filter(p => p.inGame && p.alive).map(p => p.name); return al.length ? pickV(al, seed + "|wer") : ""; };
+const mafSomeone = (S, seed) => { const al = (S.prog || []).filter(p => p.inGame && p.alive).map(p => p.name).sort();   // sortiert: Lobby und Spiel wählen gleich
+  return al.length ? pickV(al, seed + "|wer") : ""; };
 function mafNewsText(n, seed){
   if (!n) return "";
   if (n.victim){ const v = n.victim, r = n.victimRole;
     return pickV([
-    "Ohhh, Leute. Heute Nacht hat's " + v + " erwischt. Und " + v + " war <short pause> " + r + ".",
-    "Breaking News aus dem Kiez: " + v + " is nich mehr unter uns. Und " + v + " war <short pause> " + r + "!",
-    "Wallah, schlimme Nachricht. " + v + " wurde heute Nacht kaltgemacht. Und " + v + " war <short pause> " + r + ".",
-    "Wer fehlt denn da? Ach ja. " + v + ". Die Mafia war heute Nacht zu Besuch. Und " + v + " war <short pause> " + r + ".",
-    "Schweigeminute für " + v + ", Leute. <short pause> Okay, reicht. " + v + " war übrigens <short pause> " + r + "."], seed) + mafReact("victim", r, seed) + mafRoast("victim", v, seed); }
+    "Ohhh, Leute. Heute Nacht hat's " + v + " erwischt. Und " + v + " war " + r + ".",
+    "Breaking News aus dem Kiez: " + v + " is nich mehr unter uns. Und " + v + " war " + r + "!",
+    "Wallah, schlimme Nachricht. " + v + " wurde heute Nacht kaltgemacht. Und " + v + " war " + r + ".",
+    "Wer fehlt denn da? Ach ja, " + v + ". Die Mafia war heute Nacht zu Besuch. Und " + v + " war " + r + ".",
+    "Schweigeminute für " + v + ", Leute. <short pause> Okay, reicht. " + v + " war übrigens " + r + "."], seed) + mafReact("victim", r, seed) + mafRoast("victim", v, seed); }
   if (n.saved) return pickV(["Die Mafia hat zugeschlagen, aber der Doc war schneller! Keiner is raus. Ehrenmann, der Doktor!",
     "Fast hätt's einen erwischt. Aber der Doc hat gerettet! Mafia, was war das denn? Peinlich.",
     "Die Mafia kam, sah und hat versagt. Der Doc hat gerettet. Keiner is raus.",
@@ -1077,6 +1092,7 @@ function mafVerdictText(d, seed){
 // Text für einen Moment im Spiel (S = Ansicht, z. B. V). "" = nichts sagen
 function mafNarration(S){
   S = S || V;
+  const solo = !!(S.setup && S.setup.mafia === 1), later = (S.night || 0) >= 2;
   const eyes = S.nightMode === "eyes", st = S.steps || [], prev = st[st.indexOf(S.step) - 1], seed = [S.code, S.round, S.night, S.phase, S.step].join("|");
   const close = k => k && MAF_CLOSE[k] ? pickV(MAF_CLOSE[k], seed) + " <br> " : "";
   const roast = key => mafRoast(key, mafSomeone(S, seed), seed);
@@ -1085,7 +1101,8 @@ function mafNarration(S){
   switch (S.phase){
     case "roles": return pickV(["Ey, willkommen in unserer kleinen Stadt, Leute! Hier is alles safe. <short pause> Angeblich. Guckt euch heimlich eure Rolle an. Und nich beim Nachbarn spicken, Digga!",
                                 "Willkommen im Kiez, Bruder! Jeder guckt jetzt heimlich auf sein Handy. Pokerface, Leute, Pokerface!",
-                                "Herzlich willkommen! Ein paar von euch sind Mafia. Die anderen sind, naja, Opfer. Guckt mal heimlich, was ihr seid.",
+                                solo ? "Herzlich willkommen! Einer von euch is Mafia. Der Rest is, naja, Opfer. Guckt mal heimlich, was ihr seid."
+                                     : "Herzlich willkommen! Ein paar von euch sind Mafia. Die anderen sind, naja, Opfer. Guckt mal heimlich, was ihr seid.",
                                 "So, Leute. Guckt euch eure Rolle an. Und wer jetzt grinst, is verdächtig. Nur so als Tipp.",
                                 "Willkommen in der Stadt, wo jeder jeden kennt. Und keiner keinem traut. Guckt heimlich auf euer Handy!"], seed);
     case "night":
@@ -1095,13 +1112,15 @@ function mafNarration(S){
                                             "Gute Nacht, Leute. Augen zu und schön brav bleiben. <short pause> Haha. Als ob.", "Augen zu, alle! Und wer blinzelt, is automatisch verdächtig.",
                                             "Nacht im Kiez. Augen zu. Ihr wisst ja, nachts passieren hier komische Sachen."], seed) + roast("sleep");
       if (S.step === "mafia") return S.night === 1
-        ? pickV(["Mafia, Augen auf! <short pause> Guckt euch an, das is eure Crew. Einigt euch ganz leise auf ein Opfer und tippt's am Handy an. Psst!",
-                 "Mafia, Augen auf! <short pause> Na, überrascht, wer da noch so dabei is? Das is eure Familie. Sucht euch leise ein Opfer aus und tippt's an."], seed)
-        : pickV(["Mafia, Augen auf! Wen erwischt's heute? Ganz leise tippen, Bruder.", "Mafia, aufwachen! Zeit für bisschen Ärger. Sucht euch leise einen aus.",
-                 "Mafia, Augen auf! Wer hat heute zu viel gequatscht? Genau. Leise tippen.", "Mafia, wach werden. Die Stadt schläft, ihr nich. Wer is dran?",
+        ? pickV(solo ? ["Mafia, Augen auf! <short pause> Du bist ganz allein unterwegs. Such dir leise ein Opfer aus und tipp's am Handy an. Psst!",
+                        "Mafia, Augen auf! <short pause> Heute bist du der Boss. Ganz allein. Such dir leise ein Opfer aus und tipp's an."]
+                     : ["Mafia, Augen auf! <short pause> Guckt euch an, das is eure Crew. Einigt euch ganz leise auf ein Opfer und tippt's am Handy an. Psst!",
+                        "Mafia, Augen auf! <short pause> Na, überrascht, wer da noch so dabei is? Das is eure Familie. Sucht euch leise ein Opfer aus und tippt's an."], seed)
+        : pickV(["Mafia, Augen auf! Wen erwischt's heute? Ganz leise tippen, Bruder.", solo ? "Mafia, aufwachen! Zeit für bisschen Ärger. Such dir leise einen aus." : "Mafia, aufwachen! Zeit für bisschen Ärger. Sucht euch leise einen aus.",
+                 "Mafia, Augen auf! Wer hat heute zu viel gequatscht? Genau. Leise tippen.", solo ? "Mafia, wach werden. Die Stadt schläft, du nich. Wer is dran?" : "Mafia, wach werden. Die Stadt schläft, ihr nich. Wer is dran?",
                  "Mafia, Augen auf. Und bitte diesmal nich so auffällig grinsen."], seed);
       if (S.step === "doc") return close(prev) + pickV(["Doktor, Augen auf! Wen rettest du heute Nacht, Bruder?", "Doc, aufwachen! Wen beschützt du heute?",
-                                                        "Doc, Augen auf! Kleiner Tipp: Rette nich wieder den Falschen.", "Doktor, aufwachen! Zeit, Leben zu retten. Oder es zumindest zu versuchen."], seed);
+                                                        later ? "Doc, Augen auf! Kleiner Tipp: Rette nich wieder den Falschen." : "Doc, Augen auf! Erste Nacht, erster Patient. Wen rettest du?", "Doktor, aufwachen! Zeit, Leben zu retten. Oder es zumindest zu versuchen."], seed);
       if (S.step === "det") return close(prev) + pickV(["Detektiv, Augen auf! Lupe raus. Wen checkst du heute ab?", "Detektiv, aufwachen! Zeit zum Schnüffeln, Digga. Wen überprüfst du?",
                                                         "Detektiv, Augen auf! Wer kommt dir verdächtig vor? Außer allen.", "Sherlock, aufwachen! Zeig mal, was du drauf hast."], seed);
       return "";
@@ -1112,7 +1131,7 @@ function mafNarration(S){
                               "Redet, Leute! Und denkt dran: Die Mafia sitzt mitten unter euch. Vielleicht direkt neben dir."], seed) + roast("day");
     case "vote": return pickV(["Genug gelabert, jetzt wird abgestimmt! Wer fliegt raus?", "Abstimmung, Leute! Zeigt mit dem Handy, wem ihr nich traut.",
                                "Zeit für Gerechtigkeit. Oder für nen fetten Fehler. Stimmt ab!", "Handys raus, Leute! Wer muss gehen? Und bitte diesmal mit Hirn.",
-                               "Abstimmung! Hört auf euer Bauchgefühl. Das lag bisher zwar immer daneben, aber egal."], seed) + roast("vote");
+                               later ? "Abstimmung! Hört auf euer Bauchgefühl. Das lag bisher zwar immer daneben, aber egal." : "Abstimmung! Erste Runde. Jetzt zeigt sich, wer hier Menschenkenntnis hat."], seed) + roast("vote");
     case "verdict": return mafVerdictText(S.verdict, seed);
     case "over": return (S.verdict ? mafVerdictText(S.verdict, seed) + " <br> " : S.news ? morning() + " <br> " : "") +
       (S.winner === "town" ? pickV(["Die Stadt gewinnt! Alle Mafiosi sind geschnappt. Ihr seid Legenden, Leute!", "Sieg für die Stadt! Die Mafia is erledigt. Stabil, Leute!",
@@ -1122,65 +1141,71 @@ function mafNarration(S){
   }
   return "";
 }
-// Was als Nächstes kommen kann, schon jetzt beim Mac bestellen, auch Sprüche mit Namen:
-// Rollenphase/Urteil -> nächste Nacht und mögliche Opfer am Morgen, Morgen -> Tag und Abstimmung, Tag -> mögliches Urteil.
-const MAF_ROLE_NAMES = ["Mafia", "Arzt", "Detektiv", "Bürger"];
-function prefetchAhead(){
-  if (!voiceOn || !V.voice || V.game !== "mafia") return;
-  const set = new Set(), add = S => { const t = mafNarration({ ...V, ...S }); if (t) chunks(t).forEach(c => set.add(c.t)); };
-  const alive = (V.prog || []).filter(p => p.inGame && p.alive);
-  if (V.phase === "roles" || V.phase === "verdict"){
-    const night = V.phase === "roles" ? 1 : V.night + 1;
-    alive.forEach(p => MAF_ROLE_NAMES.forEach(r => add({ phase:"morning", night, step:null, verdict:null, news:{ victim:p.name, victimRole:r } })));
-    add({ phase:"morning", night, step:null, verdict:null, news:{ saved:true } }); add({ phase:"morning", night, step:null, verdict:null, news:{} });
+// Vorausplanen: Was als Nächstes gesagt wird, schon jetzt beim Mac bestellen, das Dringendste zuerst
+// (der Server stellt die neueste Liste vorn in die Warteschlange). Der Server verrät nur dem Fernseher vorab,
+// wie die Nacht ausgeht bzw. wer nach dem jetzigen Stand rausfliegt (preview), damit auch Sätze mit Namen fertig sind.
+function mafPlan(){
+  const out = [], add = S => { const t = mafNarration({ ...V, ...S }); if (t) chunks(t).forEach(c => out.push(c.t)); };
+  const setup = V.setup || (() => { const n = Math.max(4, (V.prog || []).filter(p => p.online).length || V.teams.flatMap(t => t.members).filter(m => m.online).length);
+    return { mafia:n >= 12 ? 4 : n >= 9 ? 3 : n >= 6 ? 2 : 1, det:n >= 5 ? 1 : 0, doc:1 }; })();
+  const steps = V.steps && V.steps.length ? V.steps : ["sleep", "mafia", ...(setup.doc ? ["doc"] : []), ...(setup.det ? ["det"] : [])];
+  const mode = V.nightMode || "eyes";
+  const nightSteps = night => mode === "eyes" ? steps.forEach(step => add({ phase:"night", night, step, steps, setup, nightMode:mode, news:null, verdict:null }))
+                                              : add({ phase:"night", night, step:null, setup, nightMode:mode, news:null, verdict:null });
+  const pv = V.preview || {};
+  if (V.game !== "mafia"){                       // Lobby: so, wie die erste Partie mit den Leuten hier anfangen würde
+    const prog = (V.teams || []).flatMap(t => t.members).filter(m => m.online).map(m => ({ id:m.id, name:m.name, inGame:true, alive:true, online:true }));
+    const add0 = S => { const t = mafNarration({ ...V, prog, ...S }); if (t) chunks(t).forEach(c => out.push(c.t)); };
+    add0({ game:"mafia", code:V.code, round:0, night:0, phase:"roles", step:null, setup, steps, nightMode:"eyes" });
+    steps.forEach(step => add0({ game:"mafia", code:V.code, round:0, night:1, phase:"night", step, steps, setup, nightMode:"eyes" }));
+    return out;
   }
-  if (V.phase === "morning"){ add({ phase:"day", step:null }); add({ phase:"vote", step:null }); }
-  if (V.phase === "day" || V.phase === "morning")
-    alive.forEach(p => MAF_ROLE_NAMES.forEach(r => add({ phase:"verdict", step:null, news:null, verdict:{ out:p.name, outRole:r } })));
-  ttsPrefetch([...set]);
+  switch (V.phase){
+    case "roles": nightSteps(1); break;
+    case "night":
+      if (V.nightMode === "eyes") steps.slice(steps.indexOf(V.step) + 1).forEach(step => add({ phase:"night", step }));
+      (pv.news || []).forEach(news => add({ phase:"morning", step:null, news,                 // am Morgen ist das Opfer nicht mehr dabei
+        prog:(V.prog || []).map(p => p.name === news.victim ? { ...p, alive:false } : p) }));
+      break;
+    case "morning": add({ phase:"day", step:null }); add({ phase:"vote", step:null }); break;
+    case "day": add({ phase:"vote", step:null });
+      (V.prog || []).filter(p => p.inGame && p.alive).forEach(p => add({ phase:"verdict", step:null, verdict:{ out:p.name } })); break;
+    case "vote": if (pv.verdict) add({ phase:"verdict", step:null, verdict:pv.verdict });
+      nightSteps(V.night + 1); break;
+    case "verdict": nightSteps(V.night + 1); break;
+    case "over": add({ phase:"roles", round:V.round + 1, night:0, step:null, news:null, verdict:null }); break;
+  }
+  return out;
 }
-function prefetchNight(){
-  if (!voiceOn || !V.voice || V.nightMode !== "eyes" || !V.setup) return;
-  const night = V.phase === "roles" ? 1 : V.night + 1, texts = [];
-  const steps = ["sleep", "mafia", ...(V.setup.doc ? ["doc"] : []), ...(V.setup.det ? ["det"] : [])];
-  steps.forEach(step => { const t = mafNarration({ ...V, phase:"night", night, step, steps }); if (t) chunks(t).forEach(c => texts.push(c.t)); });
-  ttsPrefetch(texts);
-}
-// Alle festen Sätze (ohne Namen) einmal pro Raum vorab bestellen, schon in der Lobby. Zuerst die genauen Sätze
-// für diesen Raum (gleicher Startwert wie im Spiel), dann über Probe-Startwerte alle übrigen Varianten.
-// Der Mac merkt sich alles dauerhaft: ab dem zweiten Spieleabend kommen sie sofort.
-function prefetchAll(){
+let planSent = "";
+function prefetchPlan(){
   if (!voiceOn || !V.voice) return;
-  const set = new Set(), all = ["sleep", "mafia", "doc", "det"];
-  const seeds = [[V.code, V.round || 0], ...Array.from({ length:24 }, (_, i) => ["V" + i, i % 3])];
-  for (const [code, round] of seeds){
-    const b = { ...V, code, round, night:1, nightMode:"eyes", steps:all, news:null, verdict:null, prog:code === V.code ? V.prog : [] };
-    const add = S => { const t = mafNarration({ ...b, ...S }); if (t) chunks(t).forEach(c => set.add(c.t)); };
-    add({ phase:"roles", night:0 });
-    for (const night of [1, 2]){ for (const step of all) add({ phase:"night", night, step });
-      for (const steps of [all, ["sleep", "mafia", "doc"]]){ add({ phase:"morning", night, steps, news:{} }); add({ phase:"morning", night, steps, news:{ saved:true } }); }
-      add({ phase:"day", night }); add({ phase:"vote", night }); add({ phase:"verdict", night, verdict:{ tie:true } }); add({ phase:"verdict", night, verdict:{} }); }
-    add({ phase:"night", nightMode:"phone" }); add({ phase:"over", winner:"town" }); add({ phase:"over", winner:"mafia" });
-  }
-  for (const m of Object.values(MAF_REACT)) for (const t of Object.values(m).flat()) chunks(t).forEach(c => set.add(c.t));   // Kommentare nach der Enthüllung
-  ttsPrefetch([...set]);
+  const list = [...new Set(mafPlan())], key = list.join("\n");
+  if (key === planSent || !list.length) return;
+  planSent = key; ttsPrefetch(list);
+}
+// Die Kommentare nach einer Enthüllung (ohne Namen) einmal pro Abend bestellen, nach den dringenden Sachen
+function prefetchReacts(){
+  if (!voiceOn || !V.voice) return;
+  const set = new Set(); for (const m of Object.values(MAF_REACT)) for (const t of Object.values(m).flat()) chunks(t).forEach(c => set.add(c.t));
+  fetch("/tts/prefetch", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ room:H.room, host:H.hostToken, texts:[...set], later:true }) }).catch(() => {});
 }
 function narrate(){
   if (V.voice !== voiceSeen){                    // Mac kam, ging oder spricht jetzt eine andere Stimme
     if (V.voice && V.voice !== true && V.voice !== voiceTag){ ttsBlobs.clear(); voiceTag = V.voice; }
-    voiceSeen = V.voice; prefetched = "";        // nach Wiederverbinden alles neu bestellen (geht schnell, der Mac hat es gespeichert)
+    voiceSeen = V.voice; prefetched = ""; planSent = "";   // nach Wiederverbinden neu bestellen (geht schnell, der Mac hat es gespeichert)
   }
-  if (V.voice && voiceOn && prefetched !== V.code){ prefetched = V.code; prefetchAll(); }
-  if (V.game !== "mafia"){ narrKey = ""; music.volume = 0.35; return; }
+  if (V.voice && voiceOn && prefetched !== V.code){ prefetched = V.code; prefetchPlan(); prefetchReacts(); }
+  if (V.game !== "mafia"){ narrKey = ""; music.volume = 0.35; if (V.game == null) prefetchPlan(); return; }
   music.volume = V.phase === "night" || V.phase === "morning" ? 0.12 : 0.25;   // Musik leiser, damit man den Erzähler versteht
   const k = [V.code, V.round, V.phase, V.night, V.step].join("|");
-  if (k === narrKey) return;
-  const first = !narrKey, sk = V.narrKey; narrKey = k;
-  const done = () => { if (sk) host("narrDone", { key:sk }); };   // Server wartet mit der Zeit, bis der Erzähler fertig ist
-  if (!first || V.phase === "roles") say(mafNarration()).then(ok => { if (ok) done(); });   // nach Neuladen mitten im Spiel nicht nachplappern
-  else done();
-  if (V.phase === "roles" || V.phase === "verdict") prefetchNight();
-  prefetchAhead();
+  if (k !== narrKey){
+    const first = !narrKey, sk = V.narrKey; narrKey = k;
+    const done = () => { if (sk) host("narrDone", { key:sk }); };   // Server wartet mit der Zeit, bis der Erzähler fertig ist
+    if (!first || V.phase === "roles") say(mafNarration()).then(ok => { if (ok) done(); });   // nach Neuladen mitten im Spiel nicht nachplappern
+    else { narrShown = k; done(); }
+  }
+  prefetchPlan();                                // auch wenn sich nur die Vorschau ändert (z. B. neue Stimme bei der Abstimmung)
 }
 if (window.speechSynthesis){
   speechSynthesis.getVoices();
@@ -1224,6 +1249,13 @@ function renderMafia(st){
     st.append(countdown(V.endAt), timebar(V.endAt, 60));
     st.appendChild(chips(p => deadText(p) || { text:p.acted ? " ✓" : " …", done:p.acted }));
     btn("Morgen anbrechen lassen"); return;
+  }
+  // Opfer, Urteil und Sieger erst zeigen, wenn der Erzähler verkündet (sonst verrät der Bildschirm es vorher)
+  const nk = [V.code, V.round, V.phase, V.night, V.step].join("|");
+  if (["morning", "verdict", "over"].includes(V.phase) && voiceOn && narrKey && narrShown !== nk){
+    st.appendChild(el("p", "eyebrow", V.phase === "morning" ? "Die Stadt erwacht …" : "Die Stadt hat entschieden"));
+    st.appendChild(el("p", "huge", "Psst …")); st.appendChild(el("p", "hq", "Der Erzähler verkündet es gleich."));
+    return;
   }
   if (V.phase === "morning" || (V.phase === "over" && V.news && !V.verdict)){
     const n = V.news;

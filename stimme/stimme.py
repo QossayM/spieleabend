@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~/.spieleabend-stimme")
 CONFIG = os.path.join(HOME, "config.json")
 CACHE = os.path.join(HOME, "cache")
-MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16"
+MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"   # 8 Bit: gleiche Stimme, gut 40 % schneller
 
 
 def log(*a):
