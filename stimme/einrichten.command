@@ -11,7 +11,7 @@ uv venv --allow-existing --python 3.12 "$DIR"
 VIRTUAL_ENV="$DIR" uv pip install -U mlx-audio
 CFG="$DIR/config.json"
 if [ ! -f "$CFG" ]; then
-  printf '{"server": "https://spieleabend-ynoa.onrender.com", "key": "%s", "stimme": "a"}\n' "$(openssl rand -hex 16)" > "$CFG"
+  printf '{"server": "https://spieleabend-ynoa.onrender.com", "key": "%s", "stimme": "h"}\n' "$(openssl rand -hex 16)" > "$CFG"
 fi
 echo
 echo "Fertig eingerichtet. Einstellungen: $CFG"

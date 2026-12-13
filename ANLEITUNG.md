@@ -89,8 +89,9 @@ Vor jedem Spieleabend:
 - Schon in der Lobby lässt der Fernseher alle festen Ansagen vorbereiten. Der Mac speichert jeden Satz,
   ab dem zweiten Abend kommen sie also sofort. Sätze mit Namen entstehen live in wenigen Sekunden.
 
-Stimme wechseln: in `~/.spieleabend-stimme/config.json` bei `"stimme"` `"a"`, `"b"` oder `"c"` eintragen
-(a = lockerer Showmaster, b = fröhliche Moderatorin, c = tiefe Radiostimme) und das Programm neu starten.
+Stimme wechseln: in `~/.spieleabend-stimme/config.json` bei `"stimme"` einen Buchstaben eintragen und das Programm neu starten.
+Standard ist h (Kiez-Boss mit arabischem Akzent, tief und rau, passt zu den Straßendeutsch-Ansagen).
+Weitere: g = junger Neuköllner, locker, i = aufgedrehter Hype-Typ, a = lockerer Showmaster, b = fröhliche Moderatorin, c = tiefe Radiostimme.
 Hörproben: `stimme/Spieleabend-Stimme.command --probe "Ein Satz"` legt WAV-Dateien in `~/.spieleabend-stimme/proben/`.
 Lokal ohne Render: `VOICE_KEY=geheim node server.js` und das Programm mit
 `SPIELEABEND_SERVER=http://localhost:3000 VOICE_KEY=geheim stimme/Spieleabend-Stimme.command` starten.

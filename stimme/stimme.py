@@ -7,7 +7,7 @@ Jeder Satz wird auf dem Mac gespeichert und nie zweimal erzeugt.
 
 Start:   ./Spieleabend-Stimme.command   (oder: python stimme.py)
 Probe:   python stimme.py --probe "Ein Satz zum Anhören"   -> legt WAV-Dateien in ~/.spieleabend-stimme/proben/
-Einstellungen: ~/.spieleabend-stimme/config.json  {"server": "...", "key": "...", "stimme": "a"}
+Einstellungen: ~/.spieleabend-stimme/config.json  {"server": "...", "key": "...", "stimme": "h"}
 """
 import hashlib, io, json, os, sys, time, urllib.error, urllib.parse, urllib.request, wave
 
@@ -23,7 +23,7 @@ def log(*a):
 
 
 def load_config():
-    c = {"server": "https://spieleabend-ynoa.onrender.com", "key": "", "stimme": "a"}
+    c = {"server": "https://spieleabend-ynoa.onrender.com", "key": "", "stimme": "h"}
     if os.path.exists(CONFIG):
         with open(CONFIG, encoding="utf-8") as f:
             c.update(json.load(f))

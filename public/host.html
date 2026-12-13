@@ -897,7 +897,8 @@ function renderSpy(st){
    Mehrere Varianten pro Ansage, damit es nicht jede Nacht gleich klingt. */
 let voiceOn = store.get("spieleabend-voice") !== false, narrKey = "", narrAudio = null, narrSeq = 0, narrStop = null, ttsBroken = false, prefetched = "";
 const ttsBlobs = new Map();
-const pickV = (list, seed) => { let h = 0; for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) | 0; return list[Math.abs(h) % list.length]; };
+const pickV = (list, seed) => { let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);   // gut gemischt, damit Varianten wirklich wechseln
+  h = Math.imul(h ^ (h >>> 15), 2246822507); h ^= h >>> 13; return list[(h >>> 0) % list.length]; };
 const plain = t => t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();   // ohne Einwürfe
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function bestBrowserVoice(){
@@ -963,48 +964,115 @@ async function say(text){
   }
   narrAudio = null; narrStop = null;
 }
-const MAF_CLOSE = { mafia:["Mafia, Augen wieder zu. ", "Mafia, schön die Augen zumachen. "], doc:["Arzt, Augen zu. ", "Danke, Herr Doktor, Augen wieder zu. "], det:["Detektiv, Augen zu. ", "Detektiv, Lupe weg und Augen zu. "] };
+const MAF_CLOSE = { mafia:["Mafia, Augen wieder zu, yallah. ", "Okay Mafia, Augen zu und unschuldig gucken. ", "Mafia, Augen zu. Und schön harmlos aussehen. "],
+  doc:["Doktor, Augen zu. ", "Danke, Doc. Augen wieder zu. ", "Doc, Augen zu. Hoffentlich hast du richtig getippt. "],
+  det:["Detektiv, Augen zu. ", "Detektiv, Lupe weg und Augen zu. ", "Detektiv, Augen zu. Und nich gleich alles rausposaunen. "] };
+// Bissiger Kommentar nach der Enthüllung, je nach Rolle (ohne Namen, damit der Mac sie vorab sprechen kann)
+const MAF_REACT = {
+  victim:{
+    "Arzt":["Der Doc is tot. Wer flickt euch jetzt zusammen? Genau. Keiner.", "Tja. Der Arzt konnte sich wohl selbst nich retten. Ironie, Leute.", "Kein Doc mehr. Ab jetzt heißt es: Pflaster selber kleben."],
+    "Detektiv":["Der Detektiv is weg. Alles, was der wusste, is jetzt mit weg. Gratuliere.", "Schade. Der Einzige hier mit Durchblick. Und jetzt? Viel Glück, ihr Blinden.", "Kein Detektiv mehr. Ab jetzt wird nur noch geraten. Wie vorher eigentlich auch."],
+    "Bürger":["Ein ganz normaler Bürger. Hat nix gemacht, nix gewusst. Und trotzdem weg. Typisch Kiez.", "Nur ein Bürger. Ehrlich gesagt, merkt das kaum einer.", "Ein Bürger. Unschuldig wie ein Lamm. Hat nix genützt.", "Ein einfacher Bürger. Die Mafia nimmt wohl einfach, was gerade da is."],
+    "Mafia":["Moment. Die Mafia hat ihre eigenen Leute erwischt? Respekt. So dumm muss man erstmal sein."] },
+  verdict:{
+    "Mafia":["Volltreffer! Endlich benutzt ihr mal euer Gehirn.", "Na guck mal, geht doch! Ich war schon kurz davor, euch aufzugeben.", "Bam! Mafia erwischt. Hätt ich euch ehrlich nich zugetraut.", "Ein Mafioso weniger. Die anderen schwitzen jetzt richtig, Bruder.", "Wallah, sauber! Die Mafia guckt grad ganz schön blöd."],
+    "Arzt":["Ihr habt euren eigenen Arzt rausgeworfen. Wer soll euch jetzt retten? Ihr selbst? Haha.", "Den Doc rausgeschmissen. Ganz großes Kino, Leute."],
+    "Detektiv":["Ihr habt den Detektiv rausgeschmissen. Den Einzigen mit Plan. Glückwunsch.", "Der Detektiv. Ernsthaft? Die Mafia bedankt sich herzlich."],
+    "Bürger":["Glückwunsch. Ihr habt grad nen Unschuldigen rausgeworfen. Applaus. <short pause> Nich.", "Stark, Leute. Wirklich stark. Die Mafia lacht sich grad kaputt.", "Wow. Detektivarbeit auf höchstem Niveau. <short pause> Nich.", "Ups. Falsche Person. Aber hey, Hauptsache abgestimmt, oder?", "Die Mafia muss heute gar nix mehr machen. Das habt ihr ja schon erledigt."] } };
+const mafReact = (kind, role, seed) => { const m = MAF_REACT[kind]; return role ? " " + pickV(m[role] || m["Bürger"], seed + "|r") : ""; };
+// Persönliche Sticheleien mit Namen. "" in einer Liste = diesmal keine Stichelei
+const MAF_ROAST = {
+  victim: v => [v + ", ehrlich gesagt hast du's auch drauf angelegt.", "Mach's gut, " + v + ". Deine Witze vermissen wir nich.",
+    v + " hat jetzt endlich Zeit fürs Handy. Also wie immer.", "Ruhe in Frieden, " + v + ". Oder in Unruhe. Is mir egal.",
+    v + ", du warst so unauffällig, die Mafia hat dich aus Langeweile genommen.", "Gute Nachricht, " + v + ": Ab jetzt kannst du nix mehr falsch machen."],
+  caught: o => [o + ", ganz ehrlich? Dein Pokerface war ne Katastrophe.", "Hast du echt gedacht, das merkt keiner, " + o + "?",
+    o + ", als Gangster bist du echt ne Enttäuschung.", "Nächstes Mal weniger schwitzen, " + o + "."],
+  innocent: o => [o + ", du warst unschuldig. Aber ehrlich, du hast auch verdammt schuldig geguckt.", "Sorry, " + o + ". Du warst halt einfach zu komisch drauf.",
+    o + ", nimm's locker. Die anderen haben einfach keine Ahnung.", "Tja, " + o + ". Unschuldig, aber verdächtig. Die schlimmste Kombi."],
+  sleep: x => [x + ", ich seh dich blinzeln. Augen zu!", x + ", nich schummeln. Ich kenn dich.", "Besonders du, " + x + ". Du weißt, warum.", "", ""],
+  phone: x => [x + ", tu wenigstens so, als würdest du nich beim Nachbarn aufs Handy gucken.", x + ", nich so laut tippen. Wir hören dich.", ""],
+  morning: x => [x + ", du lebst noch? Überraschung.", "Guck mal, " + x + " is auch noch da. Schade eigentlich. Spaß.", x + ", du siehst aus, als hättest du heute Nacht was angestellt.", "", ""],
+  day: x => [x + ", warum guckst du so nervös? Nur so ne Frage.", "Ich sag ja nix. Aber " + x + " war heute Nacht verdächtig still.",
+    x + ", fang du doch an. Du hast eh am meisten zu erklären.", "Guckt euch mal " + x + " an. Sieht so ein unschuldiger Mensch aus? Ich mein ja nur.",
+    x + ", hör auf zu grinsen. Das macht's nich besser."],
+  vote: x => ["Kleiner Tipp: " + x + " guckt grad ganz schön schuldig.", x + ", ich würd jetzt nich zu laut lachen.",
+    "Und " + x + ": Diesmal bitte nich wieder für dich selbst stimmen.", "Ich will nix sagen, aber " + x + " hat die ganze Zeit auffällig wenig gesagt."],
+  over: x => [x + ", du hast dich heute echt nich mit Ruhm bekleckert.", "Besonderen Dank an " + x + ". Für, naja, gar nix.", ""] };
+const mafRoast = (key, name, seed) => { if (!name) return ""; const t = pickV(MAF_ROAST[key](name), seed + "|" + key); return t ? " " + t : ""; };
+const mafSomeone = (S, seed) => { const al = (S.prog || []).filter(p => p.inGame && p.alive).map(p => p.name); return al.length ? pickV(al, seed + "|wer") : ""; };
 function mafNewsText(n, seed){
   if (!n) return "";
-  if (n.victim) return pickV([
-    "Oh nein! Heute Nacht hat es " + n.victim + " erwischt. <short pause> " + n.victim + " war übrigens " + n.victimRole + ". Tschüss, wir werden dich vermissen. Ein bisschen.",
-    "Schlechte Nachrichten: " + n.victim + " wurde heute Nacht von der Mafia erwischt. Und " + n.victim + " war <short pause> " + n.victimRole + "!",
-    "Leider ist " + n.victim + " heute Nacht der Mafia in die Arme gelaufen. " + n.victim + " war " + n.victimRole + ". Wer war das bloß?"], seed);
-  if (n.saved) return pickV(["Die Mafia hat zugeschlagen, aber unser Arzt war schneller! <chuckle> Niemand ist raus. Applaus für den Doktor!",
-    "Fast hätte es jemanden erwischt, aber der Arzt hat gerettet! Niemand ist raus. Pech gehabt, Mafia!"], seed);
-  return pickV(["Was für eine ruhige Nacht. Niemand ist raus. <short pause> Verdächtig ruhig, oder?", "Niemand wurde erwischt. Hat die Mafia etwa verschlafen?"], seed);
+  if (n.victim){ const v = n.victim, r = n.victimRole;
+    return pickV([
+    "Ohhh, Leute. Heute Nacht hat's " + v + " erwischt. <short pause> Und " + v + " war " + r + ".",
+    "Breaking News aus dem Kiez: " + v + " is nich mehr unter uns. Und " + v + " war <short pause> " + r + "!",
+    "Wallah, schlimme Nachricht. " + v + " wurde heute Nacht kaltgemacht. Und " + v + " war <short pause> " + r + ".",
+    "Wer fehlt denn da? Ach ja. " + v + ". Die Mafia war heute Nacht zu Besuch. Und " + v + " war <short pause> " + r + ".",
+    "Schweigeminute für " + v + ", Leute. <short pause> Okay, reicht. " + v + " war übrigens " + r + "."], seed) + mafReact("victim", r, seed) + mafRoast("victim", v, seed); }
+  if (n.saved) return pickV(["Die Mafia hat zugeschlagen, aber der Doc war schneller! Keiner is raus. Ehrenmann, der Doktor!",
+    "Fast hätt's einen erwischt. Aber der Doc hat gerettet! Mafia, was war das denn? Peinlich.",
+    "Die Mafia kam, sah und hat versagt. Der Doc hat gerettet. Keiner is raus.",
+    "Heute Nacht kein Opfer. Der Doc hat geliefert. Mafia, ihr müsst noch üben."], seed);
+  return pickV(["Was für ne chillige Nacht. Keiner is raus. <short pause> Bisschen zu chillig, oder?", "Keiner wurde erwischt. Hat die Mafia gepennt, oder was?",
+    "Keiner tot. Die Mafia hat wohl Urlaub. Oder plant was Größeres. Hmm.", "Ruhige Nacht. Zu ruhig, wenn ihr mich fragt."], seed);
 }
 function mafVerdictText(d, seed){
   if (!d) return "";
-  if (d.out) return pickV(["Die Stadt hat gesprochen: " + d.out + " muss gehen! Und " + d.out + " war <long pause> " + d.outRole + "!",
-    "Raus mit dir, " + d.out + "! Mal schauen, ob das richtig war. " + d.out + " war <long pause> " + d.outRole + "!"], seed);
-  return d.tie ? pickV(["Gleichstand! Heute fliegt niemand. Glück gehabt!", "Unentschieden! Alle dürfen bleiben. Noch."], seed)
-               : pickV(["Keine Mehrheit. Heute darf jeder bleiben. <short pause> Noch.", "Ihr konntet euch nicht einigen. Niemand fliegt raus."], seed);
+  if (d.out){ const o = d.out, r = d.outRole;
+    return pickV(["Die Stadt hat gesprochen. " + o + ", pack deine Sachen. " + o + " war <long pause> " + r + "!",
+    "Tschüss, " + o + ". Yallah, raus. Mal gucken, ob das ne gute Idee war. " + o + " war <long pause> " + r + "!",
+    "Ihr seid euch sicher? Ganz sicher? Na gut. " + o + " fliegt raus. Und " + o + " war <long pause> " + r + "!",
+    "Bye bye, " + o + ". Nimm's nich persönlich. Und " + o + " war <long pause> " + r + "!"], seed) + mafReact("verdict", r, seed) + mafRoast(r === "Mafia" ? "caught" : "innocent", o, seed); }
+  return d.tie ? pickV(["Gleichstand. Ihr könnt euch nich mal beim Rauswerfen einigen. Respekt.", "Unentschieden, Digga! Alle bleiben. Die Mafia freut sich.",
+                        "Patt. Keiner fliegt. Demokratie, Leute. Schön langsam und völlig nutzlos.", "Gleichstand! Glück gehabt, ihr Verdächtigen. <short pause> Noch."], seed)
+               : pickV(["Keine Mehrheit. Heute fliegt keiner. <short pause> Mutig, Leute. Echt mutig.", "Ihr kriegt's nich hin, euch zu einigen? Die Mafia sagt danke.",
+                        "Keiner fliegt raus. Super Plan. Was soll schon schiefgehen?"], seed);
 }
 // Text für einen Moment im Spiel (S = Ansicht, z. B. V). "" = nichts sagen
 function mafNarration(S){
   S = S || V;
   const eyes = S.nightMode === "eyes", st = S.steps || [], prev = st[st.indexOf(S.step) - 1], seed = [S.code, S.round, S.night, S.phase, S.step].join("|");
   const close = k => k && MAF_CLOSE[k] ? pickV(MAF_CLOSE[k], seed) : "";
-  const morning = () => (eyes ? close(st[st.length - 1]) : "") + pickV(["Guten Morgen, liebe Stadt! Alle Augen auf. ", "Kikeriki! Alle aufwachen, Augen auf! ", "Die Sonne geht auf. Augen auf, Leute! "], seed) + mafNewsText(S.news, seed);
+  const roast = key => mafRoast(key, mafSomeone(S, seed), seed);
+  const morning = () => (eyes ? close(st[st.length - 1]) : "") + pickV(["Guten Morgen, Leute! Alle Augen auf. ", "Ey, aufwachen! Augen auf, yallah! ", "Die Sonne is da. Augen auf, ihr Schlafmützen! ",
+    "Morgen, Kiez! Augen auf. Mal gucken, wer noch lebt. ", "Augen auf, Leute! Kaffee gibt's keinen, aber Neuigkeiten. "], seed) + mafNewsText(S.news, seed) + roast("morning");
   switch (S.phase){
-    case "roles": return pickV(["Servus und willkommen in unserer kleinen, ganz sicher völlig harmlosen Stadt! <chuckle> Schaut euch heimlich eure Rolle an. Und nicht beim Nachbarn spicken!",
-                                "Willkommen in der Stadt! Jeder schaut jetzt heimlich auf sein Handy. Pokerface, Leute, Pokerface!"], seed);
+    case "roles": return pickV(["Ey, willkommen in unserer kleinen Stadt, Leute! Hier is alles safe. <short pause> Angeblich. Guckt euch heimlich eure Rolle an. Und nich beim Nachbarn spicken, Digga!",
+                                "Willkommen im Kiez, Bruder! Jeder guckt jetzt heimlich auf sein Handy. Pokerface, Leute, Pokerface!",
+                                "Herzlich willkommen! Ein paar von euch sind Mafia. Die anderen sind, naja, Opfer. Guckt mal heimlich, was ihr seid.",
+                                "So, Leute. Guckt euch eure Rolle an. Und wer jetzt grinst, is verdächtig. Nur so als Tipp.",
+                                "Willkommen in der Stadt, wo jeder jeden kennt. Und keiner keinem traut. Guckt heimlich auf euer Handy!"], seed);
     case "night":
-      if (!eyes) return pickV(["Die Stadt schläft. Jetzt macht jeder heimlich seine Nachtaufgabe am Handy. Psst!", "Es wird Nacht. Alle tippen heimlich am Handy, und keiner schaut zum Nachbarn!"], seed);
-      if (S.step === "sleep") return pickV(["Die Nacht bricht herein. Alle Augen zu! Ja, du auch. <chuckle> Ich seh dich!", "Es wird dunkel in der Stadt. Augen zu, und bitte nicht schnarchen.", "Gute Nacht, liebe Stadt. Augen zu und schön brav sein."], seed);
-      if (S.step === "mafia") return S.night === 1 ? "Mafia, Augen auf! <short pause> Schaut euch an, das sind eure Komplizen. Einigt euch ganz leise auf ein Opfer und tippt es am Handy an. <whisper> Psst!"
-                                                   : pickV(["Mafia, Augen auf! Wer muss heute dran glauben? Ganz leise tippen, bitte.", "Mafia, aufwachen! Zeit für ein bisschen Ärger. Wählt still euer Opfer."], seed);
-      if (S.step === "doc") return close(prev) + pickV(["Arzt, Augen auf! Wen rettest du heute Nacht? Pflaster liegt bereit.", "Herr Doktor, aufwachen! Wen beschützt du heute?"], seed);
-      if (S.step === "det") return close(prev) + pickV(["Detektiv, Augen auf! Lupe raus. Wen nimmst du heute unter die Lupe?", "Detektiv, aufwachen! Zeit für ein bisschen Schnüffelei. Wen überprüfst du?"], seed);
+      if (!eyes) return pickV(["Die Stadt pennt. Jeder macht jetzt heimlich sein Ding am Handy. Psst!", "Es wird Nacht, Leute. Alle tippen heimlich am Handy, und keiner guckt zum Nachbarn, verstanden?",
+                               "Nachtschicht! Alle ans Handy. Und tut so, als würdet ihr nur Nachrichten lesen.", "Nacht im Kiez. Handys raus, Pokerface an. Los geht's."], seed) + roast("phone");
+      if (S.step === "sleep") return pickV(["Die Nacht kommt. Alle Augen zu! Ja, du auch, Bruder. Ich seh dich!", "Es wird dunkel in der Stadt. Augen zu, und bitte nich schnarchen, Alter.",
+                                            "Gute Nacht, Leute. Augen zu und schön brav bleiben. <short pause> Haha. Als ob.", "Augen zu, alle! Und wer blinzelt, is automatisch verdächtig.",
+                                            "Nacht im Kiez. Augen zu. Ihr wisst ja, nachts passieren hier komische Sachen."], seed) + roast("sleep");
+      if (S.step === "mafia") return S.night === 1
+        ? pickV(["Mafia, Augen auf! <short pause> Guckt euch an, das is eure Crew. Einigt euch ganz leise auf ein Opfer und tippt's am Handy an. Psst!",
+                 "Mafia, Augen auf! <short pause> Na, überrascht, wer da noch so dabei is? Das is eure Familie. Sucht euch leise ein Opfer aus und tippt's an."], seed)
+        : pickV(["Mafia, Augen auf! Wen erwischt's heute? Ganz leise tippen, Bruder.", "Mafia, aufwachen! Zeit für bisschen Ärger. Sucht euch leise einen aus.",
+                 "Mafia, Augen auf! Wer hat heute zu viel gequatscht? Genau. Leise tippen.", "Mafia, wach werden. Die Stadt schläft, ihr nich. Wer is dran?",
+                 "Mafia, Augen auf. Und bitte diesmal nich so auffällig grinsen."], seed);
+      if (S.step === "doc") return close(prev) + pickV(["Doktor, Augen auf! Wen rettest du heute Nacht, Bruder?", "Doc, aufwachen! Wen beschützt du heute?",
+                                                        "Doc, Augen auf! Kleiner Tipp: Rette nich wieder den Falschen.", "Doktor, aufwachen! Zeit, Leben zu retten. Oder es zumindest zu versuchen."], seed);
+      if (S.step === "det") return close(prev) + pickV(["Detektiv, Augen auf! Lupe raus. Wen checkst du heute ab?", "Detektiv, aufwachen! Zeit zum Schnüffeln, Digga. Wen überprüfst du?",
+                                                        "Detektiv, Augen auf! Wer kommt dir verdächtig vor? Außer allen.", "Sherlock, aufwachen! Zeig mal, was du drauf hast."], seed);
       return "";
     case "morning": return morning();
-    case "day": return pickV(["Jetzt wird diskutiert! Wer von euch lügt hier wie gedruckt?", "Diskussion! Schaut euch tief in die Augen. Wer gehört zur Mafia?", "Zeit zum Reden! Irgendwer hier hat ziemlich viel zu verbergen."], seed);
-    case "vote": return pickV(["Genug geredet, jetzt wird abgestimmt! Wer muss die Stadt verlassen?", "Abstimmungszeit! Zeigt mit dem Handy, wem ihr nicht traut."], seed);
+    case "day": return pickV(["Jetzt wird diskutiert, Leute! Wer von euch lügt hier, Alter?", "Diskussion! Guckt euch tief in die Augen. Wer is Mafia?",
+                              "Zeit zum Labern! Irgendwer hier hat richtig was zu verstecken, wallah.", "So, Leute. Wer will anfangen zu lügen? Ich mein, zu reden.",
+                              "Diskussionsrunde! Und wer am lautesten seine Unschuld beteuert, is meistens, naja. Ihr wisst schon.",
+                              "Redet, Leute! Und denkt dran: Die Mafia sitzt mitten unter euch. Vielleicht direkt neben dir."], seed) + roast("day");
+    case "vote": return pickV(["Genug gelabert, jetzt wird abgestimmt! Wer fliegt raus?", "Abstimmung, Leute! Zeigt mit dem Handy, wem ihr nich traut.",
+                               "Zeit für Gerechtigkeit. Oder für nen fetten Fehler. Stimmt ab!", "Handys raus, Leute! Wer muss gehen? Und bitte diesmal mit Hirn.",
+                               "Abstimmung! Hört auf euer Bauchgefühl. Das lag bisher zwar immer daneben, aber egal."], seed) + roast("vote");
     case "verdict": return mafVerdictText(S.verdict, seed);
     case "over": return (S.verdict ? mafVerdictText(S.verdict, seed) + " " : S.news ? morning() + " " : "") +
-      (S.winner === "town" ? pickV(["Die Stadt gewinnt! Alle Mafiosi sind geschnappt. Ihr seid Helden!", "Sieg für die Stadt! Die Mafia ist erledigt. Gut gemacht, Leute!"], seed)
-                           : pickV(["Die Mafia gewinnt! <laugh> Die Stadt gehört jetzt ihnen. Nicht schlecht, ihr Gauner!", "Die Mafia hat gewonnen! Tja, die Stadt war wohl ein bisschen zu gutgläubig."], seed));
+      (S.winner === "town" ? pickV(["Die Stadt gewinnt! Alle Mafiosi sind geschnappt. Ihr seid Legenden, Leute!", "Sieg für die Stadt! Die Mafia is erledigt. Stabil, Leute!",
+                                    "Die Stadt gewinnt! Ich hab's ehrlich nich geglaubt, aber ihr habt's geschafft.", "Mafia erledigt! Der Kiez is wieder sicher. <short pause> Für heute."], seed)
+                           : pickV(["Die Mafia gewinnt! Die Stadt gehört jetzt euch. Nich schlecht, ihr Gangster!", "Die Mafia hat gewonnen, Digga! Tja, die Stadt war wohl bisschen zu naiv.",
+                                    "Die Mafia gewinnt! Und ihr anderen? Ihr habt's euch echt verdient. Im negativen Sinne.", "Die Mafia übernimmt den Kiez! Liebe Stadt, das war, ehrlich gesagt, peinlich."], seed)) + roast("over");
   }
   return "";
 }
@@ -1022,9 +1090,9 @@ function prefetchNight(){
 function prefetchAll(){
   if (!voiceOn || !V.voice) return;
   const set = new Set(), all = ["sleep", "mafia", "doc", "det"];
-  const seeds = [[V.code, V.round || 0], ...Array.from({ length:16 }, (_, i) => ["V" + i, i % 3])];
+  const seeds = [[V.code, V.round || 0], ...Array.from({ length:24 }, (_, i) => ["V" + i, i % 3])];
   for (const [code, round] of seeds){
-    const b = { ...V, code, round, night:1, nightMode:"eyes", steps:all, news:null, verdict:null };
+    const b = { ...V, code, round, night:1, nightMode:"eyes", steps:all, news:null, verdict:null, prog:code === V.code ? V.prog : [] };
     const add = S => { const t = mafNarration({ ...b, ...S }); if (t) chunks(t).forEach(c => set.add(c.t)); };
     add({ phase:"roles", night:0 });
     for (const night of [1, 2]){ for (const step of all) add({ phase:"night", night, step });
@@ -1032,6 +1100,7 @@ function prefetchAll(){
       add({ phase:"day", night }); add({ phase:"vote", night }); add({ phase:"verdict", night, verdict:{ tie:true } }); add({ phase:"verdict", night, verdict:{} }); }
     add({ phase:"night", nightMode:"phone" }); add({ phase:"over", winner:"town" }); add({ phase:"over", winner:"mafia" });
   }
+  for (const m of Object.values(MAF_REACT)) for (const t of Object.values(m).flat()) chunks(t).forEach(c => set.add(c.t));   // Kommentare nach der Enthüllung
   ttsPrefetch([...set]);
 }
 function narrate(){
