@@ -10,3 +10,5 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      - key: VOICE_KEY
+        sync: false

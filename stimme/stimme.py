@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Spieleabend-Stimme: spricht die Ansagen des Spiels mit Qwen3-TTS auf diesem Mac.
+
+Das Programm verbindet sich selbst mit dem Spiel-Server (kein Router, keine Freigabe nötig),
+holt sich dort die Sätze ab, spricht sie mit der gewählten KI-Stimme und schickt das Audio zurück.
+Jeder Satz wird auf dem Mac gespeichert und nie zweimal erzeugt.
+
+Start:   ./Spieleabend-Stimme.command   (oder: python stimme.py)
+Probe:   python stimme.py --probe "Ein Satz zum Anhören"   -> legt WAV-Dateien in ~/.spieleabend-stimme/proben/
+Einstellungen: ~/.spieleabend-stimme/config.json  {"server": "...", "key": "...", "stimme": "a"}
+"""
+import hashlib, io, json, os, sys, time, urllib.error, urllib.parse, urllib.request, wave
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+HOME = os.path.expanduser("~/.spieleabend-stimme")
+CONFIG = os.path.join(HOME, "config.json")
+CACHE = os.path.join(HOME, "cache")
+MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16"
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def load_config():
+    c = {"server": "https://spieleabend-ynoa.onrender.com", "key": "", "stimme": "a"}
+    if os.path.exists(CONFIG):
+        with open(CONFIG, encoding="utf-8") as f:
+            c.update(json.load(f))
+    c["server"] = os.environ.get("SPIELEABEND_SERVER", c["server"]).rstrip("/")
+    c["key"] = os.environ.get("VOICE_KEY", c["key"])
+    c["stimme"] = os.environ.get("SPIELEABEND_STIMME", c["stimme"])
+    return c
+
+
+class Sprecher:
+    def __init__(self, stimme):
+        ref = os.path.join(HERE, "stimmen", stimme)
+        if not os.path.exists(ref + ".wav"):
+            sys.exit(f"Stimme „{stimme}“ gibt es nicht (Ordner stimme/stimmen/).")
+        with open(ref + ".txt", encoding="utf-8") as f:
+            self.ref_text = f.read().strip()
+        self.ref_wav = ref + ".wav"
+        self.tag = hashlib.sha1((MODEL + "|" + stimme + "|" + self.ref_text).encode()).hexdigest()[:10]
+        log(f"Lade Qwen3-TTS mit Stimme „{stimme}“ … (beim ersten Mal wird das Modell geladen, das dauert)")
+        import numpy as np
+        from mlx_audio.tts.utils import load_model
+        self.np = np
+        self.model = load_model(MODEL)
+        self.wav("Los geht's!")   # Aufwärmen
+        log("Stimme bereit.")
+
+    def _pack(self, a, sr):
+        np = self.np
+        a = np.array(a, dtype=np.float32).reshape(-1)
+        # Stille am Anfang/Ende kürzen (etwas Luft lassen), Lautstärke angleichen
+        loud = np.where(np.abs(a) > 0.02)[0]
+        if len(loud):
+            a = a[max(0, loud[0] - int(0.06 * sr)): min(len(a), loud[-1] + int(0.15 * sr))]
+        peak = float(np.max(np.abs(a))) if len(a) else 0
+        if peak > 0:
+            a = a * (0.89 / peak)
+        buf = io.BytesIO()
+        w = wave.open(buf, "wb")
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes((np.clip(a, -1, 1) * 32767).astype("<i2").tobytes())
+        w.close()
+        return buf.getvalue()
+
+    @staticmethod
+    def _max_tokens(texts):
+        # Grenze gegen „Weiterplappern“: gut 12 Töne pro Sekunde, großzügig nach Textlänge
+        return int(60 + max(len(t) for t in texts) * 2.2)
+
+    def wav(self, text):
+        rs = list(self.model.generate(text=text, ref_audio=self.ref_wav, ref_text=self.ref_text,
+                                      lang_code="german", max_tokens=self._max_tokens([text])))
+        return self._pack(self.np.concatenate([self.np.array(r.audio, dtype=self.np.float32).reshape(-1) for r in rs]), rs[0].sample_rate)
+
+    def wavs(self, texts):
+        """Mehrere Sätze in einem Durchgang (schneller als einzeln)."""
+        if len(texts) == 1:
+            return [self.wav(texts[0])]
+        out = [None] * len(texts)
+        for r in self.model.batch_generate(texts=texts, ref_audio=self.ref_wav, ref_text=self.ref_text,
+                                           lang_code="german", max_tokens=self._max_tokens(texts)):
+            out[r.sequence_idx] = self._pack(r.audio, r.sample_rate)
+        return [o if o is not None else self.wav(t) for o, t in zip(out, texts)]
+
+    def _file(self, text):
+        return os.path.join(CACHE, hashlib.sha1((self.tag + "|" + text).encode()).hexdigest() + ".wav")
+
+    def get(self, texts):
+        """Liefert [(wav, aus_speicher)] – Gespeichertes sofort, der Rest wird (gemeinsam) erzeugt und gespeichert."""
+        os.makedirs(CACHE, exist_ok=True)
+        res, todo = [None] * len(texts), []
+        for i, t in enumerate(texts):
+            f = self._file(t)
+            if os.path.exists(f):
+                with open(f, "rb") as h:
+                    res[i] = (h.read(), True)
+            else:
+                todo.append(i)
+        if todo:
+            for i, data in zip(todo, self.wavs([texts[i] for i in todo])):
+                f = self._file(texts[i])
+                with open(f + ".tmp", "wb") as h:
+                    h.write(data)
+                os.replace(f + ".tmp", f)
+                res[i] = (data, False)
+        return res
+
+
+def call(url, data=None, ctype=None, timeout=40):
+    req = urllib.request.Request(url, data=data, method="POST" if data is not None else "GET")
+    if ctype:
+        req.add_header("Content-Type", ctype)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.status, r.read()
+
+
+def run(cfg):
+    if not cfg["key"]:
+        sys.exit(f"Kein Schlüssel eingetragen ({CONFIG}).")
+    sp = Sprecher(cfg["stimme"])
+    q = "key=" + urllib.parse.quote(cfg["key"])
+    base = cfg["server"]
+    log(f"Verbinde mit {base} …")
+    connected, pause = False, 2
+    while True:
+        try:
+            status, body = call(f"{base}/voice/next?{q}&n=6", timeout=45)
+            if not connected:
+                log("✅ Verbunden! Der Fernseher spricht jetzt mit dieser Stimme. (Fenster offen lassen, Beenden mit Ctrl+C)")
+                connected, pause = True, 2
+            if status == 204 or not body:
+                continue
+            jobs = json.loads(body)["jobs"]
+            t0 = time.time()
+            try:
+                results = sp.get([j["text"] for j in jobs])
+            except Exception as e:  # ging schief: Server Bescheid geben, weiter mit den nächsten
+                log("⚠️  Fehler beim Sprechen:", e)
+                for j in jobs:
+                    call(f"{base}/voice/fail?{q}&id={j['id']}", str(e).encode()[:300], "text/plain")
+                continue
+            took = time.time() - t0
+            for j, (data, hit) in zip(jobs, results):
+                call(f"{base}/voice/done?{q}&id={j['id']}", data, "audio/wav", timeout=60)
+                log(("💾 " if hit else "🎙  ") + j["text"][:70])
+            if not all(hit for _, hit in results):
+                log(f"   ({len(jobs)} Satz/Sätze in {took:.1f}s)")
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode("utf-8", "replace")[:200]
+            if e.code == 403:
+                log("❌ Server lehnt ab:", msg or "falscher Schlüssel", "– bei Render VOICE_KEY prüfen. Neuer Versuch in 30 s.")
+                time.sleep(30)
+            elif e.code == 404:
+                if connected or pause == 2:
+                    log("❌ Auf dem Server läuft noch eine alte Spiel-Version ohne Mac-Stimme. Ich warte und versuche es weiter …")
+                time.sleep(30)
+                pause = 3
+            else:
+                log(f"Server antwortet {e.code}, neuer Versuch …")
+                time.sleep(pause)
+            connected = False
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            if connected:
+                log("Verbindung weg, neuer Versuch …", getattr(e, "reason", e))
+            connected = False
+            time.sleep(pause)
+            pause = min(pause * 2, 20)
+
+
+def probe(cfg, texts):
+    os.makedirs(os.path.join(HOME, "proben"), exist_ok=True)
+    sp = Sprecher(cfg["stimme"])
+    for i, t in enumerate(texts):
+        t0 = time.time()
+        data = sp.wav(t)
+        f = os.path.join(HOME, "proben", f"{cfg['stimme']}_{i + 1}.wav")
+        with open(f, "wb") as h:
+            h.write(data)
+        log(f"{f}  ({time.time() - t0:.1f}s)")
+
+
+if __name__ == "__main__":
+    cfg = load_config()
+    try:
+        if len(sys.argv) > 1 and sys.argv[1] == "--probe":
+            probe(cfg, sys.argv[2:] or ["Guten Morgen, ihr Schlafmützen! Heute Nacht hat es leider Bea erwischt. Und Bea war … Mafia!"])
+        else:
+            run(cfg)
+    except KeyboardInterrupt:
+        log("Stimme beendet. Bis zum nächsten Spieleabend!")

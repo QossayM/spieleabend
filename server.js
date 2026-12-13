@@ -1021,7 +1021,8 @@ function view(r, me, host){
     teamCount:r.teamCount,
     teams:[...Array(r.teamCount).keys()].map(t => ({ name:r.teamNames[t], members:membersOf(r,t).map(p => ({ id:p.id, name:p.name, online:p.conns > 0 })) })),
     game:g ? g.kind : null, lastResult:r.lastResult, schCats:SCH_CATS,
-    ai: host ? { ...AI.status(), enabled:r.ai !== false, mod:r.mod !== false } : undefined
+    ai: host ? { ...AI.status(), enabled:r.ai !== false, mod:r.mod !== false } : undefined,
+    voice: host ? voiceOnline() : undefined   // Mac-Stimme verbunden?
   };
   if (!g) return v;
   v.phase = g.phase; v.endAt = g.endAt || null; v.ranking = g.ranking || null; v.comment = g.comment || "";
@@ -1160,14 +1161,77 @@ setInterval(() => {
   }
 }, 20000);
 
-/* ---------------- Erzählerstimme: zwischengespeichert, gleiche Sätze nur einmal erzeugen ---------------- */
-const ttsCache = new Map(), ttsPending = new Map();
-function ttsAudio(text){
+/* ---------------- Erzählerstimme: kommt vom Mac des Gastgebers (Qwen3-TTS, siehe Ordner stimme/) ----------------
+   Der Mac holt sich Sätze über /voice/next ab (lange Anfrage) und liefert die WAV über /voice/done zurück.
+   Geschützt mit VOICE_KEY. Gleiche Sätze werden nur einmal erzeugt und hier zwischengespeichert. */
+const VOICE_KEY = String(process.env.VOICE_KEY || "").trim();
+const voice = { lastSeen:0, waiting:[], urgent:[], normal:[], jobs:new Map(), online:false };
+const ttsCache = new Map(); let ttsBytes = 0;
+const voiceOnline = () => !!VOICE_KEY && (voice.waiting.length > 0 || Date.now() - voice.lastSeen < 60000);
+function voiceCheck(){                                   // Hosts Bescheid geben, wenn der Mac kommt oder geht
+  const on = voiceOnline();
+  if (on !== voice.online){ voice.online = on; for (const r of rooms.values()) broadcast(r);
+    if (!on) for (const j of voice.jobs.values()) j.fail(new Error("Mac-Stimme nicht verbunden")); }
+}
+setInterval(voiceCheck, 5000);
+function ttsKeep(text, buf){
+  ttsCache.set(text, buf); ttsBytes += buf.length;
+  while (ttsBytes > 60e6 && ttsCache.size){ const [k, b] = ttsCache.entries().next().value; ttsCache.delete(k); ttsBytes -= b.length; }
+}
+function voiceHandOut(){                                 // wartendem Mac Sätze geben: Dringendes einzeln (schnell da),
+  while (voice.waiting.length && (voice.urgent.length || voice.normal.length)){   // Vorab-Sätze im Stapel, solange keine Mafia-Partie läuft
+    const w = voice.waiting[0], jobs = [];
+    const max = [...rooms.values()].some(r => r.g && r.g.kind === "mafia") ? 1 : w.n;
+    while (voice.urgent.length && !jobs.length){ const j = voice.urgent.shift(); if (voice.jobs.has(j.id)) jobs.push(j); }
+    while (!jobs.length || (jobs.length < max && !jobs.some(j => j.urgent))){
+      const j = voice.normal.shift(); if (!j) break; if (voice.jobs.has(j.id)) jobs.push(j);
+    }
+    if (!jobs.length) continue;
+    voice.waiting.shift(); clearTimeout(w.to); voice.lastSeen = Date.now();
+    for (const j of jobs) j.sent = voice.lastSeen;
+    json(w.res, 200, { jobs:jobs.map(j => ({ id:j.id, text:j.text })) });
+  }
+}
+function ttsAudio(text, urgent){
   if (ttsCache.has(text)) return Promise.resolve(ttsCache.get(text));
-  if (ttsPending.has(text)) return ttsPending.get(text);
-  const p = AI.speak(text).then(buf => { if (ttsCache.size >= 300) ttsCache.delete(ttsCache.keys().next().value); ttsCache.set(text, buf); return buf; })
-    .finally(() => ttsPending.delete(text));
-  ttsPending.set(text, p); return p;
+  const old = [...voice.jobs.values()].find(j => j.text === text);
+  if (old){ if (urgent && !old.sent && voice.normal.includes(old)){ voice.normal.splice(voice.normal.indexOf(old), 1); old.urgent = true; voice.urgent.push(old); } return old.p; }
+  if (!voiceOnline()) return Promise.reject(new Error("Mac-Stimme nicht verbunden"));
+  const j = { id:rid(10), text, sent:0, urgent:!!urgent };
+  j.p = new Promise((ok, fail) => {
+    const to = setTimeout(() => j.fail(new Error("Mac-Stimme zu langsam")), 120000);
+    const end = () => { clearTimeout(to); voice.jobs.delete(j.id); for (const q of [voice.urgent, voice.normal]){ const i = q.indexOf(j); if (i >= 0) q.splice(i, 1); } };
+    j.done = buf => { end(); ttsKeep(text, buf); ok(buf); };
+    j.fail = e => { end(); fail(e); };
+  });
+  voice.jobs.set(j.id, j); (urgent ? voice.urgent : voice.normal).push(j); voiceHandOut();
+  return j.p;
+}
+function rawBody(req, max){
+  return new Promise((ok, fail) => { const parts = []; let n = 0;
+    req.on("data", d => { n += d.length; if (n > max){ fail(new Error("zu groß")); req.destroy(); } else parts.push(d); });
+    req.on("end", () => ok(Buffer.concat(parts))); req.on("error", fail); });
+}
+function voiceRoute(req, res, url){
+  if (!VOICE_KEY || url.searchParams.get("key") !== VOICE_KEY){ res.writeHead(403, { "Content-Type":"text/plain; charset=utf-8" }); return res.end(VOICE_KEY ? "Falscher Schlüssel" : "VOICE_KEY ist auf dem Server nicht gesetzt"); }
+  voice.lastSeen = Date.now();
+  if (req.method === "GET" && url.pathname === "/voice/next"){
+    const w = { res, n:Math.max(1, Math.min(6, Number(url.searchParams.get("n")) || 1)), to:setTimeout(() => { voice.waiting.splice(voice.waiting.indexOf(w), 1); voice.lastSeen = Date.now(); res.writeHead(204); res.end(); }, 25000) };
+    req.on("close", () => { const i = voice.waiting.indexOf(w); if (i < 0) return;   // Mac plötzlich weg: gilt nach 10 s als getrennt,
+      clearTimeout(w.to); voice.waiting.splice(i, 1); voice.lastSeen = Math.min(voice.lastSeen, Date.now() - 50000); });   // außer er meldet sich gleich wieder
+    voice.waiting.push(w); voiceCheck(); voiceHandOut(); return;
+  }
+  const j = voice.jobs.get(url.searchParams.get("id") || "");
+  if (req.method === "POST" && url.pathname === "/voice/done"){
+    return rawBody(req, 8e6).then(buf => {
+      if (j && buf.slice(0, 4).toString() === "RIFF") j.done(buf); else if (j) j.fail(new Error("keine WAV vom Mac"));
+      res.writeHead(204); res.end();
+    }, () => { res.writeHead(413); res.end(); });
+  }
+  if (req.method === "POST" && url.pathname === "/voice/fail"){
+    return rawBody(req, 1e4).then(b => { if (j) j.fail(new Error("Mac: " + b.toString().slice(0, 150))); res.writeHead(204); res.end(); }, () => { res.writeHead(413); res.end(); });
+  }
+  res.writeHead(404); res.end();
 }
 
 /* ---------------- HTTP ---------------- */
@@ -1203,14 +1267,23 @@ const server = http.createServer(async (req, res) => {
     return fs.createReadStream(f).pipe(res);
   }
   if (url.pathname === "/ping"){ res.writeHead(204); return res.end(); }   // hält Gratis-Hoster wach
-  // Erzählerstimme: nur für den Host eines Raums (sonst könnte jeder das KI-Kontingent verbrauchen)
+  // Erzählerstimme: nur für den Host eines Raums
   if (req.method === "GET" && url.pathname === "/tts"){
     const r = rooms.get((url.searchParams.get("room") || "").toUpperCase());
     const text = String(url.searchParams.get("t") || "").slice(0, 500).trim();
     if (!r || url.searchParams.get("host") !== r.hostToken || !text){ res.writeHead(403); return res.end(); }
-    return ttsAudio(text).then(buf => { res.writeHead(200, { "Content-Type":"audio/wav", "Content-Length":buf.length, "Cache-Control":"private, max-age=86400" }); res.end(buf); },
+    return ttsAudio(text, url.searchParams.get("now") === "1").then(buf => { res.writeHead(200, { "Content-Type":"audio/wav", "Content-Length":buf.length, "Cache-Control":"private, max-age=86400" }); res.end(buf); },
       e => { res.writeHead(503, { "Content-Type":"text/plain; charset=utf-8" }); res.end(String(e.message || e).slice(0, 200)); });
   }
+  if (req.method === "POST" && url.pathname === "/tts/prefetch"){          // Host meldet Sätze an, die bald gebraucht werden
+    const b = await body(req), r = rooms.get(String(b.room || "").toUpperCase());
+    if (!r || b.host !== r.hostToken){ res.writeHead(403); return res.end(); }
+    if (voiceOnline()) for (const t of (Array.isArray(b.texts) ? b.texts : []).slice(0, 200)){
+      const text = String(t || "").slice(0, 500).trim(); if (text) ttsAudio(text, false).catch(() => {});
+    }
+    res.writeHead(204); return res.end();
+  }
+  if (url.pathname.startsWith("/voice/")) return voiceRoute(req, res, url);
   if (req.method === "GET" && url.pathname === "/music.mp3") return sendMusic(req, res);
   // Leichte Prüfung, ob ein Raum noch existiert (für den automatischen Neustart der Seiten)
   if (req.method === "GET" && url.pathname === "/exists"){

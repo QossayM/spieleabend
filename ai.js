@@ -132,60 +132,6 @@ function makeChecker({ system, render, maxBatch = 25, interval = 1500, temperatu
 }
 
 
-/* ---------- Sprachausgabe (Erzähler) über Gemini TTS ----------
-   Liefert eine WAV-Datei. Erst die neue Interactions-Schnittstelle, sonst generateContent (ältere TTS-Modelle). */
-const TTS_KEY = String(process.env.GEMINI_API_KEY || "").trim();
-const TTS_MODELS = [process.env.TTS_MODEL || "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview"];
-const TTS_VOICE = process.env.TTS_VOICE || "Puck";   // „Upbeat“: locker und gut gelaunt
-const tts = { ok:0, fail:0, lastError:"", blockedUntil:0 };
-function wav(pcm, rate = 24000){                      // rohes 16-Bit-PCM (mono) in eine WAV-Datei packen
-  const h = Buffer.alloc(44);
-  h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8); h.write("fmt ", 12);
-  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24);
-  h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
-  return Buffer.concat([h, pcm]);
-}
-async function ttsPost(url, body){
-  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 25000);
-  try {
-    const res = await fetch(url, { method:"POST", signal:ctl.signal, headers:{ "x-goog-api-key":TTS_KEY, "Content-Type":"application/json" }, body:JSON.stringify(body) });
-    const t = await res.text();
-    if (!res.ok){ const e = new Error("TTS " + res.status + " " + t.slice(0, 160)); e.status = res.status; e.retry = Number(res.headers.get("retry-after")) || 0; throw e; }
-    return JSON.parse(t);
-  } finally { clearTimeout(to); }
-}
-async function ttsOnce(model, text, style){
-  try {
-    const j = await ttsPost("https://generativelanguage.googleapis.com/v1beta/interactions", { model,
-      input:[{ type:"user_input", content:[{ type:"text", text, annotations:[{ type:"speech_metadata", style }] }] }],
-      response_format:{ type:"audio" }, generation_config:{ speech_config:[{ voice:TTS_VOICE }] } });
-    const a = (j.steps || []).filter(s => s.type === "model_output").flatMap(s => s.content || []).filter(c => c.type === "audio").pop();
-    if (a && a.data){ const b = Buffer.from(a.data, "base64"); return b.slice(0, 4).toString() === "RIFF" ? b : wav(b); }
-    throw new Error("TTS: keine Audiodaten");
-  } catch(e){
-    if (e.status === 429) throw e;
-    // Ältere Schnittstelle (generateContent liefert rohes PCM mit 24 kHz)
-    const j = await ttsPost("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-      contents:[{ parts:[{ text:"Say in a " + style + " way: " + text }] }],
-      generationConfig:{ responseModalities:["AUDIO"], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:TTS_VOICE } } } } });
-    const part = (((j.candidates || [])[0] || {}).content || {}).parts || [];
-    const d = part.find(x => x.inlineData && x.inlineData.data);
-    if (!d) throw new Error("TTS: keine Audiodaten (" + e.message + ")");
-    const m = /rate=(\d+)/.exec(d.inlineData.mimeType || "");
-    return wav(Buffer.from(d.inlineData.data, "base64"), m ? +m[1] : 24000);
-  }
-}
-async function speak(text, style = "playful, witty and relaxed, like a funny game show host"){
-  if (!TTS_KEY) throw new Error("Kein GEMINI_API_KEY");
-  if (Date.now() < tts.blockedUntil) throw new Error("TTS-Limit, kurze Pause");
-  let err;
-  for (const model of TTS_MODELS){
-    try { const b = await ttsOnce(model, text, style); tts.ok++; return b; }
-    catch(e){ err = e; if (e.status === 429){ tts.blockedUntil = Date.now() + Math.min(120, e.retry || 30) * 1000; break; } }
-  }
-  tts.fail++; tts.lastError = String(err && err.message || err); throw err;
-}
-
 /* ---------- Testmodus ohne Schlüssel (AI_MOCK=1) ---------- */
 function mock(system, user){
   const u = String(user);
@@ -200,4 +146,4 @@ function mock(system, user){
   return { text:"KI-Moderator (Test): Starke Runde, alle!" };
 }
 
-module.exports = { chat, makeChecker, status, available, parseJson, speak, ttsInfo:() => ({ on:!!TTS_KEY, voice:TTS_VOICE, ...tts }) };
+module.exports = { chat, makeChecker, status, available, parseJson };

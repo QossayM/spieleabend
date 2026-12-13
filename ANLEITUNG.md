@@ -73,6 +73,28 @@ Am Host-Bildschirm steht in der Lobby, ob die KI bereit ist, und man kann sie do
 Ohne Schlüssel laufen alle Spiele normal weiter, nur ohne KI-Prüfung (bei Stadt-Land-Fluss zählt dann der Anfangsbuchstabe, der Host kann streichen).
 Der Gratis-Tarif hat Grenzen (ungefähr 30 Anfragen pro Minute und 1.000 pro Tag), deshalb bündelt das Spiel die Prüfungen.
 
+## KI-Erzählerstimme für Mafia (gratis, vom eigenen Mac)
+Im Mafia-Modus „Augen zu“ spricht der Fernseher als Erzähler. Die KI-Stimme (Qwen3-TTS, frei und kostenlos)
+läuft dafür auf einem Mac mit Apple-Chip, der sich selbst mit dem Spiel verbindet. Kein Konto, kein Limit,
+nichts am Router einstellen. Ist der Mac aus, spricht die Browserstimme.
+
+Einmalig einrichten:
+1. Im Ordner `stimme` die Datei `einrichten.command` doppelklicken (lädt etwa 4 GB, dauert ein paar Minuten).
+2. Den Schlüssel aus `~/.spieleabend-stimme/config.json` (Eintrag `"key"`) bei Render unter
+   Dienst „spieleabend“ → „Environment“ als `VOICE_KEY` eintragen → speichern.
+
+Vor jedem Spieleabend:
+- `stimme/Spieleabend-Stimme.command` doppelklicken und das Fenster offen lassen. Der Mac schläft solange nicht ein.
+- Am Fernseher steht dann oben „Erzähler: KI-Stimme“.
+- Schon in der Lobby lässt der Fernseher alle festen Ansagen vorbereiten. Der Mac speichert jeden Satz,
+  ab dem zweiten Abend kommen sie also sofort. Sätze mit Namen entstehen live in wenigen Sekunden.
+
+Stimme wechseln: in `~/.spieleabend-stimme/config.json` bei `"stimme"` `"a"`, `"b"` oder `"c"` eintragen
+(a = lockerer Showmaster, b = fröhliche Moderatorin, c = tiefe Radiostimme) und das Programm neu starten.
+Hörproben: `stimme/Spieleabend-Stimme.command --probe "Ein Satz"` legt WAV-Dateien in `~/.spieleabend-stimme/proben/`.
+Lokal ohne Render: `VOICE_KEY=geheim node server.js` und das Programm mit
+`SPIELEABEND_SERVER=http://localhost:3000 VOICE_KEY=geheim stimme/Spieleabend-Stimme.command` starten.
+
 ## Keine Wiederholungen
 Der Host-Browser merkt sich, welche Fragen, Begriffe und Kategorien schon dran waren, auch über Neustarts hinweg.
 Erst wenn eine Liste komplett durch ist, fängt sie von vorne an. Wer das zurücksetzen will: Browserdaten der Seite löschen.

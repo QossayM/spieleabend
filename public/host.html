@@ -353,9 +353,9 @@ function renderTop(tb, inGame){
     md.onclick = () => host("mod", { on:!V.ai.mod }); tb.appendChild(md);
   }
   if (V.game === "mafia"){
-    const vb = el("button", "btn music", voiceOn ? "Erzähler an" : "Erzähler aus"); vb.setAttribute("aria-pressed", voiceOn);
+    const vb = el("button", "btn music", voiceOn ? (V.voice ? "Erzähler: KI-Stimme" : "Erzähler: Browser") : "Erzähler aus"); vb.setAttribute("aria-pressed", voiceOn);
     vb.title = "Erzählerstimme ein- oder ausschalten";
-    vb.onclick = () => { voiceOn = !voiceOn; store.set("spieleabend-voice", voiceOn); if (!voiceOn){ narrSeq++; if (narrAudio) narrAudio.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); } else say(mafNarration()); render(); }; tb.appendChild(vb);
+    vb.onclick = () => { voiceOn = !voiceOn; store.set("spieleabend-voice", voiceOn); if (!voiceOn) stopNarr(); else say(mafNarration()); render(); }; tb.appendChild(vb);
   }
   const fs = el("button", "btn", "Vollbild"); fs.onclick = () => document.documentElement.requestFullscreen?.().catch(() => {}); tb.appendChild(fs);
 }
@@ -545,7 +545,7 @@ function renderLobby(st){
       box.append(opt("Nacht", seg(["eyes","phone"], opts.mafia.night, m => m === "eyes" ? "Augen zu (Erzähler)" : "Alles am Handy", m => opts.mafia.night = m)),
                  opt("Partien", seg([1,3,5], opts.mafia.rounds, n => n + (n === 1 ? " Partie" : " Partien"), n => opts.mafia.rounds = n)),
                  opt("Diskussion pro Tag", seg([120,180,300], opts.mafia.time, n => n / 60 + " Min.", n => opts.mafia.time = n)));
-      note(box, (opts.mafia.night === "eyes" ? "Augen zu: Der Fernseher spricht als Erzähler. Nachts schließen alle die Augen, aufgerufen werden nacheinander Mafia, Arzt und Detektiv, nur sie schauen dann kurz aufs Handy. Ton am Fernseher anlassen! " : "Alles am Handy: Nachts machen alle gleichzeitig heimlich ihre Aufgabe am Handy, gut auch für Videoanrufe. ") + "Rollen geheim am Handy: Mafia (1 bis 4, je nach Anzahl), Detektiv (ab 5 Personen) prüft nachts eine Person, Arzt beschützt nachts eine, alle anderen sind Bürger. Tagsüber wird diskutiert und abgestimmt. Die Stadt gewinnt, wenn alle Mafiosi raus sind, die Mafia, sobald sie gleich viele sind wie der Rest. Gewinnerseite +2, wer dabei noch lebt +1.");
+      note(box, (opts.mafia.night === "eyes" ? "Augen zu: Der Fernseher spricht als Erzähler. Nachts schließen alle die Augen, aufgerufen werden nacheinander Mafia, Arzt und Detektiv, nur sie schauen dann kurz aufs Handy. Ton am Fernseher anlassen! " + (V.voice ? "Die KI-Stimme vom Mac ist verbunden. " : "Für die KI-Stimme auf dem Mac „Spieleabend-Stimme“ starten, sonst spricht die Browserstimme. ") : "Alles am Handy: Nachts machen alle gleichzeitig heimlich ihre Aufgabe am Handy, gut auch für Videoanrufe. ") + "Rollen geheim am Handy: Mafia (1 bis 4, je nach Anzahl), Detektiv (ab 5 Personen) prüft nachts eine Person, Arzt beschützt nachts eine, alle anderen sind Bürger. Tagsüber wird diskutiert und abgestimmt. Die Stadt gewinnt, wenn alle Mafiosi raus sind, die Mafia, sobald sie gleich viele sind wie der Rest. Gewinnerseite +2, wer dabei noch lebt +1.");
     } }));
   side.appendChild(gs);
   L.appendChild(side); st.appendChild(L);
@@ -891,12 +891,15 @@ function renderSpy(st){
 }
 
 /* ---------- Erzähler (Mafia) ----------
-   Spricht mit der KI-Stimme vom Server (Gemini). Klappt das nicht, springt die beste deutsche Browserstimme ein.
-   Mehrere Varianten pro Ansage, damit es nicht jede Nacht gleich klingt. <…> sind Einwürfe für die KI-Stimme (Kichern, Pausen). */
-let voiceOn = store.get("spieleabend-voice") !== false, narrKey = "", narrAudio = null, narrSeq = 0, ttsBroken = false;
+   Die KI-Stimme (Qwen3-TTS) kommt vom Mac des Gastgebers über den Server (Programm „Spieleabend-Stimme“, Ordner stimme/).
+   Ist der Mac nicht verbunden, springt die beste deutsche Browserstimme ein. Ansagen werden in Sätze zerlegt:
+   der erste kommt schnell, die nächsten entstehen, während er läuft. <short pause>/<long pause> = Pause, andere <…> fallen weg.
+   Mehrere Varianten pro Ansage, damit es nicht jede Nacht gleich klingt. */
+let voiceOn = store.get("spieleabend-voice") !== false, narrKey = "", narrAudio = null, narrSeq = 0, narrStop = null, ttsBroken = false, prefetched = "";
 const ttsBlobs = new Map();
 const pickV = (list, seed) => { let h = 0; for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) | 0; return list[Math.abs(h) % list.length]; };
-const plain = t => t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();   // für die Browserstimme ohne Einwürfe
+const plain = t => t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();   // ohne Einwürfe
+const wait = ms => new Promise(r => setTimeout(r, ms));
 function bestBrowserVoice(){
   const vs = speechSynthesis.getVoices().filter(v => /^de(-|_|$)/i.test(v.lang));
   const score = v => (/natural|neural|online/i.test(v.name) ? 40 : 0) + (/premium|enhanced|erweitert/i.test(v.name) ? 30 : 0) + (/google/i.test(v.name) ? 20 : 0) +
@@ -909,23 +912,56 @@ function browserSay(text){
     if (v) u.voice = v; u.lang = v ? v.lang : "de-DE"; u.rate = 1.0; u.pitch = 1.05; speechSynthesis.speak(u); };
   if (speechSynthesis.getVoices().length) go(); else { speechSynthesis.onvoiceschanged = () => { speechSynthesis.onvoiceschanged = null; go(); }; setTimeout(go, 600); }
 }
-// Audio vom Server holen (und merken). Gibt null zurück, wenn die KI-Stimme gerade nicht geht.
+// Ansage in Sätze zerlegen, jeweils mit der Pause davor
+function chunks(text){
+  const out = []; let pause = 0;
+  for (const part of String(text).split(/(<short pause>|<long pause>)/)){
+    if (part === "<short pause>"){ pause = Math.max(pause, 350); continue; }
+    if (part === "<long pause>"){ pause = Math.max(pause, 1100); continue; }
+    for (const s of plain(part).match(/[^.!?…]+[.!?…]*/g) || []){ const t = s.trim(); if (/[a-zäöüß0-9]/i.test(t)){ out.push({ t, pause }); pause = 0; } }
+  }
+  return out;
+}
+// Satz vom Server holen (und merken). null = KI-Stimme gerade nicht da.
 function ttsFetch(text){
-  if (ttsBroken || !H) return Promise.resolve(null);
-  if (!ttsBlobs.has(text)) ttsBlobs.set(text, fetch("/tts?" + new URLSearchParams({ room:H.room, host:H.hostToken, t:text }))
+  if (!H || !V.voice) return Promise.resolve(null);
+  if (!ttsBlobs.has(text)) ttsBlobs.set(text, fetch("/tts?" + new URLSearchParams({ room:H.room, host:H.hostToken, t:text, now:1 }))
     .then(r => r.ok ? r.blob() : r.text().then(m => { throw new Error(m); }))
     .then(b => URL.createObjectURL(b))
-    .catch(e => { ttsBlobs.delete(text); console.warn("KI-Stimme:", e.message); if (!ttsBroken){ ttsBroken = true; flash("KI-Stimme gerade nicht verfügbar, die Browserstimme springt ein."); setTimeout(() => ttsBroken = false, 60000); } return null; }));
+    .catch(e => { ttsBlobs.delete(text); console.warn("KI-Stimme:", e.message); return null; }));
   return ttsBlobs.get(text);
+}
+// Sätze vorab beim Mac bestellen (er erzeugt sie in Ruhe, der Server hält sie bereit)
+function ttsPrefetch(texts){
+  if (!H || !V.voice || !texts.length) return;
+  fetch("/tts/prefetch", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ room:H.room, host:H.hostToken, texts }) }).catch(() => {});
+}
+function voiceTrouble(){
+  if (ttsBroken) return; ttsBroken = true;
+  flash("KI-Stimme hakt gerade, die Browserstimme springt ein."); setTimeout(() => ttsBroken = false, 30000);
+}
+function stopNarr(){
+  narrSeq++; if (narrAudio){ narrAudio.pause(); narrAudio = null; } if (narrStop){ narrStop(); narrStop = null; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+}
+function playUrl(url){
+  return new Promise(ok => { const a = narrAudio = new Audio(url); narrStop = ok; a.onended = a.onerror = () => ok(); a.play().catch(() => ok("blocked")); });
 }
 async function say(text){
   if (!voiceOn || !text) return;
-  const my = ++narrSeq;
-  if (narrAudio){ narrAudio.pause(); narrAudio = null; } if (window.speechSynthesis) speechSynthesis.cancel();
-  const url = await Promise.race([ttsFetch(text), new Promise(r => setTimeout(() => r("slow"), 9000))]);
-  if (my !== narrSeq) return;                                  // inzwischen kam schon die nächste Ansage
-  if (url && url !== "slow"){ narrAudio = new Audio(url); narrAudio.play().catch(() => browserSay(text)); }
-  else browserSay(text);
+  stopNarr(); const my = narrSeq, parts = chunks(text);
+  if (!V.voice || ttsBroken || !parts.length) return browserSay(text);
+  parts.forEach(p => ttsFetch(p.t));                          // alle gleich anstoßen, der Mac arbeitet sie der Reihe nach ab
+  for (let i = 0; i < parts.length; i++){
+    const url = await Promise.race([ttsFetch(parts[i].t), wait(20000).then(() => "slow")]);
+    if (my !== narrSeq) return;                                 // inzwischen kam schon die nächste Ansage
+    const rest = () => browserSay(parts.slice(i).map(p => p.t).join(" "));
+    if (!url || url === "slow"){ voiceTrouble(); return rest(); }
+    if (i && parts[i].pause){ await wait(parts[i].pause); if (my !== narrSeq) return; }
+    if (await playUrl(url) === "blocked") return rest();
+    if (my !== narrSeq) return;
+  }
+  narrAudio = null; narrStop = null;
 }
 const MAF_CLOSE = { mafia:["Mafia, Augen wieder zu. ", "Mafia, schön die Augen zumachen. "], doc:["Arzt, Augen zu. ", "Danke, Herr Doktor, Augen wieder zu. "], det:["Detektiv, Augen zu. ", "Detektiv, Lupe weg und Augen zu. "] };
 function mafNewsText(n, seed){
@@ -974,12 +1010,32 @@ function mafNarration(S){
 }
 // Ansagen der kommenden Nacht schon vorab erzeugen lassen, damit sie sofort kommen
 function prefetchNight(){
-  if (!voiceOn || V.nightMode !== "eyes" || !V.setup) return;
-  const night = V.phase === "roles" ? 1 : V.night + 1;
+  if (!voiceOn || !V.voice || V.nightMode !== "eyes" || !V.setup) return;
+  const night = V.phase === "roles" ? 1 : V.night + 1, texts = [];
   const steps = ["sleep", "mafia", ...(V.setup.doc ? ["doc"] : []), ...(V.setup.det ? ["det"] : [])];
-  steps.forEach(step => { const t = mafNarration({ ...V, phase:"night", night, step, steps }); if (t) ttsFetch(t); });
+  steps.forEach(step => { const t = mafNarration({ ...V, phase:"night", night, step, steps }); if (t) chunks(t).forEach(c => texts.push(c.t)); });
+  ttsPrefetch(texts);
+}
+// Alle festen Sätze (ohne Namen) einmal pro Raum vorab bestellen, schon in der Lobby. Zuerst die genauen Sätze
+// für diesen Raum (gleicher Startwert wie im Spiel), dann über Probe-Startwerte alle übrigen Varianten.
+// Der Mac merkt sich alles dauerhaft: ab dem zweiten Spieleabend kommen sie sofort.
+function prefetchAll(){
+  if (!voiceOn || !V.voice) return;
+  const set = new Set(), all = ["sleep", "mafia", "doc", "det"];
+  const seeds = [[V.code, V.round || 0], ...Array.from({ length:16 }, (_, i) => ["V" + i, i % 3])];
+  for (const [code, round] of seeds){
+    const b = { ...V, code, round, night:1, nightMode:"eyes", steps:all, news:null, verdict:null };
+    const add = S => { const t = mafNarration({ ...b, ...S }); if (t) chunks(t).forEach(c => set.add(c.t)); };
+    add({ phase:"roles", night:0 });
+    for (const night of [1, 2]){ for (const step of all) add({ phase:"night", night, step });
+      for (const steps of [all, ["sleep", "mafia", "doc"]]){ add({ phase:"morning", night, steps, news:{} }); add({ phase:"morning", night, steps, news:{ saved:true } }); }
+      add({ phase:"day", night }); add({ phase:"vote", night }); add({ phase:"verdict", night, verdict:{ tie:true } }); add({ phase:"verdict", night, verdict:{} }); }
+    add({ phase:"night", nightMode:"phone" }); add({ phase:"over", winner:"town" }); add({ phase:"over", winner:"mafia" });
+  }
+  ttsPrefetch([...set]);
 }
 function narrate(){
+  if (V.voice && voiceOn && prefetched !== V.code){ prefetched = V.code; prefetchAll(); }
   if (V.game !== "mafia"){ narrKey = ""; music.volume = 0.35; return; }
   music.volume = V.phase === "night" || V.phase === "morning" ? 0.12 : 0.25;   // Musik leiser, damit man den Erzähler versteht
   const k = [V.code, V.round, V.phase, V.night, V.step].join("|");
