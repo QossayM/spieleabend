@@ -209,6 +209,7 @@ if (!opts.bluff || ![5,8,10].includes(opts.bluff.rounds)) opts.bluff = { rounds:
 if (!opts.who || ![5,8,10].includes(opts.who.rounds)) opts.who = { rounds:8, tempo:20 };
 if (![12,20,0].includes(opts.who.tempo)) opts.who.tempo = 20;
 if (!opts.mafia || ![1,3,5].includes(opts.mafia.rounds) || ![120,180,300].includes(opts.mafia.time)) opts.mafia = { rounds:3, time:180 };
+if (!["eyes","phone"].includes(opts.mafia.night)) opts.mafia.night = "eyes";
 if (!opts.spy || ![3,5,8].includes(opts.spy.rounds) || ![180,300,420].includes(opts.spy.time)) opts.spy = { rounds:5, time:300 };
 const MODE_N = { say:"Erklären", mime:"Pantomime", draw:"Zeichnen" }, MODE_C = { say:"var(--say)", mime:"var(--mime)", draw:"var(--draw)" };
 const board = makeBoard();
@@ -331,6 +332,7 @@ function render(){
   if (pk !== lastPhase){ lastPhase = pk; live.classList.remove("enter"); void live.offsetWidth; live.classList.add("enter"); clearTimeout(render.t); render.t = setTimeout(() => live.classList.remove("enter"), 700); }
   patchInto($("scores"), renderScores);
   mountCanvas("board-wrap", board);
+  narrate();
 }
 function renderTop(tb, inGame){
   if (inGame && V.phase !== "end"){
@@ -348,6 +350,11 @@ function renderTop(tb, inGame){
     const md = el("button", "btn music", V.ai.mod ? "Moderator an" : "Moderator aus"); md.setAttribute("aria-pressed", V.ai.mod);
     md.title = "KI-Moderator ein- oder ausschalten (die KI-Prüfung der Antworten bleibt davon unberührt)";
     md.onclick = () => host("mod", { on:!V.ai.mod }); tb.appendChild(md);
+  }
+  if (V.game === "mafia"){
+    const vb = el("button", "btn music", voiceOn ? "Erzähler an" : "Erzähler aus"); vb.setAttribute("aria-pressed", voiceOn);
+    vb.title = "Erzählerstimme ein- oder ausschalten";
+    vb.onclick = () => { voiceOn = !voiceOn; store.set("spieleabend-voice", voiceOn); if (!voiceOn) speechSynthesis.cancel(); else say(mafNarration()); render(); }; tb.appendChild(vb);
   }
   const fs = el("button", "btn", "Vollbild"); fs.onclick = () => document.documentElement.requestFullscreen?.().catch(() => {}); tb.appendChild(fs);
 }
@@ -531,12 +538,13 @@ function renderLobby(st){
       note(box, "Jeder sieht am Handy den geheimen Ort und seine Rolle, nur der Spion nicht. Ihr stellt euch reihum laut Fragen, danach wird abgestimmt. Spion entlarvt: alle anderen +2, wer auf ihn getippt hat +1 extra. Unerkannt: Spion +4. Der Spion darf jederzeit den Ort raten: richtig +4, falsch bekommen alle anderen +2. Wird er entlarvt, hat er eine letzte Chance auf den Ort (+3).");
     } }));
   gs.appendChild(gameTile("mafia", { title:"Mafia", tag:"Geheime Rollen: Die Mafia schlägt nachts zu, tagsüber sucht die Stadt die Täter.", color:"var(--mime)", need:"ab 4 Personen",
-    summary:[opts.mafia.rounds + (opts.mafia.rounds === 1 ? " Partie" : " Partien"), opts.mafia.time / 60 + " Min. Diskussion"].join(" · "),
+    summary:[opts.mafia.night === "eyes" ? "Augen zu mit Erzähler" : "Alles am Handy", opts.mafia.rounds + (opts.mafia.rounds === 1 ? " Partie" : " Partien"), opts.mafia.time / 60 + " Min. Diskussion"].join(" · "),
     start:() => host("start", { game:"mafia", opts:opts.mafia }),
     settings:box => {
-      box.append(opt("Partien", seg([1,3,5], opts.mafia.rounds, n => n + (n === 1 ? " Partie" : " Partien"), n => opts.mafia.rounds = n)),
+      box.append(opt("Nacht", seg(["eyes","phone"], opts.mafia.night, m => m === "eyes" ? "Augen zu (Erzähler)" : "Alles am Handy", m => opts.mafia.night = m)),
+                 opt("Partien", seg([1,3,5], opts.mafia.rounds, n => n + (n === 1 ? " Partie" : " Partien"), n => opts.mafia.rounds = n)),
                  opt("Diskussion pro Tag", seg([120,180,300], opts.mafia.time, n => n / 60 + " Min.", n => opts.mafia.time = n)));
-      note(box, "Rollen geheim am Handy: Mafia (1 bis 4, je nach Anzahl), Detektiv (ab 5 Personen) prüft nachts eine Person, Arzt beschützt nachts eine, alle anderen sind Bürger. Der Fernseher erzählt: Nachts handeln alle heimlich am Handy, tagsüber wird diskutiert und abgestimmt. Die Stadt gewinnt, wenn alle Mafiosi raus sind, die Mafia, sobald sie gleich viele sind wie der Rest. Gewinnerseite +2, wer dabei noch lebt +1.");
+      note(box, (opts.mafia.night === "eyes" ? "Augen zu: Der Fernseher spricht als Erzähler. Nachts schließen alle die Augen, aufgerufen werden nacheinander Mafia, Arzt und Detektiv, nur sie schauen dann kurz aufs Handy. Ton am Fernseher anlassen! " : "Alles am Handy: Nachts machen alle gleichzeitig heimlich ihre Aufgabe am Handy, gut auch für Videoanrufe. ") + "Rollen geheim am Handy: Mafia (1 bis 4, je nach Anzahl), Detektiv (ab 5 Personen) prüft nachts eine Person, Arzt beschützt nachts eine, alle anderen sind Bürger. Tagsüber wird diskutiert und abgestimmt. Die Stadt gewinnt, wenn alle Mafiosi raus sind, die Mafia, sobald sie gleich viele sind wie der Rest. Gewinnerseite +2, wer dabei noch lebt +1.");
     } }));
   side.appendChild(gs);
   L.appendChild(side); st.appendChild(L);
@@ -881,6 +889,58 @@ function renderSpy(st){
   const n = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächste Runde"); n.onclick = () => host("next"); st.appendChild(n);
 }
 
+/* ---------- Erzähler (Mafia): spricht die Ansagen über die Sprachausgabe des Browsers ---------- */
+let voiceOn = store.get("spieleabend-voice") !== false, narrKey = "";
+function say(text){
+  if (!voiceOn || !window.speechSynthesis || !text) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang));
+  u.voice = vs.find(v => /google|anna|petra|markus|helena/i.test(v.name)) || vs[0] || null;
+  u.lang = "de-DE"; u.rate = 0.92; u.pitch = 0.9;
+  speechSynthesis.speak(u);
+}
+const MAF_CLOSE = { mafia:"Mafia, schließt die Augen. ", doc:"Arzt, schließe die Augen. ", det:"Detektiv, schließe die Augen. " };
+function mafNewsText(){
+  const n = V.news; if (!n) return "";
+  return n.victim ? "Heute Nacht hat es " + n.victim + " erwischt. " + n.victim + " war " + n.victimRole + ". " :
+    n.saved ? "Die Mafia hat zugeschlagen, aber der Arzt war zur Stelle. Niemand ist raus. " : "Es war eine ruhige Nacht. Niemand ist raus. ";
+}
+function mafVerdictText(){
+  const d = V.verdict; if (!d) return "";
+  return d.out ? "Die Stadt hat entschieden: " + d.out + " muss gehen. " + d.out + " war " + d.outRole + ". " : d.tie ? "Gleichstand. Heute muss niemand gehen. " : "Keine Mehrheit. Heute muss niemand gehen. ";
+}
+// Text für den aktuellen Moment; "" = nichts sagen
+function mafNarration(){
+  const eyes = V.nightMode === "eyes", st = V.steps || [], prev = st[st.indexOf(V.step) - 1];
+  const morning = () => (eyes ? (MAF_CLOSE[st[st.length - 1]] || "") + "Es wird Morgen. Alle öffnen die Augen. " : "Es wird Morgen. ") + mafNewsText();
+  switch (V.phase){
+    case "roles": return "Willkommen in der Stadt. Schaut euch heimlich eure Rolle an. Niemand darf mitschauen.";
+    case "night":
+      if (!eyes) return "Die Stadt schläft. Macht jetzt heimlich eure Nachtaufgabe am Handy.";
+      if (V.step === "sleep") return "Die Nacht bricht herein. Alle schließen die Augen.";
+      if (V.step === "mafia") return V.night === 1 ? "Mafia, öffnet die Augen. Schaut euch an, damit ihr wisst, wer zu euch gehört. Einigt euch still auf ein Opfer und tippt es am Handy an."
+                                                  : "Mafia, öffnet die Augen. Wählt still euer Opfer.";
+      if (V.step === "doc") return (MAF_CLOSE[prev] || "") + "Arzt, öffne die Augen. Wen beschützt du heute Nacht?";
+      if (V.step === "det") return (MAF_CLOSE[prev] || "") + "Detektiv, öffne die Augen. Wen willst du überprüfen?";
+      return "";
+    case "morning": return morning();
+    case "day": return "Diskutiert jetzt: Wer gehört zur Mafia?";
+    case "vote": return "Zeit für die Abstimmung. Wer soll die Stadt verlassen?";
+    case "verdict": return mafVerdictText();
+    case "over": return (V.verdict ? mafVerdictText() : V.news ? morning() : "") + (V.winner === "town" ? "Die Stadt gewinnt! Alle Mafiosi sind gefunden." : "Die Mafia gewinnt! Sie hat die Stadt übernommen.");
+  }
+  return "";
+}
+function narrate(){
+  if (V.game !== "mafia"){ narrKey = ""; music.volume = 0.35; return; }
+  music.volume = V.phase === "night" || V.phase === "morning" ? 0.12 : 0.25;   // Musik leiser, damit man den Erzähler versteht
+  const k = [V.code, V.round, V.phase, V.night, V.step].join("|");
+  if (k === narrKey) return;
+  const first = !narrKey; narrKey = k;
+  if (!first || V.phase === "roles") say(mafNarration());   // nach Neuladen mitten im Spiel nicht nachplappern
+}
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
+
 /* ---------- Mafia ---------- */
 function renderMafia(st){
   const ey = el("p", "eyebrow"); ey.append("Mafia · Partie "); ey.appendChild(el("b", null, (V.round + 1) + " / " + V.total));
@@ -901,6 +961,15 @@ function renderMafia(st){
     st.append(countdown(V.endAt), timebar(V.endAt, 45));
     st.appendChild(chips(p => ({ text:p.ready ? " ✓" : " …", done:p.ready })));
     btn("Die Nacht beginnt"); return;
+  }
+  if (V.phase === "night" && V.nightMode === "eyes"){
+    const T = { sleep:["Alle schließen die Augen …", "Die Nacht bricht herein."],
+                mafia:["Mafia, öffnet die Augen", V.night === 1 ? "Erkennt euch, einigt euch still auf ein Opfer und tippt es am Handy an." : "Wählt still euer Opfer am Handy."],
+                doc:["Arzt, öffne die Augen", "Wen beschützt du heute Nacht?"], det:["Detektiv, öffne die Augen", "Wen willst du überprüfen?"] }[V.step] || ["Die Stadt schläft …", ""];
+    st.appendChild(el("p", "huge", T[0])); st.appendChild(el("p", "hq", T[1]));
+    st.append(countdown(V.endAt));
+    st.appendChild(el("p", "muted", "Alle anderen: Augen zu! Nur wer aufgerufen wird, schaut kurz aufs Handy."));
+    btn("Weiter"); return;
   }
   if (V.phase === "night"){
     st.appendChild(el("p", "huge", "Die Stadt schläft …"));

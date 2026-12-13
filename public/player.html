@@ -690,11 +690,29 @@ function mafNews(c){
     c.appendChild(el("p", "result", n.victim ? n.victim + " wurde in der Nacht erwischt und war " + n.victimRole + "." : n.saved ? "Niemand ist raus, der Arzt hat das Opfer gerettet!" : "Heute Nacht wurde niemand erwischt."));
   }
 }
+function mafTargetList(c, me, nameOf){
+  const det = me.role === "det", done = det && me.act;
+  if (done){
+    const last = (me.checks || []).slice(-1)[0];
+    if (last) c.appendChild(el("p", last.mafia ? "err" : "result", last.name + (last.mafia ? " gehört zur Mafia!" : " gehört nicht zur Mafia.")));
+  }
+  const d = el("div", "vote");
+  me.targets.forEach((id, i) => {
+    const b = el("button"); b.type = "button"; b.append(el("b", null, LETTER(i)), nameOf(id));
+    if (me.mates){ const who = me.mates.filter(m => m.pick === nameOf(id)).map(m => m.name); if (who.length) b.append(" · gewählt von " + who.join(", ")); }
+    b.setAttribute("aria-pressed", me.act === id); b.disabled = !!done;
+    b.onclick = () => act("mafAct", { id }); d.appendChild(b);
+  });
+  c.appendChild(d);
+  if (me.mates && me.mates.some(m => m.alive)) c.appendChild(el("p", "secret", "Ihr müsst euch einig sein. Sonst entscheidet am Ende der Zufall unter euren Zielen."));
+  if (me.role === "doc") c.appendChild(el("p", "secret", "Du darfst nicht zweimal hintereinander dieselbe Person beschützen."));
+  if (det && !done) c.appendChild(el("p", "secret", "Eine Überprüfung pro Nacht, das Ergebnis siehst nur du."));
+}
 function renderMafia(c){
   const me = V.mine || {}, k = [V.code, V.round, V.phase, V.night].join("|");
   if (k !== mafKey){ mafKey = k; mafOpen = false; clearTimeout(mafHideT); }
   const nameOf = id => (V.prog.find(p => p.id === id) || {}).name || "?";
-  const clock = total => { if (V.endAt){ const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, total)); c.appendChild(l); } };
+  const clock = total => { if (V.endAt){ const l = el("div", "clockline"); l.append(countdown(V.endAt)); if (total) l.append(timebar(V.endAt, total)); c.appendChild(l); } };
   c.appendChild(el("p", "eyebrow", "Mafia · Partie " + (V.round + 1) + " / " + V.total + (V.night && V.phase !== "roles" ? " · " + (V.phase === "night" ? "Nacht " : "Tag ") + V.night : "")));
   if (!me.role){
     c.appendChild(el("p", "q", "Du bist gerade erst dazugekommen."));
@@ -733,12 +751,27 @@ function renderMafia(c){
     }
     card.onclick = mafToggle; c.appendChild(card);
   };
-  const readyBtn = (on, off) => { const b = el("button", "big full", me.ready ? on : off); b.setAttribute("aria-pressed", !!me.ready); b.onclick = () => { buzzFeel(); act("mafReady"); }; c.appendChild(b); };
+  const readyBtn = (on, off) => { const b = el("button", "big full", me.ready ? on : off); b.setAttribute("aria-pressed", !!me.ready); b.onclick = () => act("mafReady"); c.appendChild(b); };
 
   if (V.phase === "roles"){
     roleCard(); clock(45);
     readyBtn("Bereit ✓", "Gesehen, bereit!");
     c.appendChild(el("p", "secret", "Wenn alle bereit sind, beginnt die erste Nacht."));
+    return;
+  }
+  if (V.phase === "night" && V.nightMode === "eyes"){
+    // Augen zu: nur die aufgerufene Rolle sieht ihre Aufgabe, alle anderen einen dunklen Bildschirm
+    if (!me.myStep){
+      const card = el("div", "spycard"); card.append(el("span", "pl", "Augen zu!"), "Du wirst aufgerufen, wenn du dran bist.");
+      c.appendChild(card);
+      return;
+    }
+    clock(0);
+    const box = el("div", "spycard open" + (me.role === "mafia" ? " spy" : ""));
+    box.append(el("small", null, "Du bist " + me.roleName), el("span", "pl", MAF_TASK[me.role]));
+    c.appendChild(box);
+    mafTargetList(c, me, nameOf);
+    c.appendChild(el("p", "secret", "Danach wieder Augen zu, der Erzähler ruft die Nächsten auf."));
     return;
   }
   if (V.phase === "night"){
@@ -753,22 +786,7 @@ function renderMafia(c){
     const box = el("div", "spycard open" + (me.role === "mafia" ? " spy" : ""));
     box.append(el("small", null, "Du bist " + me.roleName), el("span", "pl", MAF_TASK[me.role]));
     c.appendChild(box);
-    const det = me.role === "det", done = det && me.act;
-    if (done){
-      const last = (me.checks || []).slice(-1)[0];
-      if (last) c.appendChild(el("p", last.mafia ? "err" : "result", last.name + (last.mafia ? " gehört zur Mafia!" : " gehört nicht zur Mafia.")));
-    }
-    const d = el("div", "vote");
-    me.targets.forEach((id, i) => {
-      const b = el("button"); b.type = "button"; b.append(el("b", null, LETTER(i)), nameOf(id));
-      if (me.mates){ const who = me.mates.filter(m => m.pick === nameOf(id)).map(m => m.name); if (who.length) b.append(" · gewählt von " + who.join(", ")); }
-      b.setAttribute("aria-pressed", me.act === id); b.disabled = !!done;
-      b.onclick = () => { buzzFeel(); act("mafAct", { id }); }; d.appendChild(b);
-    });
-    c.appendChild(d);
-    if (me.mates && me.mates.some(m => m.alive)) c.appendChild(el("p", "secret", "Ihr müsst euch einig sein. Sonst entscheidet am Ende der Zufall unter euren Zielen."));
-    if (me.role === "doc") c.appendChild(el("p", "secret", "Du darfst nicht zweimal hintereinander dieselbe Person beschützen."));
-    if (det && !done) c.appendChild(el("p", "secret", "Eine Überprüfung pro Nacht, das Ergebnis siehst nur du."));
+    mafTargetList(c, me, nameOf);
     const h = el("button", "btn full", "Verdecken"); h.onclick = mafToggle; c.appendChild(h);
     return;
   }
@@ -792,10 +810,10 @@ function renderMafia(c){
     const d = el("div", "vote");
     V.prog.filter(p => p.inGame && p.alive && p.id !== V.you.id).forEach((p, i) => {
       const b = el("button"); b.type = "button"; b.append(el("b", null, LETTER(i)), p.name); b.setAttribute("aria-pressed", me.vote === p.id);
-      b.onclick = () => { buzzFeel(); act("mafVote", { id:p.id }); }; d.appendChild(b);
+      b.onclick = () => act("mafVote", { id:p.id }); d.appendChild(b);
     });
     const s = el("button"); s.type = "button"; s.append(el("b", null, "–"), "Niemanden"); s.setAttribute("aria-pressed", me.vote === "skip");
-    s.onclick = () => { buzzFeel(); act("mafVote", { id:"skip" }); }; d.appendChild(s);
+    s.onclick = () => act("mafVote", { id:"skip" }); d.appendChild(s);
     c.appendChild(d);
     const left = V.prog.filter(p => p.inGame && p.alive && !p.voted).length;
     c.appendChild(el("p", "secret", left ? "Noch " + left + " am Überlegen …" : "Alle haben abgestimmt!"));
