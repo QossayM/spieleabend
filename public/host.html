@@ -1168,8 +1168,9 @@ function mafPlan(){
         prog:(V.prog || []).map(p => p.name === news.victim ? { ...p, alive:false } : p) }));
       break;
     case "morning": add({ phase:"day", step:null }); add({ phase:"vote", step:null }); break;
-    case "day": add({ phase:"vote", step:null });
-      (V.prog || []).filter(p => p.inGame && p.alive).forEach(p => add({ phase:"verdict", step:null, verdict:{ out:p.name } })); break;
+    case "day": add({ phase:"vote", step:null });   // vom Urteil nur der Anfang: die Rolle kennt noch keiner
+      (V.prog || []).filter(p => p.inGame && p.alive).forEach(p => { const t = mafNarration({ ...V, phase:"verdict", step:null, verdict:{ out:p.name } });
+        const c = t && chunks(t)[0]; if (c) out.push(c.t); }); break;
     case "vote": if (pv.verdict) add({ phase:"verdict", step:null, verdict:pv.verdict });
       nightSteps(V.night + 1); break;
     case "verdict": nightSteps(V.night + 1); break;

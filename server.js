@@ -1211,6 +1211,14 @@ function voiceCheck(){                                   // Hosts Bescheid geben
   const on = voiceOnline();
   if (on !== voice.online){ voice.online = on; for (const r of rooms.values()) broadcast(r);
     if (!on) for (const j of voice.jobs.values()) j.fail(new Error("Mac-Stimme nicht verbunden")); }
+  if (voiceRequeue(j => Date.now() - j.sent > 60000)) voiceHandOut();   // Notbremse: nach 1 Minute ohne Antwort neu vergeben
+}
+// Die Leitung zum Mac reißt ab und zu kurz ab (WLAN, TLS). Ein Satz, dessen Auftrag oder Antwort dabei verloren ging,
+// würde sonst ewig als „in Arbeit“ gelten und die Ansage hinge. Solche Sätze kommen wieder vorn in die Warteschlange.
+function voiceRequeue(lost){
+  const js = [...voice.jobs.values()].filter(j => j.sent && lost(j));
+  for (const j of js.reverse()){ j.sent = 0; (j.urgent ? voice.urgent : voice.normal).unshift(j); }
+  return js.length;
 }
 setInterval(voiceCheck, 5000);
 function ttsKeep(text, buf){
@@ -1220,14 +1228,14 @@ function ttsKeep(text, buf){
 function voiceHandOut(){                                 // wartendem Mac den nächsten Satz geben: Dringendes zuerst
   while (voice.waiting.length && (voice.urgent.length || voice.normal.length)){
     const w = voice.waiting[0], jobs = [];
-    const max = 1;   // immer nur ein Satz: so kommt Dringendes nie hinter einem ganzen Stapel zu stehen
-    while (voice.urgent.length && !jobs.length){ const j = voice.urgent.shift(); if (voice.jobs.has(j.id)) jobs.push(j); }
-    while (!jobs.length || (jobs.length < max && !jobs.some(j => j.urgent))){
-      const j = voice.normal.shift(); if (!j) break; if (voice.jobs.has(j.id)) jobs.push(j);
-    }
+    // Mehrere Sätze auf einmal: der Mac rechnet sie gemeinsam fast doppelt so schnell.
+    // Dringendes (die Ansage, die gerade läuft) bis zu 4 und nie mit Vorbestelltem gemischt, Vorbestelltes nur 2,
+    // damit Dringendes nie lange hinter einem Stapel warten muss.
+    while (voice.urgent.length && jobs.length < Math.min(w.n, 4)){ const j = voice.urgent.shift(); if (voice.jobs.has(j.id)) jobs.push(j); }
+    while (!jobs.some(j => j.urgent) && jobs.length < Math.min(w.n, 2)){ const j = voice.normal.shift(); if (!j) break; if (voice.jobs.has(j.id)) jobs.push(j); }
     if (!jobs.length) continue;
     voice.waiting.shift(); clearTimeout(w.to); voice.lastSeen = Date.now();
-    for (const j of jobs) j.sent = voice.lastSeen;
+    for (const j of jobs){ j.sent = voice.lastSeen; j.by = w.by; }
     json(w.res, 200, { jobs:jobs.map(j => ({ id:j.id, text:j.text })) });
   }
 }
@@ -1266,7 +1274,10 @@ function voiceRoute(req, res, url){
     voice.tag = tag; ttsCache.clear(); ttsBytes = 0; for (const r of rooms.values()) broadcast(r);
   }
   if (req.method === "GET" && url.pathname === "/voice/next"){
-    const w = { res, n:Math.max(1, Math.min(6, Number(url.searchParams.get("n")) || 1)), to:setTimeout(() => { voice.waiting.splice(voice.waiting.indexOf(w), 1); voice.lastSeen = Date.now(); res.writeHead(204); res.end(); }, 25000) };
+    // Der Mac fragt erst wieder, wenn er alles Bisherige abgeliefert hat: was er noch „hat“, ist unterwegs verloren gegangen
+    const by = String(url.searchParams.get("w") || "").slice(0, 40);
+    voiceRequeue(j => j.by === by);
+    const w = { res, by, n:Math.max(1, Math.min(6, Number(url.searchParams.get("n")) || 1)), to:setTimeout(() => { voice.waiting.splice(voice.waiting.indexOf(w), 1); voice.lastSeen = Date.now(); res.writeHead(204); res.end(); }, 25000) };
     req.on("close", () => { const i = voice.waiting.indexOf(w); if (i < 0) return;   // Mac plötzlich weg: gilt nach 10 s als getrennt,
       clearTimeout(w.to); voice.waiting.splice(i, 1); voice.lastSeen = Math.min(voice.lastSeen, Date.now() - 50000); });   // außer er meldet sich gleich wieder
     voice.waiting.push(w); voiceCheck(); voiceHandOut(); return;

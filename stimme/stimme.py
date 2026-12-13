@@ -119,17 +119,31 @@ def call(url, data=None, ctype=None, timeout=40):
         return r.status, r.read()
 
 
+def deliver(url, data):
+    """Fertigen Satz abliefern. Die Leitung reißt ab und zu kurz ab: dann gleich nochmal versuchen."""
+    for i in range(4):
+        try:
+            return call(url, data, "audio/wav", timeout=60)
+        except urllib.error.HTTPError:
+            raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
+            if i == 3:
+                raise
+            time.sleep(0.5 * (i + 1))
+
+
 def run(cfg):
     if not cfg["key"]:
         sys.exit(f"Kein Schlüssel eingetragen ({CONFIG}).")
     sp = Sprecher(cfg["stimme"])
-    q = "key=" + urllib.parse.quote(cfg["key"]) + "&v=" + sp.tag   # v: Server merkt, wenn die Stimme wechselt
+    # v: Server merkt, wenn die Stimme wechselt. w: dieses Programm (der Server gibt Verlorenes so neu aus)
+    q = "key=" + urllib.parse.quote(cfg["key"]) + "&v=" + sp.tag + "&w=" + os.urandom(4).hex()
     base = cfg["server"]
     log(f"Verbinde mit {base} …")
     connected, pause = False, 2
     while True:
         try:
-            status, body = call(f"{base}/voice/next?{q}&n=6", timeout=45)
+            status, body = call(f"{base}/voice/next?{q}&n=4", timeout=45)
             if not connected:
                 log("✅ Verbunden! Der Fernseher spricht jetzt mit dieser Stimme. (Fenster offen lassen, Beenden mit Ctrl+C)")
                 connected, pause = True, 2
@@ -146,7 +160,7 @@ def run(cfg):
                 continue
             took = time.time() - t0
             for j, (data, hit) in zip(jobs, results):
-                call(f"{base}/voice/done?{q}&id={j['id']}", data, "audio/wav", timeout=60)
+                deliver(f"{base}/voice/done?{q}&id={j['id']}", data)
                 log(("💾 " if hit else "🎙  ") + j["text"][:70])
             if not all(hit for _, hit in results):
                 log(f"   ({len(jobs)} Satz/Sätze in {took:.1f}s)")
