@@ -1022,7 +1022,7 @@ function view(r, me, host){
     teams:[...Array(r.teamCount).keys()].map(t => ({ name:r.teamNames[t], members:membersOf(r,t).map(p => ({ id:p.id, name:p.name, online:p.conns > 0 })) })),
     game:g ? g.kind : null, lastResult:r.lastResult, schCats:SCH_CATS,
     ai: host ? { ...AI.status(), enabled:r.ai !== false, mod:r.mod !== false } : undefined,
-    voice: host ? voiceOnline() : undefined   // Mac-Stimme verbunden?
+    voice: host ? (voiceOnline() ? voice.tag || true : false) : undefined   // Mac-Stimme verbunden? (welche Stimme)
   };
   if (!g) return v;
   v.phase = g.phase; v.endAt = g.endAt || null; v.ranking = g.ranking || null; v.comment = g.comment || "";
@@ -1165,7 +1165,7 @@ setInterval(() => {
    Der Mac holt sich Sätze über /voice/next ab (lange Anfrage) und liefert die WAV über /voice/done zurück.
    Geschützt mit VOICE_KEY. Gleiche Sätze werden nur einmal erzeugt und hier zwischengespeichert. */
 const VOICE_KEY = String(process.env.VOICE_KEY || "").trim();
-const voice = { lastSeen:0, waiting:[], urgent:[], normal:[], jobs:new Map(), online:false };
+const voice = { lastSeen:0, waiting:[], urgent:[], normal:[], jobs:new Map(), online:false, tag:"" };   // tag = welche Stimme der Mac gerade spricht
 const ttsCache = new Map(); let ttsBytes = 0;
 const voiceOnline = () => !!VOICE_KEY && (voice.waiting.length > 0 || Date.now() - voice.lastSeen < 60000);
 function voiceCheck(){                                   // Hosts Bescheid geben, wenn der Mac kommt oder geht
@@ -1201,7 +1201,7 @@ function ttsAudio(text, urgent){
   j.p = new Promise((ok, fail) => {
     const to = setTimeout(() => j.fail(new Error("Mac-Stimme zu langsam")), 120000);
     const end = () => { clearTimeout(to); voice.jobs.delete(j.id); for (const q of [voice.urgent, voice.normal]){ const i = q.indexOf(j); if (i >= 0) q.splice(i, 1); } };
-    j.done = buf => { end(); ttsKeep(text, buf); ok(buf); };
+    j.done = (buf, keep) => { end(); if (keep) ttsKeep(text, buf); ok(buf); };
     j.fail = e => { end(); fail(e); };
   });
   voice.jobs.set(j.id, j); (urgent ? voice.urgent : voice.normal).push(j); voiceHandOut();
@@ -1215,6 +1215,10 @@ function rawBody(req, max){
 function voiceRoute(req, res, url){
   if (!VOICE_KEY || url.searchParams.get("key") !== VOICE_KEY){ res.writeHead(403, { "Content-Type":"text/plain; charset=utf-8" }); return res.end(VOICE_KEY ? "Falscher Schlüssel" : "VOICE_KEY ist auf dem Server nicht gesetzt"); }
   voice.lastSeen = Date.now();
+  const tag = String(url.searchParams.get("v") || "").slice(0, 40);
+  if (req.method === "GET" && url.pathname === "/voice/next" && tag !== voice.tag){   // andere Stimme: alte Aufnahmen weg, Hosts holen neu
+    voice.tag = tag; ttsCache.clear(); ttsBytes = 0; for (const r of rooms.values()) broadcast(r);
+  }
   if (req.method === "GET" && url.pathname === "/voice/next"){
     const w = { res, n:Math.max(1, Math.min(6, Number(url.searchParams.get("n")) || 1)), to:setTimeout(() => { voice.waiting.splice(voice.waiting.indexOf(w), 1); voice.lastSeen = Date.now(); res.writeHead(204); res.end(); }, 25000) };
     req.on("close", () => { const i = voice.waiting.indexOf(w); if (i < 0) return;   // Mac plötzlich weg: gilt nach 10 s als getrennt,
@@ -1224,7 +1228,7 @@ function voiceRoute(req, res, url){
   const j = voice.jobs.get(url.searchParams.get("id") || "");
   if (req.method === "POST" && url.pathname === "/voice/done"){
     return rawBody(req, 8e6).then(buf => {
-      if (j && buf.slice(0, 4).toString() === "RIFF") j.done(buf); else if (j) j.fail(new Error("keine WAV vom Mac"));
+      if (j && buf.slice(0, 4).toString() === "RIFF") j.done(buf, tag === voice.tag); else if (j) j.fail(new Error("keine WAV vom Mac"));
       res.writeHead(204); res.end();
     }, () => { res.writeHead(413); res.end(); });
   }

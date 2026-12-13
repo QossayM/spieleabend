@@ -895,7 +895,7 @@ function renderSpy(st){
    Ist der Mac nicht verbunden, springt die beste deutsche Browserstimme ein. Ansagen werden in Sätze zerlegt:
    der erste kommt schnell, die nächsten entstehen, während er läuft. <short pause>/<long pause> = Pause, andere <…> fallen weg.
    Mehrere Varianten pro Ansage, damit es nicht jede Nacht gleich klingt. */
-let voiceOn = store.get("spieleabend-voice") !== false, narrKey = "", narrAudio = null, narrSeq = 0, narrStop = null, ttsBroken = false, prefetched = "";
+let voiceOn = store.get("spieleabend-voice") !== false, narrKey = "", narrAudio = null, narrSeq = 0, narrStop = null, ttsBroken = false, prefetched = "", voiceSeen = false, voiceTag = "";
 const ttsBlobs = new Map();
 const pickV = (list, seed) => { let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);   // gut gemischt, damit Varianten wirklich wechseln
   h = Math.imul(h ^ (h >>> 15), 2246822507); h ^= h >>> 13; return list[(h >>> 0) % list.length]; };
@@ -926,7 +926,7 @@ function chunks(text){
 // Satz vom Server holen (und merken). null = KI-Stimme gerade nicht da.
 function ttsFetch(text){
   if (!H || !V.voice) return Promise.resolve(null);
-  if (!ttsBlobs.has(text)) ttsBlobs.set(text, fetch("/tts?" + new URLSearchParams({ room:H.room, host:H.hostToken, t:text, now:1 }))
+  if (!ttsBlobs.has(text)) ttsBlobs.set(text, fetch("/tts?" + new URLSearchParams({ room:H.room, host:H.hostToken, t:text, now:1, v:voiceTag }))
     .then(r => r.ok ? r.blob() : r.text().then(m => { throw new Error(m); }))
     .then(b => URL.createObjectURL(b))
     .catch(e => { ttsBlobs.delete(text); console.warn("KI-Stimme:", e.message); return null; }));
@@ -1104,6 +1104,10 @@ function prefetchAll(){
   ttsPrefetch([...set]);
 }
 function narrate(){
+  if (V.voice !== voiceSeen){                    // Mac kam, ging oder spricht jetzt eine andere Stimme
+    if (V.voice && V.voice !== true && V.voice !== voiceTag){ ttsBlobs.forEach(p => p.then(u => u && URL.revokeObjectURL(u))); ttsBlobs.clear(); voiceTag = V.voice; }
+    voiceSeen = V.voice; prefetched = "";        // nach Wiederverbinden alles neu bestellen (geht schnell, der Mac hat es gespeichert)
+  }
   if (V.voice && voiceOn && prefetched !== V.code){ prefetched = V.code; prefetchAll(); }
   if (V.game !== "mafia"){ narrKey = ""; music.volume = 0.35; return; }
   music.volume = V.phase === "night" || V.phase === "morning" ? 0.12 : 0.25;   // Musik leiser, damit man den Erzähler versteht

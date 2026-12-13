@@ -123,7 +123,7 @@ def run(cfg):
     if not cfg["key"]:
         sys.exit(f"Kein Schlüssel eingetragen ({CONFIG}).")
     sp = Sprecher(cfg["stimme"])
-    q = "key=" + urllib.parse.quote(cfg["key"])
+    q = "key=" + urllib.parse.quote(cfg["key"]) + "&v=" + sp.tag   # v: Server merkt, wenn die Stimme wechselt
     base = cfg["server"]
     log(f"Verbinde mit {base} …")
     connected, pause = False, 2
