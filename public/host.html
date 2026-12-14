@@ -83,6 +83,12 @@ body{padding:18px 28px 24px;min-height:100dvh;display:flex;flex-direction:column
 .gt-body .opt.wide,.gt-note{grid-column:1/-1}
 .gt-note{margin:0;color:var(--muted);font-size:15px;line-height:1.45;max-width:75ch}
 .gtile.opening .gt-body{animation:gtopen .28s var(--press) both}
+.gtile.locked .gt-head{opacity:.45;filter:grayscale(.7)}
+.narr-setup{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px 18px 18px;border-top:2px dashed var(--line)}
+.narr-setup p{margin:0}
+.narr-setup .small{font-size:.8em}
+.narr-bar{width:100%;max-width:420px;height:12px;border-radius:99px;background:var(--line);overflow:hidden}
+.narr-bar div{height:100%;width:0;background:var(--gc);transition:width .3s}
 @keyframes gtopen{from{opacity:0;transform:translateY(-6px)}}
 @media (max-width:1100px){ .games{grid-template-columns:1fr} }
 @media (max-width:560px){ .gt-head{flex-direction:column;align-items:stretch} .gt-go{width:100%} }
@@ -423,7 +429,9 @@ function gameTile(key, o){
   tog.append(top, el("span", "gt-tag", o.tag), el("span", "gt-sum", o.summary), el("span", "gt-chev", open ? "Einstellungen schließen" : "Einstellungen"));
   tog.onclick = () => { openGame = open ? null : key; justOpened = openGame; store.set("spieleabend-open", openGame); render(); };
   const go = el("button", "big gt-go", "Starten"); go.style.setProperty("--c", o.color); go.onclick = o.start;
+  if (o.locked){ t.classList.add("locked"); go.disabled = true; go.title = "Erst den Erzähler einrichten"; }
   head.append(tog, go); t.appendChild(head);
+  if (o.locked) t.appendChild(o.locked);
   if (open){ const body = el("div", "gt-body"); body.id = "gt-" + key; o.settings(body); t.appendChild(body); }
   return t;
 }
@@ -541,6 +549,7 @@ function renderLobby(st){
       note(box, "Jeder sieht am Handy den geheimen Ort und seine Rolle, nur der Spion nicht. Ihr stellt euch reihum laut Fragen, danach wird abgestimmt. Spion entlarvt: alle anderen +2, wer auf ihn getippt hat +1 extra. Unerkannt: Spion +4. Der Spion darf jederzeit den Ort raten: richtig +4, falsch bekommen alle anderen +2. Wird er entlarvt, hat er eine letzte Chance auf den Ort (+3).");
     } }));
   gs.appendChild(gameTile("mafia", { title:"Mafia", tag:"Geheime Rollen: Die Mafia schlägt nachts zu, tagsüber sucht die Stadt die Täter.", color:"var(--mime)", need:"ab 4 Personen",
+    locked:narratorReady() ? null : narratorSetup(),
     summary:[opts.mafia.night === "eyes" ? "Augen zu mit Erzähler" : "Alles am Handy", opts.mafia.extra.length ? "mit " + opts.mafia.extra.map(k => MAF_EXTRA[k]).join(", ") : "ohne Sonderrollen", opts.mafia.rounds + (opts.mafia.rounds === 1 ? " Partie" : " Partien"), opts.mafia.time / 60 + " Min. Diskussion"].join(" · "),
     start:() => host("start", { game:"mafia", opts:opts.mafia }),
     settings:box => {
@@ -551,10 +560,26 @@ function renderLobby(st){
       Object.keys(MAF_EXTRA).forEach(k => { const on = opts.mafia.extra.includes(k), bt = el("button", null, MAF_EXTRA[k]); bt.setAttribute("aria-pressed", on);
         bt.onclick = () => { const s2 = new Set(opts.mafia.extra); on ? s2.delete(k) : s2.add(k); opts.mafia.extra = Object.keys(MAF_EXTRA).filter(x => s2.has(x)); saveOpts(); render(); }; xs.appendChild(bt); });
       box.append(opt("Sonderrollen", xs));
-      note(box, (opts.mafia.night === "eyes" ? "Augen zu: Der Fernseher spricht als Erzähler. Nachts schließen alle die Augen, aufgerufen werden nacheinander Mafia, Arzt und Detektiv, nur sie schauen dann kurz aufs Handy. Ton am Fernseher anlassen! " + (V.voice ? "Die KI-Stimme vom Mac ist verbunden. " : "Für die KI-Stimme auf dem Mac die App „Spieleabend“ öffnen, sonst spricht die Browserstimme. ") : "Alles am Handy: Nachts machen alle gleichzeitig heimlich ihre Aufgabe am Handy, gut auch für Videoanrufe. ") + "Rollen geheim am Handy: Mafia (1 bis 4, je nach Anzahl), Detektiv (ab 5 Personen) prüft nachts eine Person, Arzt beschützt nachts eine, alle anderen sind Bürger. Sonderrollen, wenn eingeschaltet: Pate (Mafia-Boss ab 6 Personen, der Detektiv hält ihn für unschuldig), Narr (gewinnt allein, wenn die Stadt ihn rauswählt), Bürgermeister (kann sich tagsüber zeigen, dann zählt seine Stimme doppelt), Rächer (ab 8 Personen, eine Kugel pro Partie). Ab 7 Personen bleibt immer mindestens ein normaler Bürger. Tagsüber wird diskutiert und abgestimmt. Die Stadt gewinnt, wenn alle Mafiosi raus sind, die Mafia, sobald sie gleich viele sind wie der Rest. Gewinnerseite +2, wer dabei noch lebt +1.");
+      note(box, (opts.mafia.night === "eyes" ? "Augen zu: Der Fernseher spricht als Erzähler. Nachts schließen alle die Augen, aufgerufen werden nacheinander Mafia, Arzt und Detektiv, nur sie schauen dann kurz aufs Handy. Ton am Fernseher anlassen! " + (V.voice ? "Die KI-Stimme vom Mac ist verbunden. " : pocket.state === "ready" ? "Der Erzähler läuft hier im Browser. " : "") : "Alles am Handy: Nachts machen alle gleichzeitig heimlich ihre Aufgabe am Handy, gut auch für Videoanrufe. ") + "Rollen geheim am Handy: Mafia (1 bis 4, je nach Anzahl), Detektiv (ab 5 Personen) prüft nachts eine Person, Arzt beschützt nachts eine, alle anderen sind Bürger. Sonderrollen, wenn eingeschaltet: Pate (Mafia-Boss ab 6 Personen, der Detektiv hält ihn für unschuldig), Narr (gewinnt allein, wenn die Stadt ihn rauswählt), Bürgermeister (kann sich tagsüber zeigen, dann zählt seine Stimme doppelt), Rächer (ab 8 Personen, eine Kugel pro Partie). Ab 7 Personen bleibt immer mindestens ein normaler Bürger. Tagsüber wird diskutiert und abgestimmt. Die Stadt gewinnt, wenn alle Mafiosi raus sind, die Mafia, sobald sie gleich viele sind wie der Rest. Gewinnerseite +2, wer dabei noch lebt +1.");
     } }));
   side.appendChild(gs);
   L.appendChild(side); st.appendChild(L);
+}
+
+// Mafia braucht den Erzähler: einmal pro Gerät einrichten (lädt die Stimme in den Browser), dann ist Mafia frei
+function narratorSetup(){
+  const b = el("div", "narr-setup");
+  if (pocket.state === "loading"){
+    b.append(el("p", null, "Der Erzähler wird eingerichtet. Das passiert nur einmal auf diesem Gerät."));
+    const bar = el("div", "narr-bar"), fill = el("div"); fill.id = "pocket-bar"; fill.style.width = Math.round(pocket.progress * 100) + "%"; bar.appendChild(fill);
+    const pct = el("span", "muted", Math.round(pocket.progress * 100) + " %"); pct.id = "pocket-pct";
+    b.append(bar, pct);
+    return b;
+  }
+  b.append(el("p", null, pocket.state === "error" ? "Einrichten hat nicht geklappt: " + pocket.err : "Mafia braucht den Erzähler. Einmal einrichten, dann läuft er auf diesem Gerät immer, auch ohne Internet-Dienste."));
+  const go = el("button", "btn", pocket.state === "error" ? "Nochmal versuchen" : "Erzähler einrichten (einmalig, ca. 125 MB)"); go.onclick = pocketStart;
+  b.append(go, el("p", "muted small", "Stimme: Sätze ohne Namen fertig aufgenommen, Namen erzeugt dein Browser mit Pocket TTS von Kyutai (CC BY 4.0)."));
+  return b;
 }
 
 /* ---------- Schätz-Duell ---------- */
@@ -932,21 +957,36 @@ function browserSay(text){
 // der Fernseher vorab (mafPlan, mit der Vorschau vom Server), damit auch sie sofort da sind.
 const GAP = 220, GAP_BR = 380;
 const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-function chunks(text){
+// local = ohne Mac (Erzähler im Browser): Die lange Kunstpause trennt („Und Bea war“ … „Bürgerin!“), und Sätze mit
+// und ohne Namen kommen in getrennte Stücke. So kommt alles ohne Namen fertig aufgenommen mit der echten Stimme „h“,
+// nur die Stücke mit Namen erzeugt der Browser.
+const GAP_CUT = 520;
+function chunks(text, local){
   const names = (V.prog || []).map(p => p.name).filter(n => n && n.length > 1);
   const nameRe = names.length ? new RegExp("(^|[^\\p{L}])(" + names.map(escRe).join("|") + ")(?=$|[^\\p{L}])", "u") : null;
-  const out = []; let pause = 0;
+  const out = []; let pause = 0, seg = 0;
   // Marken: <reveal> = Opfer/Urteil (Stufe 1), <reveal2> = Schuss des Rächers (2), <revealwin> = Sieger (3)
-  text = String(text).replace(/\.?\s*<(short|long) pause>\s*/g, "… ").replace(/<reveal2>/g, "\u0002").replace(/<revealwin>/g, "\u0003").replace(/<reveal>/g, "\u0001");
+  text = String(text).replace(/\.?\s*<(short|long) pause>\s*/g, (m, k) => local && k === "long" ? " \u0004 " : "… ")
+    .replace(/<reveal2>/g, "\u0002").replace(/<revealwin>/g, "\u0003").replace(/<reveal>/g, "\u0001");
   for (const part of text.split(/(<br>)/)){
     if (part === "<br>"){ pause = Math.max(pause, GAP_BR); continue; }
-    let cur = null;
-    for (const s of plain(part).match(/[^.!?…]+[.!?…]*/g) || []){
-      const t = s.trim(); if (!/[a-zäöüß0-9]/i.test(t)) continue;
-      const nm = !!(nameRe && nameRe.test(t));
-      if (cur && cur.t.length + t.length < 125){ cur.t += " " + t; cur.name = cur.name || nm; continue; }
-      cur = { t, pause, name:nm }; out.push(cur); pause = 0;
-    }
+    part.split("\u0004").forEach((piece, k) => {
+      if (k) pause = Math.max(pause, GAP_CUT);
+      let cur = null; seg++;
+      for (const s of plain(piece).match(/[^.!?…]+[.!?…]*/g) || []){
+        const t = s.trim(); if (!/[a-zäöüß0-9]/i.test(t)) continue;
+        const nm = !!(nameRe && nameRe.test(t));
+        if (cur && (!local || cur.name === nm) && cur.t.length + t.length < 125){ cur.t += " " + t; cur.name = cur.name || nm; continue; }
+        cur = { t, pause, name:nm, seg }; out.push(cur); pause = 0;
+      }
+    });
+  }
+  // Ganz kurze Stücke mit Namen spricht das Modell im Browser schlecht: mit dem Satz davor (sonst danach) zusammen
+  if (local) for (let i = 0; i < out.length; i++){
+    const c = out[i]; if (!c.name || c.t.split(/\s+/).length >= 5) continue;
+    const p = out[i - 1], n = out[i + 1];
+    if (p && p.seg === c.seg){ p.t += " " + c.t; p.name = true; out.splice(i--, 1); }
+    else if (n && n.seg === c.seg){ c.t += " " + n.t; out.splice(i + 1, 1); i--; }
   }
   for (const c of out){ const at = []; let m;                // Marke: hier sagt der Erzähler, was passiert ist
     while ((m = /[\u0001-\u0003]/.exec(c.t))){ at.push({ i:m.index, s:m[0].charCodeAt(0) }); c.t = (c.t.slice(0, m.index) + c.t.slice(m.index + 1)).trim(); }
@@ -985,6 +1025,47 @@ function ttsFetch(text){
     .catch(e => { ttsBlobs.delete(text); console.warn("KI-Stimme:", e && e.message); return null; }));
   return ttsBlobs.get(text);
 }
+/* Erzähler ohne Mac: Sätze ohne Namen sind fertig aufgenommen (Stimme „h“, /pack/), Sätze mit Namen erzeugt der Browser
+   mit Pocket TTS (Kyutai, CC BY 4.0) nach dem Vorbild „h“. Einmal einrichten lädt das Modell (~125 MB) in den Browser. */
+const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
+let pocket = { state:"none", progress:0, err:"" }, packIds = null;   // state: none | loading | ready | error
+const packId = t => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57;              // cyrb53, gleich wie beim Erzeugen der Aufnahmen
+  for (let i = 0; i < t.length; i++){ const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
+fetch("/pack/index.json").then(r => r.ok ? r.json() : []).then(ids => packIds = new Set(ids)).catch(() => packIds = new Set());
+const localVoice = () => !V.voice && pocket.state === "ready";            // ohne Mac, Browser-Erzähler bereit
+const narratorReady = () => !!V.voice || pocket.state === "ready";
+const loadScript = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok;
+  s.onerror = () => no(new Error("Konnte " + src.split("/").pop() + " nicht laden")); document.head.appendChild(s); });
+async function pocketStart(){
+  if (pocket.state === "loading" || pocket.state === "ready") return;
+  const draw = () => { if (V) render(); };
+  pocket = { state:"loading", progress:0, err:"" }; draw();
+  try {
+    if (!window.ort) await loadScript(ORT_URL + "ort.wasm.min.js");
+    ort.env.wasm.wasmPaths = ORT_URL; ort.env.wasm.proxy = true;          // rechnet im Hintergrund, die Seite bleibt flüssig
+    if (!window.PocketTTS){ await loadScript("/pocket/spm.js"); await loadScript("/pocket/pocket.js"); }
+    await PocketTTS.load(p => { pocket.progress = p; const b = document.getElementById("pocket-bar"); if (b) b.style.width = Math.round(p * 100) + "%";
+      const l = document.getElementById("pocket-pct"); if (l) l.textContent = Math.round(p * 100) + " %"; });
+    pocket.state = "ready"; store.set("spieleabend-pocket", true);
+  } catch(e){ pocket = { state:"error", progress:0, err:String(e && e.message || e) }; console.warn("Erzähler:", e); }
+  draw();
+}
+if (store.get("spieleabend-pocket")) setTimeout(pocketStart, 500);         // schon eingerichtet: still im Hintergrund bereit machen
+// Ein Stück ohne Mac: fertige Aufnahme, sonst im Browser erzeugen
+function localFetch(text, urgent){
+  if (!audioCtx()) return Promise.resolve(null);
+  const id = packId(text), key = "L:" + text;
+  if (urgent && ttsBlobs.has(key) && window.PocketTTS) PocketTTS.hurry(text);   // vorbestellt, jetzt gebraucht: vorziehen
+  if (!ttsBlobs.has(key)) ttsBlobs.set(key, (packIds && packIds.has(id)
+      ? fetch("/pack/" + id + ".mp3").then(r => { if (!r.ok) throw new Error("Aufnahme fehlt"); return r.arrayBuffer(); }).then(ab => new Promise((ok, no) => actx.decodeAudioData(ab, ok, no)))
+      : PocketTTS.speak(text, urgent).then(a => { const b = actx.createBuffer(1, a.length, PocketTTS.SAMPLE_RATE); b.copyToChannel(a, 0); return b; }))
+    .then(prepare)
+    .catch(e => { ttsBlobs.delete(key); console.warn("Erzähler:", e && e.message); return null; }));
+  return ttsBlobs.get(key);
+}
 // Sätze vorab beim Mac bestellen (er erzeugt sie in Ruhe, der Server hält sie bereit)
 function ttsPrefetch(texts){
   if (!H || !V.voice || !texts.length) return;
@@ -1016,9 +1097,10 @@ function revealAt(part, start, dur, my, n){
 }
 async function say(text){
   if (!voiceOn || !text){ narrShow(); return true; }
-  stopNarr(); const my = narrSeq, parts = chunks(text);
-  if (!V.voice || ttsBroken || !parts.length || !audioCtx()){ narrShow(); return browserSay(text); }
-  const all = Promise.all(parts.map(p => ttsFetch(p.t)));      // alle gleich anstoßen, der Mac arbeitet sie der Reihe nach ab
+  const local = localVoice(), get = local ? t => localFetch(t, true) : ttsFetch;   // ohne Mac: Aufnahmen und Browser-Erzähler
+  stopNarr(); const my = narrSeq, parts = chunks(text, local);
+  if (!narratorReady() || (!local && ttsBroken) || !parts.length || !audioCtx()){ narrShow(); return browserSay(text); }
+  const all = Promise.all(parts.map(p => get(p.t)));         // alle gleich anstoßen, der Mac arbeitet sie der Reihe nach ab
   // Erst loslegen, wenn die ganze Ansage da ist: dann läuft sie ohne Hänger durch (das Spiel wartet so lange).
   // Dauert es zu lange, Stück für Stück weiter wie bisher.
   const ready = await Promise.race([all, wait(25000).then(() => null)]);
@@ -1035,7 +1117,7 @@ async function say(text){
   }
   let end = 0;
   for (let i = 0; i < parts.length; i++){
-    const buf = await Promise.race([ttsFetch(parts[i].t), wait(30000).then(() => "slow")]);
+    const buf = await Promise.race([get(parts[i].t), wait(local ? 60000 : 30000).then(() => "slow")]);
     if (my !== narrSeq) return false;                         // inzwischen kam schon die nächste Ansage
     if (!buf || buf === "slow" || actx.state !== "running"){
       if (buf === "slow" || !buf) voiceTrouble();
@@ -1121,11 +1203,11 @@ function mafNewsText(n, seed){
   if (!n) return "";
   if (n.victim){ const v = n.victim, r = n.victimRole;
     return pickV([
-    "Ohhh, Leute. Heute Nacht hat's " + v + " erwischt. Und " + v + " war " + r + ".",
-    "Breaking News aus dem Kiez: " + v + " is nich mehr unter uns. Und " + v + " war " + r + "!",
-    "Wallah, schlimme Nachricht. " + v + " wurde heute Nacht kaltgemacht. Und " + v + " war " + r + ".",
-    "Wer fehlt denn da? Ach ja, " + v + ". Die Mafia war heute Nacht zu Besuch. Und " + v + " war " + r + ".",
-    "Schweigeminute für " + v + ", Leute. <short pause> Okay, reicht. " + v + " war übrigens " + r + "."], seed).replace(v, () => "<reveal>" + v) + mafReact("victim", r, seed) +
+    "Ohhh, Leute. Heute Nacht hat's " + v + " erwischt. Und " + v + " war <long pause> " + r + ".",
+    "Breaking News aus dem Kiez: " + v + " is nich mehr unter uns. Und " + v + " war <long pause> " + r + "!",
+    "Wallah, schlimme Nachricht. " + v + " wurde heute Nacht kaltgemacht. Und " + v + " war <long pause> " + r + ".",
+    "Wer fehlt denn da? Ach ja, " + v + ". Die Mafia war heute Nacht zu Besuch. Und " + v + " war <long pause> " + r + ".",
+    "Schweigeminute für " + v + ", Leute. <short pause> Okay, reicht. " + v + " war übrigens <long pause> " + r + "."], seed).replace(v, () => "<reveal>" + v) + mafReact("victim", r, seed) +
     (n.shot || n.shotSaved ? mafShotText(n, seed) : mafRoast("victim", v, seed)); }
   if (n.saved) return "<reveal>" + pickV([n.shot || n.shotSaved ? "Die Mafia hat zugeschlagen, aber der Doc war schneller! Ehrenmann, der Doktor!" : "Die Mafia hat zugeschlagen, aber der Doc war schneller! Keiner is raus. Ehrenmann, der Doktor!",
     "Fast hätt's einen erwischt. Aber der Doc hat gerettet! Mafia, was war das denn? Peinlich.",
@@ -1217,7 +1299,7 @@ function mafNarration(S){
 // (der Server stellt die neueste Liste vorn in die Warteschlange). Der Server verrät nur dem Fernseher vorab,
 // wie die Nacht ausgeht bzw. wer nach dem jetzigen Stand rausfliegt (preview), damit auch Sätze mit Namen fertig sind.
 function mafPlan(){
-  const out = [], add = S => { const t = mafNarration({ ...V, ...S }); if (t) chunks(t).forEach(c => out.push(c.t)); };
+  const out = [], local = localVoice(), add = S => { const t = mafNarration({ ...V, ...S }); if (t) chunks(t, local).forEach(c => out.push(c.t)); };
   const setup = V.setup || (() => { const n = Math.max(4, (V.prog || []).filter(p => p.online).length || V.teams.flatMap(t => t.members).filter(m => m.online).length);
     return { mafia:n >= 12 ? 4 : n >= 9 ? 3 : n >= 6 ? 2 : 1, det:n >= 5 ? 1 : 0, doc:1, vig:n >= 8 && opts.mafia.extra.includes("vig") ? 1 : 0 }; })();
   const steps = V.steps && V.steps.length ? V.steps : ["sleep", "mafia", ...(setup.doc ? ["doc"] : []), ...(setup.det ? ["det"] : []), ...(setup.vig ? ["vig"] : [])];
@@ -1231,7 +1313,7 @@ function mafPlan(){
                                                 : { phase:"verdict", step:null, verdict });
   if (V.game !== "mafia"){                       // Lobby: so, wie die erste Partie mit den Leuten hier anfangen würde
     const prog = (V.teams || []).flatMap(t => t.members).filter(m => m.online).map(m => ({ id:m.id, name:m.name, inGame:true, alive:true, online:true }));
-    const add0 = S => { const t = mafNarration({ ...V, prog, ...S }); if (t) chunks(t).forEach(c => out.push(c.t)); };
+    const add0 = S => { const t = mafNarration({ ...V, prog, ...S }); if (t) chunks(t, local).forEach(c => out.push(c.t)); };
     add0({ game:"mafia", code:V.code, round:0, night:0, phase:"roles", step:null, setup, steps, nightMode:"eyes" });
     steps.forEach(step => add0({ game:"mafia", code:V.code, round:0, night:1, phase:"night", step, steps, setup, nightMode:"eyes" }));
     return out;
@@ -1255,10 +1337,12 @@ function mafPlan(){
 }
 let planSent = "";
 function prefetchPlan(){
-  if (!voiceOn || !V.voice) return;
-  const list = [...new Set(mafPlan())], key = list.join("\n");
+  if (!voiceOn || !narratorReady()) return;
+  const list = [...new Set(mafPlan())], key = (localVoice() ? "L|" : "") + list.join("\n");
   if (key === planSent || !list.length) return;
-  planSent = key; ttsPrefetch(list);
+  planSent = key;
+  if (localVoice()) list.forEach(t => localFetch(t));     // ohne Mac: Aufnahmen holen, Sätze mit Namen schon im Browser erzeugen
+  else ttsPrefetch(list);
 }
 // Die Kommentare nach einer Enthüllung (ohne Namen) einmal pro Abend bestellen, nach den dringenden Sachen
 function prefetchReacts(){

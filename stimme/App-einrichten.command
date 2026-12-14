@@ -38,7 +38,7 @@ TMP=$(mktemp -d)
 cat > "$TMP/app.applescript" <<EOF
 on run
 	startStimme()
-	open location "$SERVER/host?stimme=1"
+	do shell script "open " & quoted form of "$SERVER/host?stimme=1"
 end run
 on open location u
 	startStimme()

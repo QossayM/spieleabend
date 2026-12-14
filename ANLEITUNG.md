@@ -73,10 +73,20 @@ Am Host-Bildschirm steht in der Lobby, ob die KI bereit ist, und man kann sie do
 Ohne Schlüssel laufen alle Spiele normal weiter, nur ohne KI-Prüfung (bei Stadt-Land-Fluss zählt dann der Anfangsbuchstabe, der Host kann streichen).
 Der Gratis-Tarif hat Grenzen (ungefähr 30 Anfragen pro Minute und 1.000 pro Tag), deshalb bündelt das Spiel die Prüfungen.
 
-## KI-Erzählerstimme für Mafia (gratis, vom eigenen Mac)
-Im Mafia-Modus „Augen zu“ spricht der Fernseher als Erzähler. Die KI-Stimme (Qwen3-TTS, frei und kostenlos)
-läuft dafür auf einem Mac mit Apple-Chip, der sich selbst mit dem Spiel verbindet. Kein Konto, kein Limit,
-nichts am Router einstellen. Ist der Mac aus, spricht die Browserstimme.
+## Erzähler für Mafia (gratis, auf jedem Rechner)
+Mafia ist ausgegraut, bis ein Erzähler bereit ist. Dafür gibt es zwei Wege:
+
+**Erzähler im Browser (Mac und Windows, ein Klick):** Auf der Mafia-Kachel „Erzähler einrichten“ klicken.
+Der Browser lädt einmalig etwa 125 MB (Sprachmodell Pocket TTS von Kyutai, CC BY 4.0) und merkt sie sich.
+Danach ist Mafia frei, auch an späteren Abenden ohne erneuten Download. Nichts wird installiert.
+- Alle festen Ansagen kommen als fertige Aufnahmen der Stimme h aus `public/pack/` und klingen wie die Mac-Stimme.
+- Sätze mit Spielernamen erzeugt der Browser selbst mit einer Nachbildung der Stimme h. Das dauert ein paar Sekunden
+  und klingt etwas einfacher als die Mac-Stimme.
+- Am besten Chrome, Edge oder Brave auf einem Laptop. Wird der Browser-Speicher gelöscht, einfach nochmal einrichten.
+
+**KI-Stimme vom eigenen Mac (beste Qualität):** Die KI-Stimme (Qwen3-TTS, frei und kostenlos)
+läuft auf einem Mac mit Apple-Chip, der sich selbst mit dem Spiel verbindet. Kein Konto, kein Limit,
+nichts am Router einstellen. Ist sie verbunden, spricht sie alles, auch wenn der Browser-Erzähler eingerichtet ist.
 
 Einmalig einrichten:
 1. Im Ordner `stimme` die Datei `einrichten.command` doppelklicken (lädt etwa 4 GB, dauert ein paar Minuten).
