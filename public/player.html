@@ -32,6 +32,7 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .field .unit{padding-right:14px;color:var(--muted);font-weight:700;white-space:nowrap}
 .text{width:100%;font:700 20px var(--body);padding:14px 15px;border-radius:var(--r-ctl);border:2px solid var(--c,var(--line));background:var(--ink)}
 .text::placeholder,.field input::placeholder{color:#a77fac}
+.field input::placeholder{font:700 20px var(--body);letter-spacing:0}
 #code{font:800 24px var(--display);letter-spacing:.14em;text-transform:uppercase}
 #code::placeholder{letter-spacing:.02em;font:600 20px var(--body);text-transform:none}
 .bigteam{font:900 38px/1 var(--display);letter-spacing:-.04em;color:var(--c);margin:0}
@@ -45,8 +46,11 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .avpick button[aria-pressed="true"] .avatar{outline:4px solid var(--gold);outline-offset:2px}
 .avpick button:disabled{opacity:.28;cursor:default}
 .meav{display:flex;align-items:center;gap:14px}
-.meav .avatar{width:84px;height:84px}
-.meav b{font:900 24px/1.1 var(--display);letter-spacing:-.03em;display:block}
+.meav .avatar{width:clamp(60px,20vw,84px);height:clamp(60px,20vw,84px)}
+.meav > div{flex:1;min-width:0}
+.meav b{font:900 clamp(19px,6vw,24px)/1.1 var(--display);letter-spacing:-.03em;display:block;overflow-wrap:break-word}
+.meav .eyebrow{display:block}
+.meav .avbtn{margin-top:8px;padding:6px 12px;font-size:14px}
 .head .avatar{width:32px;height:32px}
 /* Buzzer: das größte Ding auf dem Handy */
 .buzz{width:min(72vw,280px);aspect-ratio:1;border-radius:50%;border:6px solid var(--ink);background:radial-gradient(circle at 35% 28%,#ff9a8c,#ff4b3e 55%,#c42119);
@@ -94,9 +98,9 @@ form.row .big{padding:16px 20px}
 .slf-letter{font:900 54px/1 var(--display);color:var(--ink);background:var(--paper);border-radius:16px;padding:4px 16px 10px;box-shadow:0 5px 0 #cfc4b0;transform:rotate(-3deg)}
 .slf-field{display:flex;flex-direction:column;gap:4px}
 .slf-field label{font-weight:800;font-size:15px;color:var(--muted)}
-.slf-in{display:flex;gap:8px;align-items:center}
-.slf-in .text{flex:1;padding:12px 14px;font-size:19px}
-.slf-st{width:34px;text-align:center;font:900 22px var(--display)}
+.slf-in{position:relative}
+.slf-in .text{padding:12px 44px 12px 14px;font-size:19px}
+.slf-st{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:24px;text-align:center;font:900 22px var(--display);pointer-events:none}
 .slf-field.ok .text{border-color:var(--ok)} .slf-field.ok .slf-st{color:var(--ok)}
 .slf-field.bad .text{border-color:var(--bad)} .slf-field.bad .slf-st{color:var(--bad)}
 .slf-field.pend .slf-st{color:var(--gold)}
@@ -240,8 +244,8 @@ function renderJoin(c){
 function renderLobby(c){
   const t = V.teams[V.you.team];
   const me = el("div", "meav"), nm = el("div"); nm.append(el("b", null, V.you.name), el("span", "eyebrow", AVATARS[V.you.av] ? AVATARS[V.you.av].name : ""));
-  const ch = el("button", "btn", avOpen ? "Fertig" : "Figur ändern"); ch.type = "button"; ch.style.marginLeft = "auto"; ch.onclick = () => { avOpen = !avOpen; render(); };
-  me.append(avatarEl(V.you.av), nm, ch); c.appendChild(me);
+  const ch = el("button", "btn", avOpen ? "Fertig" : "Figur ändern"); ch.type = "button"; ch.onclick = () => { avOpen = !avOpen; render(); };
+  ch.classList.add("avbtn"); nm.appendChild(ch); me.append(avatarEl(V.you.av), nm); c.appendChild(me);
   if (avOpen) c.appendChild(avPicker(V.you.av, async id => {
     try { await post("join", { room, name:V.you.name, token, av:id, strict:true }); pickAv = id; store.set("spieleabend-av", id); avOpen = false; render(); } catch(x){ toast(x.message); } }));
   c.appendChild(el("p", "eyebrow", "Du spielst in"));

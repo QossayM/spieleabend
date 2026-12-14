@@ -1,0 +1,31 @@
+# Spieleabend – Kontext für Claude
+
+Deutsches Partyspiel im Browser. Ein Laptop/TV zeigt `/host`, alle anderen spielen am Handy (`/`, QR-Code).
+Node ohne Pakete (`node server.js`, Node 18+). Live auf Render (free plan, `render.yaml`), Deploy beim Push auf `main`.
+Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
+
+## Dateien (nur gezielt lesen, mit grep/Zeilenbereich statt ganz)
+- `server.js` (~1600 Z.): Räume, Spiellogik, `view(r, me, host)` (was jeder Client sieht), Routen.
+  Spiele über Präfixe: `sch` Schätz-Duell, `leo` Leopardy, `act` Erklären/Pantomime/Zeichnen, `slf` Stadt-Land-Fluss,
+  `blf` Bluff, `who` Wer bin ich, `spy` Spion, `maf` Mafia (größter Teil, ab `mafStart`), `voice`/`tts` KI-Stimme.
+  Protokoll: Client holt Zustand per SSE `GET /events`, Aktionen per `POST /api/<aktion>` mit `{room, do:...}` (`switch (b.do)` ab ~Z. 1510).
+- `public/host.html` (~1600 Z.): CSS oben (`<style>` bis ~Z. 218), dann `render()` → `renderTop/Stage/Scores`,
+  pro Spiel `renderSch/Leo/Act/Slf/Bluff/Who/Spy/Mafia/End`, `renderLobby`, `renderGamePage`.
+  `fitStage()` zoomt die Bühne, damit der TV nie scrollt. Mafia-Erzähler: `mafNarration`, `narrate`, `browserSay`, `ttsFetch`.
+- `public/player.html` (~900 Z.): Handy, gleiche `render<Spiel>(c)`-Struktur.
+- `public/common.js` (`$`, `el`, `post`), `public/avatars.js` (`avatarEl`, `avs`, `withAv`), `public/style.css` (gemeinsam).
+- `ai.js`: Gemini/Groq-Helfer, ohne Schlüssel aus; `AI_MOCK=1` für Tests. `match.js`: Tippfehler-tolerante Antwortprüfung.
+- `stimme/`: Python-App für den Mac (Qwen3-TTS), holt Sätze per `/voice/next`. `public/pocket/`: Kyutai-TTS im Browser.
+- **Nicht lesen** (groß, nur Daten/Binär): `data/*.json` (nur grep), `public/qrcode.js`, `public/pocket/vocab.json`,
+  `public/pack/*.mp3`, `public/music.mp3`, `stimme/stimmen/*.wav`.
+
+## Tests
+`tests/run.sh` startet die nötigen Server selbst und gibt pro Test eine Zeile aus (Details nur bei Fehlern).
+`tests/run.sh roles e2e` für einzelne. Tests: roles mafia eyes narrsync tag full avtest waketest endtest e2e.
+Browser-Tests nutzen Headless-Chrome über CDP, immer mit `--mute-audio`.
+Layout: `node tests/layout/measure.js` (Überlauf je Zustand/Viewport), `node tests/layout/audit.js` (Screenshots nach `$TMPDIR/spieleabend-tests/audit/`).
+Bots für einen echten Raum: `BOTS=6 node tests/bots.js RAUMCODE` (Standard: Render-Server, sonst `BOTS_SERVER=http://...`).
+
+## Regeln beim Ändern
+- Der TV darf nie scrollen: nach Layout-Änderungen `measure.js` laufen lassen. Handy darf scrollen.
+- Nach Änderungen `tests/run.sh` laufen lassen.

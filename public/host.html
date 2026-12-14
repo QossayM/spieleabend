@@ -18,20 +18,21 @@ body{padding:18px 28px 24px;min-height:100dvh;display:flex;flex-direction:column
 .miniqr{display:flex;align-items:center;gap:10px;background:var(--ink);padding:6px 12px 6px 6px;border-radius:14px;font-size:13px;font-weight:600;color:var(--muted)}
 .miniqr .q{background:#fff;border-radius:8px;padding:4px;line-height:0}
 .miniqr .q img{width:64px;height:64px;display:block}
+@media (max-width:1400px){.miniqr span{display:none}.miniqr{padding:6px}}
 .conn{font-size:13px;font-weight:700;color:var(--muted)}
 .conn.off{color:var(--fg);background:var(--bad);padding:4px 10px;border-radius:999px}
 #topBtns{display:flex;gap:8px;align-items:center}
 .btn.music[aria-pressed="false"]{color:var(--muted);border-style:dashed}
 
-.stage{flex:1;display:flex;flex-direction:column;gap:22px;align-items:center;justify-content:center;text-align:center;min-height:0}
+.stage{flex:1;display:flex;flex-direction:column;gap:clamp(10px,2vh,22px);align-items:center;justify-content:center;text-align:center;min-height:0}
 .stage.top{justify-content:flex-start}
 .eyebrow{font:700 clamp(15px,1.4vw,20px) var(--body);color:var(--muted);margin:0}
 .eyebrow b{color:var(--gold)}
-.hq{font:700 clamp(28px,3.4vw,52px)/1.2 var(--body);margin:0;max-width:30ch;text-wrap:balance}
-.huge{font:900 clamp(56px,9vw,150px)/.95 var(--display);margin:0;letter-spacing:-.04em;text-wrap:balance}
+.hq{font:700 clamp(28px,min(3.4vw,5.6vh),52px)/1.2 var(--body);margin:0;max-width:30ch;text-wrap:balance}
+.huge{font:900 clamp(56px,min(9vw,14vh),150px)/.95 var(--display);margin:0;letter-spacing:-.04em;text-wrap:balance}
 .ans{font:900 clamp(40px,6vw,96px)/1 var(--display);letter-spacing:-.03em;color:var(--gold);margin:0;text-wrap:balance}
 .ans small{display:block;font:600 20px var(--body);letter-spacing:0;color:var(--muted);margin-top:12px}
-.stage .clock{font-size:clamp(48px,6.5vw,96px)}
+.stage .clock{font-size:clamp(48px,min(6.5vw,10vh),96px)}
 .ctrl .clock{font-size:inherit;margin-left:6px}
 .stage .bar{max-width:760px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:1040px}
@@ -83,19 +84,20 @@ body{padding:18px 28px 24px;min-height:100dvh;display:flex;flex-direction:column
 .gmini.dim{opacity:.42;filter:grayscale(.5)}
 .gmini.locked .n::after{content:" · Erzähler einrichten";color:var(--muted)}
 /* Seite eines Spiels */
-.gd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(28px,3.5vw,56px);width:100%;max-width:1680px;text-align:left;flex:1;align-items:stretch}
-.gd-hero{position:relative;overflow:hidden;border-radius:32px;padding:clamp(28px,3vw,48px);display:flex;flex-direction:column;justify-content:flex-end;gap:14px;min-height:420px;
+.gd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(28px,3.5vw,56px);width:100%;max-width:1680px;text-align:left;flex:1;align-items:stretch;max-height:calc(100dvh - 130px);min-height:0;grid-template-rows:minmax(0,1fr)}
+.gd-hero{position:relative;overflow:hidden;border-radius:32px;padding:clamp(28px,3vw,48px);display:flex;flex-direction:column;justify-content:flex-end;gap:14px;min-height:min(420px,100%);
   background:linear-gradient(160deg,color-mix(in srgb,var(--gc) 38%,var(--panel)),var(--panel) 75%)}
 .gd-hero svg{position:absolute;right:-30px;top:-24px;width:58%;height:auto;color:var(--gc)}
+.gd-hero .t.long{font-size:clamp(40px,4.4vw,82px)}
 .gd-hero .t{font:900 clamp(48px,6vw,110px)/.95 var(--display);letter-spacing:-.04em;position:relative;margin:0;text-wrap:balance}
 .gd-hero .need{align-self:flex-start;font:800 16px var(--body);color:var(--ink);background:var(--gc);padding:5px 12px;border-radius:999px;position:relative}
 .gd-hero p{font:600 clamp(18px,1.7vw,28px)/1.35 var(--body);color:var(--muted);margin:0;max-width:28ch;position:relative}
-.gd-side{display:flex;flex-direction:column;gap:18px;justify-content:center;min-width:0}
+.gd-side{display:flex;flex-direction:column;gap:18px;justify-content:safe center;min-width:0;min-height:0;overflow-y:auto;padding:4px 8px 4px 4px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .gd-who{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);font-weight:700}
 .gd-who .avatar{width:40px;height:40px;margin-right:-16px;border:3px solid var(--bg)}
 .gd-who .avatar:last-of-type{margin-right:4px}
 .gd-side .gt-body{padding:0;border:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
-.gd-go{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.gd-go{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:4px;position:sticky;bottom:0;padding:10px 0 4px;background:linear-gradient(to bottom,transparent,var(--bg) 14px)}
 .gd-go .start{font:900 clamp(26px,2.4vw,40px) var(--display);padding:20px 54px;--c:var(--gc)}
 .gd-side .narr-setup{border:2px dashed var(--line);border-radius:18px}
 @media (max-width:1100px){ .shelf{grid-template-columns:repeat(4,minmax(0,1fr))} .gd{grid-template-columns:1fr} .gd-hero{min-height:260px} }
@@ -113,6 +115,12 @@ body{padding:18px 28px 24px;min-height:100dvh;display:flex;flex-direction:column
 
 /* Punktestand: Anzeigetafel am unteren Rand */
 .scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+/* Viele Spieler: kompaktere Kärtchen, damit die Namen lesbar bleiben */
+.scores:has(.sc:nth-child(7)){grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.scores:has(.sc:nth-child(7)) .sc{padding:5px 10px;gap:8px}
+.scores:has(.sc:nth-child(7)) .sc .p{font-size:24px}
+.scores:has(.sc:nth-child(7)) .avatar.sc-av{width:26px;height:26px}
+.scores:has(.sc:nth-child(7)) .sc .n{font-size:15px}
 .sc{background:var(--ink);border-radius:var(--r-panel);padding:12px 16px;display:flex;align-items:center;gap:12px;min-width:0;border:2px solid transparent;transition:border-color .2s,transform .2s var(--press)}
 .sc .n{font-weight:800;color:var(--c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:18px}
 .sc .p{font:900 40px/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
@@ -362,8 +370,20 @@ function render(){
   if (pk !== lastPhase){ lastPhase = pk; live.classList.remove("enter"); void live.offsetWidth; live.classList.add("enter"); clearTimeout(render.t); render.t = setTimeout(() => live.classList.remove("enter"), 700); }
   patchInto($("scores"), renderScores);
   mountCanvas("board-wrap", board);
+  fitStage();
   narrate();
 }
+// Der Fernseher scrollt nicht: Passt die Bühne nicht ganz ins Bild (viele Spieler, kleiner Laptop), wird sie verkleinert.
+function fitStage(){
+  const st = $("stage"); st.style.zoom = "";
+  if (st.querySelector(".gd")) return;          // Spielseite: die Einstellungen scrollen selbst, nichts verkleinern
+  const avail = innerHeight - (document.body.getBoundingClientRect().height - st.getBoundingClientRect().height) - 2;
+  // Breitenabhängiger Inhalt (Spielbrett) wird beim Verkleinern höher, darum ein paar Mal nachmessen
+  for (let i = 0, z = 1; i < 4; i++){ const h = st.getBoundingClientRect().height; if (h <= avail + 1 || z <= .5) break;
+    z = Math.max(.5, Math.floor(z * avail / h * 1000) / 1000); st.style.zoom = z; }
+}
+addEventListener("resize", () => V && fitStage());
+document.fonts && document.fonts.ready.then(() => V && fitStage());
 function renderTop(tb, inGame){
   if (inGame && V.phase !== "end"){
     if (!confirmEnd){ const b = el("button", "btn", "Spiel beenden"); b.onclick = () => { confirmEnd = true; render(); }; tb.appendChild(b); }
@@ -625,7 +645,7 @@ function renderLobby(st){
 function renderGamePage(st, g){
   const d = el("div", "gd"); d.style.setProperty("--gc", g.color);
   const hero = el("div", "gd-hero"); hero.innerHTML = gameSvg(g.key);
-  hero.append(el("span", "need", g.need), el("h1", "t", g.title), el("p", null, g.tag));
+  hero.append(el("span", "need", g.need), el("h1", "t" + (g.title.length > 18 ? " long" : ""), g.title), el("p", null, g.tag));
   const side = el("div", "gd-side");
   const all = lobbyPlayers(), who = el("div", "gd-who");
   all.slice(0, 12).forEach(p => who.appendChild(avatarEl(p.av)));

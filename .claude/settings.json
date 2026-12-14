@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./public/music.mp3)",
+      "Read(./public/pack/**)",
+      "Read(./public/qrcode.js)",
+      "Read(./public/pocket/vocab.json)",
+      "Read(./public/pocket/voice_h.f32)",
+      "Read(./stimme/stimmen/**)"
+    ]
+  }
+}
