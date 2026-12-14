@@ -36,6 +36,18 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 #code::placeholder{letter-spacing:.02em;font:600 20px var(--body);text-transform:none}
 .bigteam{font:900 38px/1 var(--display);letter-spacing:-.04em;color:var(--c);margin:0}
 .mates{display:flex;flex-wrap:wrap;gap:6px}
+/* Figur wählen: 30 Köpfe, vergebene sind blass */
+.avpick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.avpick button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font:700 10.5px var(--body);color:var(--muted);text-align:center;border-radius:14px;padding:6px 2px 4px;min-width:0;-webkit-tap-highlight-color:transparent}
+.avpick button > span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avpick .avatar{width:100%;height:auto;aspect-ratio:1;max-width:64px}
+.avpick button[aria-pressed="true"]{background:color-mix(in srgb,var(--gold) 22%,transparent);color:var(--fg)}
+.avpick button[aria-pressed="true"] .avatar{outline:4px solid var(--gold);outline-offset:2px}
+.avpick button:disabled{opacity:.28;cursor:default}
+.meav{display:flex;align-items:center;gap:14px}
+.meav .avatar{width:84px;height:84px}
+.meav b{font:900 24px/1.1 var(--display);letter-spacing:-.03em;display:block}
+.head .avatar{width:32px;height:32px}
 /* Buzzer: das größte Ding auf dem Handy */
 .buzz{width:min(72vw,280px);aspect-ratio:1;border-radius:50%;border:6px solid var(--ink);background:radial-gradient(circle at 35% 28%,#ff9a8c,#ff4b3e 55%,#c42119);
   color:#fff;font:900 40px var(--display);letter-spacing:-.03em;text-shadow:0 2px 0 rgb(0 0 0 / .25);
@@ -61,7 +73,7 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .clockline .clock{font-size:30px}
 .secret{font-size:14px;font-weight:600;color:var(--muted);text-align:center;margin:0}
 .rank{display:flex;flex-direction:column;gap:6px}
-.rank div{display:flex;justify-content:space-between;padding:11px 14px;border-radius:12px;background:var(--ink);border-left:6px solid var(--c);font-weight:800}
+.rank div{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:12px;background:var(--ink);border-left:6px solid var(--c);font-weight:800}
 .rank div:first-child{background:color-mix(in srgb,var(--c) 22%,var(--ink))}
 form.row .big{padding:16px 20px}
 .word.small{font-size:clamp(22px,7vw,32px);padding:14px 12px;flex:1}
@@ -93,6 +105,8 @@ form.row .big{padding:16px 20px}
 .vote button{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--raise);border:2px solid var(--line);border-radius:var(--r-ctl);padding:13px 14px;font:700 17px/1.3 var(--body);
   box-shadow:0 4px 0 var(--ink);transition:transform .12s var(--press),box-shadow .12s}
 .vote button:active:not(:disabled){transform:translateY(4px);box-shadow:0 0 0 var(--ink)}
+.vote button .avatar{width:28px;height:28px;margin:-3px -4px -3px 0}
+.rank .avatar{margin-right:8px}
 .vote button b{flex:none;font:900 18px var(--display);color:var(--ink);background:var(--gold);border-radius:8px;padding:2px 8px 4px}
 .vote button[aria-pressed="true"]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 20%,var(--raise))}
 .vote button:disabled{opacity:.45}
@@ -118,6 +132,7 @@ form.row .big{padding:16px 20px}
   <section class="card" id="card"><p class="wait">Verbinde …</p></section>
 </div>
 <script src="/common.js"></script>
+<script src="/avatars.js"></script>
 <script>
 const qs = new URLSearchParams(location.search);
 let room = (qs.get("r") || store.get("spieleabend-room") || "").toUpperCase();
@@ -179,7 +194,7 @@ function render(){
 function _render(c){
   if (!V.you){ renderJoin(c); return; }
   const me = V.you, myT = V.teams[me.team];
-  const head = h => { h.append(el("span", "me", me.name), el("span", "conn", connOk ? "" : "offline"));
+  const head = h => { h.append(avatarEl(me.av), el("span", "me", me.name), el("span", "conn", connOk ? "" : "offline"));
     const tc = el("span", "chip team", myT ? myT.name : ""); tc.style.setProperty("--c", TC(me.team)); h.appendChild(tc); };
   c.style.setProperty("--c", TC(me.team));
   if (!V.game) renderLobby(c);
@@ -195,16 +210,28 @@ function _render(c){
   return head;
 }
 
+// Figurenauswahl: vergebene (von anderen) sind gesperrt
+let pickAv = store.get("spieleabend-av"), avOpen = false;
+function takenAv(){ const m = new Map(); (V.teams || []).forEach(t => t.members.forEach(p => { if (!V.you || p.id !== V.you.id) m.set(p.av, p.name); })); return m; }
+function avPicker(cur, onPick){
+  const g = el("div", "avpick"), taken = takenAv();
+  AVATARS.forEach(a => { const b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", a.id === cur); b.disabled = taken.has(a.id);
+    b.title = taken.has(a.id) ? a.name + ": schon bei " + taken.get(a.id) : a.name;
+    b.append(avatarEl(a.id), el("span", null, a.name)); b.onclick = () => onPick(a.id); g.appendChild(b); });
+  return g;
+}
 function renderJoin(c){
   c.appendChild(el("h1", "title", "Spieleabend"));
-  c.appendChild(el("p", "wait", "Gib deinen Namen ein. Die Teams werden automatisch verteilt."));
-  const f = el("form"); f.style.cssText = "display:flex;flex-direction:column;gap:10px";
+  c.appendChild(el("p", "wait", "Gib deinen Namen ein und such dir eine Figur aus. Die Teams werden automatisch verteilt."));
+  const f = el("form"); f.style.cssText = "display:flex;flex-direction:column;gap:12px";
   const i = el("input", "text"); i.id = "name"; i.maxLength = 20; i.placeholder = "Dein Name"; i.autocomplete = "nickname";
+  if (pickAv != null && takenAv().has(pickAv)) pickAv = null;           // inzwischen vergeben
   const b = el("button", "big full", "Mitspielen"); const err = el("p", "err");
-  f.append(i, b, err);
+  f.append(i, el("p", "eyebrow", pickAv == null ? "Deine Figur (sonst bekommst du eine zufällige)" : "Deine Figur: " + AVATARS[pickAv].name),
+           avPicker(pickAv, id => { pickAv = id; store.set("spieleabend-av", id); render(); }), b, err);
   err.id = "joinerr";
   f.onsubmit = async e => { e.preventDefault();
-    try { const r = await post("join", { room, name:$("name").value, token }); token = r.token; store.set("spieleabend-token-" + room, token); start(); }
+    try { const r = await post("join", { room, name:$("name").value, token, av:pickAv, strict:pickAv != null }); token = r.token; store.set("spieleabend-token-" + room, token); start(); }
     catch(x){ const er = $("joinerr"); if (er) er.textContent = x.message; } };
   c.appendChild(f);
   focusOnce("name");
@@ -212,10 +239,15 @@ function renderJoin(c){
 
 function renderLobby(c){
   const t = V.teams[V.you.team];
+  const me = el("div", "meav"), nm = el("div"); nm.append(el("b", null, V.you.name), el("span", "eyebrow", AVATARS[V.you.av] ? AVATARS[V.you.av].name : ""));
+  const ch = el("button", "btn", avOpen ? "Fertig" : "Figur ändern"); ch.type = "button"; ch.style.marginLeft = "auto"; ch.onclick = () => { avOpen = !avOpen; render(); };
+  me.append(avatarEl(V.you.av), nm, ch); c.appendChild(me);
+  if (avOpen) c.appendChild(avPicker(V.you.av, async id => {
+    try { await post("join", { room, name:V.you.name, token, av:id, strict:true }); pickAv = id; store.set("spieleabend-av", id); avOpen = false; render(); } catch(x){ toast(x.message); } }));
   c.appendChild(el("p", "eyebrow", "Du spielst in"));
   c.appendChild(el("p", "bigteam", t.name));
   const m = el("div", "mates");
-  t.members.forEach(x => { const s = el("span", "chip" + (x.id === V.you.id ? " done" : ""), x.name); s.style.setProperty("--c", TC(V.you.team)); m.appendChild(s); });
+  t.members.forEach(x => { const s = withAv(el("span", "chip" + (x.id === V.you.id ? " done" : ""), x.name), x); s.style.setProperty("--c", TC(V.you.team)); m.appendChild(s); });
   c.appendChild(m);
   c.appendChild(el("p", "wait", "Der Host-Bildschirm wählt das Spiel. Gleich geht's los."));
 }
@@ -645,7 +677,7 @@ function renderSpy(c){
     c.appendChild(el("p", "result", me.vote ? "Getippt! Du kannst noch wechseln." : "Wer ist der Spion?"));
     const d = el("div", "vote");
     V.prog.filter(p => p.id !== V.you.id).forEach((p, i) => {
-      const b = el("button"); b.append(el("b", null, LETTER(i)), p.name); b.setAttribute("aria-pressed", me.vote === p.id);
+      const b = el("button"); b.append(el("b", null, LETTER(i)), ...avs(p), p.name); b.setAttribute("aria-pressed", me.vote === p.id);
       b.onclick = () => { buzzFeel(); act("spyVote", { id:p.id }); }; d.appendChild(b);
     });
     c.appendChild(d);
@@ -711,7 +743,7 @@ function mafTargetList(c, me, nameOf){
   }
   const d = el("div", "vote");
   me.targets.forEach((id, i) => {
-    const b = el("button"); b.type = "button"; b.append(el("b", null, LETTER(i)), nameOf(id));
+    const b = el("button"); b.type = "button"; b.append(el("b", null, LETTER(i)), ...avs({ id }), nameOf(id));
     if (me.mates){ const who = me.mates.filter(m => m.pick === nameOf(id)).map(m => m.name); if (who.length) b.append(" · gewählt von " + who.join(", ")); }
     b.setAttribute("aria-pressed", me.act === id); b.disabled = !!done;
     b.onclick = () => act("mafAct", { id }); d.appendChild(b);
@@ -749,7 +781,7 @@ function renderMafia(c){
     c.appendChild(el("p", "wait", "Du warst " + me.roleName + (me.alive ? " und hast überlebt." : ".")));
     const list = el("div", "rank");
     V.prog.filter(p => p.inGame).forEach(p => { const row = el("div"); row.style.setProperty("--c", p.role === "Mafia" || p.role === "Pate" ? "var(--bad)" : "var(--ok)");
-      row.append(el("span", null, p.name + (p.alive ? "" : " ✝")), el("span", "num", p.role || "")); list.appendChild(row); });
+      row.append(withAv(el("span", null, p.name + (p.alive ? "" : " ✝")), p), el("span", "num", p.role || "")); list.appendChild(row); });
     c.appendChild(list);
     if (V.comment) c.appendChild(aiLine(V.comment));
     return;
@@ -837,7 +869,7 @@ function renderMafia(c){
     c.appendChild(el("p", "result", me.vote ? "Abgestimmt! Du kannst noch wechseln." : "Wer soll die Stadt verlassen?"));
     const d = el("div", "vote");
     V.prog.filter(p => p.inGame && p.alive && p.id !== V.you.id).forEach((p, i) => {
-      const b = el("button"); b.type = "button"; b.append(el("b", null, LETTER(i)), (p.mayor ? "👑 " : "") + p.name); b.setAttribute("aria-pressed", me.vote === p.id);
+      const b = el("button"); b.type = "button"; b.append(el("b", null, LETTER(i)), ...avs(p), (p.mayor ? "👑 " : "") + p.name); b.setAttribute("aria-pressed", me.vote === p.id);
       b.onclick = () => act("mafVote", { id:p.id }); d.appendChild(b);
     });
     const s = el("button"); s.type = "button"; s.append(el("b", null, "–"), "Niemanden"); s.setAttribute("aria-pressed", me.vote === "skip");
@@ -876,7 +908,7 @@ function renderEnd(c){
   c.appendChild(el("p", "title", tie ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
   const d = el("div", "rank");
   r.forEach((x, i) => { const row = el("div"); row.style.setProperty("--c", isSolo(V) ? PC[i % PC.length] : TC(x.team));
-    row.append(el("span", null, (i+1) + ". " + x.name), el("span", "num", x.score + " P")); d.appendChild(row); });
+    const nm = el("span", null, (i+1) + ". " + x.name); row.append(isSolo(V) ? withAv(nm, x) : nm, el("span", "num", x.score + " P")); d.appendChild(row); });
   c.appendChild(d);
   if (V.comment) c.appendChild(aiLine(V.comment));
 }

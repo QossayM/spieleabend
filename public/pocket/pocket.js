@@ -146,5 +146,7 @@ const PocketTTS = (() => {
   }
   // schon vorbestellt, aber jetzt dringend: nach vorn
   const hurry = text => { const j = jobs.get(text), i = j ? queue.indexOf(j) : -1; if (i > 0){ queue.splice(i, 1); queue.unshift(j); } };
-  return { load, installed, speak, hurry, groups, ready:() => !!S, setBase:b => base = { ...base, ...b }, SAMPLE_RATE:24000 };
+  // Wartende Sätze verwerfen (Spiel vorbei): der gerade laufende Satz wird noch fertig
+  const drop = () => { for (const j of queue.splice(0)){ jobs.delete(j.text); j.no(new Error("abgebrochen")); } };
+  return { load, installed, speak, hurry, drop, groups, ready:() => !!S, setBase:b => base = { ...base, ...b }, SAMPLE_RATE:24000 };
 })();

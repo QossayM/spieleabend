@@ -53,6 +53,7 @@ button:disabled{opacity:.4;cursor:default}
 .bar{height:12px;border-radius:999px;background:var(--ink);overflow:hidden;position:relative;width:100%}
 .bar::after{content:"";position:absolute;inset:0;width:calc(var(--p,1)*100%);background:var(--c,var(--gold));border-radius:999px;transition:width .2s linear}
 .err{color:var(--fg);background:var(--bad);margin:0;font-size:14px;font-weight:700;padding:8px 12px;border-radius:var(--r-ctl)}
+.err:empty{display:none}
 .num{font-variant-numeric:tabular-nums}
 .aicomment{margin:0;max-width:62ch;font:600 clamp(15px,1.4vw,20px)/1.45 var(--body);color:var(--fg);background:color-mix(in srgb,var(--draw) 14%,var(--ink));border:2px solid color-mix(in srgb,var(--draw) 45%,transparent);border-radius:var(--r-ctl);padding:10px 14px;text-align:left}
 .ai-tag{font:800 12px var(--display);letter-spacing:-.01em;color:var(--ink);background:var(--draw);padding:3px 7px;border-radius:7px;margin-right:4px;vertical-align:2px}
@@ -78,3 +79,10 @@ button:disabled{opacity:.4;cursor:default}
 .mk.truth{width:7px;margin-left:-3.5px;top:-14px;bottom:-14px}
 .mk.edgeL span{left:0;transform:none}
 .mk.edgeR span{left:auto;right:0;transform:none}
+
+/* Spielfiguren (public/avatars.js) */
+.avatar{display:inline-block;border-radius:50%;overflow:hidden;line-height:0;flex:none;width:48px;height:48px}
+.avatar svg{width:100%;height:100%;display:block}
+.avatar.mini{width:1.5em;height:1.5em;margin:-.2em 0}
+.chip .avatar.mini{margin-left:-7px}
+.avatar.mini{vertical-align:middle}

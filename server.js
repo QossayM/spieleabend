@@ -1130,9 +1130,9 @@ function view(r, me, host){
   const g = r.g;
   const v = {
     now:Date.now(), code:r.code, host:!!host, urls:lanUrls(),
-    you: me ? { id:me.id, name:me.name, team:me.team } : null,
+    you: me ? { id:me.id, name:me.name, team:me.team, av:me.av } : null,
     teamCount:r.teamCount,
-    teams:[...Array(r.teamCount).keys()].map(t => ({ name:r.teamNames[t], members:membersOf(r,t).map(p => ({ id:p.id, name:p.name, online:p.conns > 0 })) })),
+    teams:[...Array(r.teamCount).keys()].map(t => ({ name:r.teamNames[t], members:membersOf(r,t).map(p => ({ id:p.id, name:p.name, av:p.av, online:p.conns > 0 })) })),
     game:g ? g.kind : null, lastResult:r.lastResult, schCats:SCH_CATS,
     ai: host ? { ...AI.status(), enabled:r.ai !== false, mod:r.mod !== false } : undefined,
     voice: host ? (voiceOnline() ? voice.tag || true : false) : undefined   // Mac-Stimme verbunden? (welche Stimme)
@@ -1400,7 +1400,7 @@ function body(req){
     req.on("end", () => { try { res(JSON.parse(s || "{}")); } catch { res({}); } }); });
 }
 function json(res, code, obj){ res.writeHead(code, { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store" }); res.end(JSON.stringify(obj)); }
-const FILES = { "/":"player.html", "/host":"host.html", "/style.css":"style.css", "/common.js":"common.js", "/qrcode.js":"qrcode.js" };
+const FILES = { "/":"player.html", "/host":"host.html", "/style.css":"style.css", "/common.js":"common.js", "/qrcode.js":"qrcode.js", "/avatars.js":"avatars.js" };
 const TYPES = { ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"text/javascript; charset=utf-8" };
 // Hintergrundmusik für den Host-Bildschirm: mit Range-Anfragen, damit der Browser streamen und loopen kann
 const MUSIC = path.join(ROOT, "public", "music.mp3");
@@ -1417,6 +1417,9 @@ function sendMusic(req, res){
     fs.createReadStream(MUSIC, { start, end }).pipe(res);
   });
 }
+const AVATAR_COUNT = 30;   // Figuren in public/avatars.js
+function freeAvatar(r){ const used = new Set(r.players.map(p => p.av)), free = [...Array(AVATAR_COUNT).keys()].filter(i => !used.has(i));
+  return free.length ? free[Math.floor(Math.random() * free.length)] : Math.floor(Math.random() * AVATAR_COUNT); }
 const cleanName = s => String(s || "").replace(/\s+/g, " ").trim().slice(0, 20);
 
 const server = http.createServer(async (req, res) => {
@@ -1491,11 +1494,14 @@ const server = http.createServer(async (req, res) => {
     const name = cleanName(b.name);
     if (!name) return json(res, 400, { error:"Bitte gib einen Namen ein." });
     let p = r.players.find(x => x.token === b.token);
-    if (p){ p.name = name; broadcast(r); return json(res, 200, { token:p.token }); }
+    // Figur: jede gibt es nur einmal im Raum. Ohne Wahl (oder schon vergeben) bekommt man eine freie.
+    const av = Number.isInteger(b.av) && b.av >= 0 && b.av < AVATAR_COUNT ? b.av : null, taken = av !== null && r.players.find(x => x.av === av && x !== p);
+    if (taken && b.strict) return json(res, 409, { error:"Die Figur hat schon " + taken.name + ". Such dir eine andere aus." });
+    if (p){ p.name = name; if (av !== null && !taken) p.av = av; broadcast(r); return json(res, 200, { token:p.token, av:p.av }); }
     if (r.players.length >= 30) return json(res, 400, { error:"Der Raum ist voll." });
-    p = { id:rid(5), token:rid(16), name, team:0, conns:0 };
+    p = { id:rid(5), token:rid(16), name, team:0, conns:0, av:av !== null && !taken ? av : freeAvatar(r) };
     assignTeam(r, p); r.players.push(p); broadcast(r);
-    return json(res, 200, { token:p.token });
+    return json(res, 200, { token:p.token, av:p.av });
   }
 
   if (action === "host"){
