@@ -1132,7 +1132,7 @@ function view(r, me, host){
     now:Date.now(), code:r.code, host:!!host, urls:lanUrls(),
     you: me ? { id:me.id, name:me.name, team:me.team, av:me.av } : null,
     teamCount:r.teamCount,
-    teams:[...Array(r.teamCount).keys()].map(t => ({ name:r.teamNames[t], members:membersOf(r,t).map(p => ({ id:p.id, name:p.name, av:p.av, online:p.conns > 0 })) })),
+    teams:[...Array(r.teamCount).keys()].map(t => ({ name:r.teamNames[t], members:membersOf(r,t).map(p => ({ id:p.id, name:p.name, av:p.av, online:p.conns > 0, bot:!!p.bot })) })),
     game:g ? g.kind : null, lastResult:r.lastResult, schCats:SCH_CATS,
     ai: host ? { ...AI.status(), enabled:r.ai !== false, mod:r.mod !== false } : undefined,
     voice: host ? (voiceOnline() ? voice.tag || true : false) : undefined   // Mac-Stimme verbunden? (welche Stimme)
@@ -1512,6 +1512,13 @@ const server = http.createServer(async (req, res) => {
       case "shuffle": shuffleTeams(r); break;
       case "rename":  if (b.team >= 0 && b.team < 4) r.teamNames[b.team] = cleanName(b.name) || TEAM_NAMES[b.team]; break;
       case "kick":    r.players = r.players.filter(p => p.id !== b.id); if (g) autoAdvance(r); break;
+      case "addBot": {   // Platzhalter zum Testen: nimmt einen Platz ein, tut selbst nichts (zählt als offline)
+        if (r.players.length >= 30) return json(res, 400, { error:"Der Raum ist voll." });
+        let n = 1; while (r.players.some(x => x.name === "Bot " + n)) n++;
+        const bp = { id:rid(5), token:rid(16), name:"Bot " + n, team:0, conns:0, av:freeAvatar(r), bot:true };
+        assignTeam(r, bp); r.players.push(bp); break;
+      }
+      case "clearBots": r.players = r.players.filter(p => !p.bot); if (g) autoAdvance(r); break;
       case "start":
         if (b.game === "sch") schStart(r, b.opts || {});
         else if (b.game === "slf"){ if (!r.players.length) return json(res, 400, { error:"Dafür braucht es mindestens eine Person." }); slfStart(r, b.opts || {}); }

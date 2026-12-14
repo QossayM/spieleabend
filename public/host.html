@@ -66,6 +66,8 @@ body{padding:18px 28px 24px;min-height:100dvh;display:flex;flex-direction:column
 .pav .avatar{width:clamp(72px,6vw,104px);height:clamp(72px,6vw,104px);box-shadow:0 6px 0 rgb(0 0 0 / .3);transition:transform .25s var(--press)}
 .pav .nm{font:800 clamp(15px,1.15vw,19px) var(--body);text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pav.off{opacity:.4}
+.pav.bot{opacity:.7}
+.pav.bot .nm{font-style:italic}
 .pav.new .avatar{outline:5px solid var(--gold);outline-offset:5px}
 .pav.new::before{content:"Neu!";position:absolute;top:-12px;left:50%;transform:translateX(-50%) rotate(-4deg);z-index:1;font:900 14px var(--display);color:var(--ink);background:var(--gold);padding:4px 10px;border-radius:999px}
 .pav.new .nm{color:var(--gold)}
@@ -603,6 +605,9 @@ function renderLobby(st){
   const tools = el("div", "tools");
   tools.append(el("span", "lbl", "Teams"), seg([2,3,4], V.teamCount, n => n + " Teams", n => host("teams", { n })));
   const sh = el("button", "btn", "Neu mischen"); sh.onclick = () => host("shuffle"); tools.appendChild(sh);
+  const bots = all.filter(p => p.bot).length;
+  const ab1 = el("button", "btn", "+ Bot"); ab1.title = "Platzhalter hinzufügen (spielt nicht selbst mit)"; ab1.disabled = total >= 30; ab1.onclick = () => host("addBot"); tools.appendChild(ab1);
+  if (bots){ const rb = el("button", "btn", "Bots entfernen (" + bots + ")"); rb.onclick = () => host("clearBots"); tools.appendChild(rb); }
   if (V.ai){
     const ab = el("div", "aibox");
     ab.append(el("span", "lbl", "KI-Helfer"), seg(["an","aus"], V.ai.enabled ? "an" : "aus", m => m === "an" ? "An" : "Aus", m => host("ai", { on:m === "an" })));
@@ -620,7 +625,7 @@ function renderLobby(st){
     const avs = el("div", "avs");
     t.members.forEach(m => {
       const fresh = Date.now() - (newPl.get(m.id) || 0) < 5000;
-      const pv = el("div", "pav" + (m.online ? "" : " off") + (fresh ? " new" : ""));
+      const pv = el("div", "pav" + (m.bot ? " bot" : m.online ? "" : " off") + (fresh ? " new" : ""));
       pv.append(avatarEl(m.av), el("span", "nm", m.name));
       const x = el("button", "x", "×"); x.title = m.name + " entfernen"; x.setAttribute("aria-label", m.name + " entfernen"); x.onclick = () => host("kick", { id:m.id }); pv.appendChild(x);
       avs.appendChild(pv);
