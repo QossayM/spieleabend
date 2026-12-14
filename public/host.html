@@ -551,7 +551,7 @@ function renderLobby(st){
       Object.keys(MAF_EXTRA).forEach(k => { const on = opts.mafia.extra.includes(k), bt = el("button", null, MAF_EXTRA[k]); bt.setAttribute("aria-pressed", on);
         bt.onclick = () => { const s2 = new Set(opts.mafia.extra); on ? s2.delete(k) : s2.add(k); opts.mafia.extra = Object.keys(MAF_EXTRA).filter(x => s2.has(x)); saveOpts(); render(); }; xs.appendChild(bt); });
       box.append(opt("Sonderrollen", xs));
-      note(box, (opts.mafia.night === "eyes" ? "Augen zu: Der Fernseher spricht als Erzähler. Nachts schließen alle die Augen, aufgerufen werden nacheinander Mafia, Arzt und Detektiv, nur sie schauen dann kurz aufs Handy. Ton am Fernseher anlassen! " + (V.voice ? "Die KI-Stimme vom Mac ist verbunden. " : "Für die KI-Stimme auf dem Mac „Spieleabend-Stimme“ starten, sonst spricht die Browserstimme. ") : "Alles am Handy: Nachts machen alle gleichzeitig heimlich ihre Aufgabe am Handy, gut auch für Videoanrufe. ") + "Rollen geheim am Handy: Mafia (1 bis 4, je nach Anzahl), Detektiv (ab 5 Personen) prüft nachts eine Person, Arzt beschützt nachts eine, alle anderen sind Bürger. Sonderrollen, wenn eingeschaltet: Pate (Mafia-Boss ab 6 Personen, der Detektiv hält ihn für unschuldig), Narr (gewinnt allein, wenn die Stadt ihn rauswählt), Bürgermeister (kann sich tagsüber zeigen, dann zählt seine Stimme doppelt), Rächer (ab 8 Personen, eine Kugel pro Partie). Ab 7 Personen bleibt immer mindestens ein normaler Bürger. Tagsüber wird diskutiert und abgestimmt. Die Stadt gewinnt, wenn alle Mafiosi raus sind, die Mafia, sobald sie gleich viele sind wie der Rest. Gewinnerseite +2, wer dabei noch lebt +1.");
+      note(box, (opts.mafia.night === "eyes" ? "Augen zu: Der Fernseher spricht als Erzähler. Nachts schließen alle die Augen, aufgerufen werden nacheinander Mafia, Arzt und Detektiv, nur sie schauen dann kurz aufs Handy. Ton am Fernseher anlassen! " + (V.voice ? "Die KI-Stimme vom Mac ist verbunden. " : "Für die KI-Stimme auf dem Mac die App „Spieleabend“ öffnen, sonst spricht die Browserstimme. ") : "Alles am Handy: Nachts machen alle gleichzeitig heimlich ihre Aufgabe am Handy, gut auch für Videoanrufe. ") + "Rollen geheim am Handy: Mafia (1 bis 4, je nach Anzahl), Detektiv (ab 5 Personen) prüft nachts eine Person, Arzt beschützt nachts eine, alle anderen sind Bürger. Sonderrollen, wenn eingeschaltet: Pate (Mafia-Boss ab 6 Personen, der Detektiv hält ihn für unschuldig), Narr (gewinnt allein, wenn die Stadt ihn rauswählt), Bürgermeister (kann sich tagsüber zeigen, dann zählt seine Stimme doppelt), Rächer (ab 8 Personen, eine Kugel pro Partie). Ab 7 Personen bleibt immer mindestens ein normaler Bürger. Tagsüber wird diskutiert und abgestimmt. Die Stadt gewinnt, wenn alle Mafiosi raus sind, die Mafia, sobald sie gleich viele sind wie der Rest. Gewinnerseite +2, wer dabei noch lebt +1.");
     } }));
   side.appendChild(gs);
   L.appendChild(side); st.appendChild(L);
@@ -1289,6 +1289,16 @@ if (window.speechSynthesis){
   const unlock = () => { audioCtx(); try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch(e){} };
   document.addEventListener("pointerdown", unlock, { once:true }); document.addEventListener("keydown", unlock, { once:true });
 }
+// Mac-Stimme wecken: Die App „Spieleabend“ öffnet die Host-Seite mit ?stimme=1, so weiß dieser Browser, dass die App da ist.
+// Fehlt die Stimme, weckt sie der nächste Klick über spieleabend-stimme:// (Chrome fragt beim ersten Mal, „Immer erlauben“).
+if (new URLSearchParams(location.search).has("stimme")){ store.set("spieleabend-weck", true); history.replaceState(null, "", location.pathname); }
+let wokeAt = 0;
+function wakeVoice(){
+  if (!store.get("spieleabend-weck") || !V || V.voice || !voiceOn || Date.now() - wokeAt < 90000) return;
+  wokeAt = Date.now();
+  const a = document.createElement("a"); a.href = "spieleabend-stimme://start"; a.click();
+}
+document.addEventListener("pointerdown", wakeVoice, true); document.addEventListener("keydown", wakeVoice, true);
 
 /* ---------- Mafia ---------- */
 function renderMafia(st){

@@ -5,14 +5,15 @@ Das Programm verbindet sich selbst mit dem Spiel-Server (kein Router, keine Frei
 holt sich dort die Sätze ab, spricht sie mit der gewählten KI-Stimme und schickt das Audio zurück.
 Jeder Satz wird auf dem Mac gespeichert und nie zweimal erzeugt.
 
-Start:   ./Spieleabend-Stimme.command   (oder: python stimme.py)
-Autostart: ./Stimme-Autostart.command  -> läuft dann ab dem Anmelden im Hintergrund, Log: ~/.spieleabend-stimme/stimme.log
-Das Modell wird erst geladen, wenn wirklich ein neuer Satz gesprochen werden muss, und nach 20 Minuten
-ohne Arbeit wieder freigegeben. Solange die Stimme arbeitet, schläft der Mac nicht ein.
+Start:   App „Spieleabend“ (einmal mit ./App-einrichten.command anlegen): startet die Stimme im Hintergrund und
+         öffnet die Host-Seite. Die Host-Seite weckt die Stimme auch selbst, wenn sie fehlt. Log: ~/.spieleabend-stimme/stimme.log
+         Ohne App: ./Spieleabend-Stimme.command   (oder: python stimme.py)
+Nach 20 Minuten ohne Sätze beendet sich die Stimme aus der App ganz (im Terminal: Modell wird nur freigegeben).
+Es läuft immer höchstens eine Stimme. Solange sie arbeitet, schläft der Mac nicht ein.
 Probe:   python stimme.py --probe "Ein Satz zum Anhören"   -> legt WAV-Dateien in ~/.spieleabend-stimme/proben/
 Einstellungen: ~/.spieleabend-stimme/config.json  {"server": "...", "key": "...", "stimme": "h"}
 """
-import gc, hashlib, io, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, wave
+import fcntl, gc, hashlib, io, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~/.spieleabend-stimme")
@@ -84,10 +85,13 @@ class Sprecher:
             except OSError:
                 self.awake = None
 
-    def rest(self):
-        """Lange nichts zu tun: Modell freigeben und den Mac wieder schlafen lassen."""
+    def rest(self, app=False):
+        """Lange nichts zu tun: Modell freigeben und den Mac wieder schlafen lassen (aus der App: ganz beenden)."""
         if time.time() - self.used < IDLE:
             return
+        if app:
+            log(f"💤 Seit {IDLE // 60} Minuten keine Host-Seite offen und keine Sätze – Stimme beendet sich.")
+            sys.exit(0)
         if self.awake is not None:
             self.awake.terminate(); self.awake = None
         if self.model is not None:
@@ -166,12 +170,12 @@ class Sprecher:
         return res
 
 
-def call(url, data=None, ctype=None, timeout=40):
+def call(url, data=None, ctype=None, timeout=40, headers=False):
     req = urllib.request.Request(url, data=data, method="POST" if data is not None else "GET")
     if ctype:
         req.add_header("Content-Type", ctype)
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.status, r.read()
+        return (r.status, r.read(), r.headers) if headers else (r.status, r.read())
 
 
 def deliver(url, data):
@@ -187,19 +191,34 @@ def deliver(url, data):
             time.sleep(0.5 * (i + 1))
 
 
-def run(cfg):
+def run(cfg, app=False):
     if not cfg["key"]:
         sys.exit(f"Kein Schlüssel eingetragen ({CONFIG}).")
+    # nur eine Stimme gleichzeitig (App, Host-Seite und Terminal können sie alle starten)
+    global _lock
+    os.makedirs(HOME, exist_ok=True)
+    _lock = open(os.path.join(HOME, "stimme.lock"), "w")
+    try:
+        fcntl.flock(_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        if not app:
+            print("Die Stimme läuft schon im Hintergrund.", flush=True)
+        sys.exit(3)
     sp = Sprecher(cfg["stimme"])
+    if app:   # gleich wird gespielt: Modell schon laden, Mac wach halten
+        sp.touch()
+        sp.load()
     # v: Server merkt, wenn die Stimme wechselt. w: dieses Programm (der Server gibt Verlorenes so neu aus)
     q = "key=" + urllib.parse.quote(cfg["key"]) + "&v=" + sp.tag + "&w=" + os.urandom(4).hex()
     base = cfg["server"]
     log(f"Verbinde mit {base} …")
     connected, pause = False, 2
     while True:
-        sp.rest()
+        sp.rest(app)
         try:
-            status, body = call(f"{base}/voice/next?{q}&n=4", timeout=45)
+            status, body, head = call(f"{base}/voice/next?{q}&n=4", timeout=45, headers=True)
+            if app and head.get("X-Host") == "1":   # Host-Seite ist offen: weiter bereit bleiben
+                sp.touch()
             if not connected:
                 log("✅ Verbunden! Die Host-Seite spricht jetzt mit dieser Stimme.")
                 connected, pause = True, 2
@@ -262,6 +281,6 @@ if __name__ == "__main__":
         if len(sys.argv) > 1 and sys.argv[1] == "--probe":
             probe(cfg, sys.argv[2:] or ["Guten Morgen, ihr Schlafmützen! Heute Nacht hat es leider Bea erwischt. Und Bea war … Mafia!"])
         else:
-            run(cfg)
+            run(cfg, app="--app" in sys.argv[1:])
     except KeyboardInterrupt:
         log("Stimme beendet. Bis zum nächsten Spieleabend!")

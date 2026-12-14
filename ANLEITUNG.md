@@ -82,22 +82,21 @@ Einmalig einrichten:
 1. Im Ordner `stimme` die Datei `einrichten.command` doppelklicken (lädt etwa 4 GB, dauert ein paar Minuten).
 2. Den Schlüssel aus `~/.spieleabend-stimme/config.json` (Eintrag `"key"`) bei Render unter
    Dienst „spieleabend“ → „Environment“ als `VOICE_KEY` eintragen → speichern.
+3. `stimme/App-einrichten.command` doppelklicken. Das legt die App „Spieleabend“ in „Programme“ an, am besten ins Dock ziehen.
 
-Am bequemsten (einmalig): `stimme/Stimme-Autostart.command` doppelklicken. Dann läuft die Stimme ab dem Anmelden
-unsichtbar im Hintergrund, auch nach jedem Neustart, und vor dem Spiel muss nichts mehr geöffnet werden.
-Das Modell lädt erst beim ersten neuen Satz (ein paar Sekunden) und gibt den Speicher nach 20 Minuten ohne Sätze wieder frei.
-Solange gesprochen wird, schläft der Mac nicht ein. Log: `~/.spieleabend-stimme/stimme.log`.
-Ausschalten: dieselbe Datei nochmal doppelklicken. Nach einem Update `Spieleabend-Stimme.command` einmal doppelklicken,
-das übernimmt die neue Version und zeigt, was die Stimme macht.
-
-Ohne Autostart, vor jedem Spieleabend:
-- `stimme/Spieleabend-Stimme.command` doppelklicken und das Fenster offen lassen. Der Mac schläft solange nicht ein.
-- Am Fernseher steht dann oben „Erzähler: KI-Stimme“.
-- Schon in der Lobby lässt der Fernseher alle festen Ansagen vorbereiten. Der Mac speichert jeden Satz,
+Spieleabend starten:
+- Auf die App „Spieleabend“ klicken. Sie startet die Stimme im Hintergrund und öffnet die Host-Seite.
+- Öffnest du die Host-Seite anders (z. B. über ein Lesezeichen), weckt der erste Klick auf der Seite die Stimme.
+  Chrome fragt beim ersten Mal „Spieleabend öffnen?“: Haken bei „Immer erlauben“ setzen, dann nie wieder.
+- Auf der Host-Seite steht nach ein paar Sekunden oben „Erzähler: KI-Stimme“.
+- Schon in der Lobby lässt die Host-Seite alle festen Ansagen vorbereiten. Der Mac speichert jeden Satz,
   ab dem zweiten Abend kommen sie also sofort. Sätze mit Namen entstehen live in wenigen Sekunden.
+- Ist 20 Minuten lang keine Host-Seite mehr offen (oder dort nichts passiert), beendet sich die Stimme von selbst. Solange sie arbeitet, schläft der Mac nicht ein.
+  Log: `~/.spieleabend-stimme/stimme.log`. Nach einem Update der Stimme `App-einrichten.command` nochmal doppelklicken.
+- Ohne App geht es auch: `stimme/Spieleabend-Stimme.command` doppelklicken und das Fenster offen lassen.
 
-Stimme wechseln: in `~/.spieleabend-stimme/config.json` bei `"stimme"` einen Buchstaben eintragen und das Programm neu starten
-(mit Autostart: `Spieleabend-Stimme.command` doppelklicken).
+Stimme wechseln: in `~/.spieleabend-stimme/config.json` bei `"stimme"` einen Buchstaben eintragen und die Stimme neu starten
+(läuft sie gerade, im Log nachsehen und 20 Minuten warten oder `pkill -f "stimme.py --app"`).
 Standard ist h (Kiez-Boss mit arabischem Akzent, tief und rau, passt zu den Straßendeutsch-Ansagen).
 Weitere: g = junger Neuköllner, locker, i = aufgedrehter Hype-Typ, a = lockerer Showmaster, b = fröhliche Moderatorin, c = tiefe Radiostimme.
 Hörproben: `stimme/Spieleabend-Stimme.command --probe "Ein Satz"` legt WAV-Dateien in `~/.spieleabend-stimme/proben/`.

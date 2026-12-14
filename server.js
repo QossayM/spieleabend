@@ -1362,6 +1362,9 @@ function rawBody(req, max){
     req.on("data", d => { n += d.length; if (n > max){ fail(new Error("zu groß")); req.destroy(); } else parts.push(d); });
     req.on("end", () => ok(Buffer.concat(parts))); req.on("error", fail); });
 }
+// Ist irgendwo eine Host-Seite offen und wird dort gespielt (in den letzten 30 Minuten etwas passiert)? Dann bleibt die Stimme
+// aus der App an. Sonst beendet sie sich nach 20 Minuten ohne Sätze, auch wenn die Host-Seite nur vergessen offen ist.
+const hostOpen = () => [...rooms.values()].some(r => Date.now() - r.touched < 30 * 60000 && [...r.clients].some(c => c.host));
 function voiceRoute(req, res, url){
   if (!VOICE_KEY || url.searchParams.get("key") !== VOICE_KEY){ res.writeHead(403, { "Content-Type":"text/plain; charset=utf-8" }); return res.end(VOICE_KEY ? "Falscher Schlüssel" : "VOICE_KEY ist auf dem Server nicht gesetzt"); }
   voice.lastSeen = Date.now();
@@ -1373,7 +1376,7 @@ function voiceRoute(req, res, url){
     // Der Mac fragt erst wieder, wenn er alles Bisherige abgeliefert hat: was er noch „hat“, ist unterwegs verloren gegangen
     const by = String(url.searchParams.get("w") || "").slice(0, 40);
     voiceRequeue(j => j.by === by);
-    const w = { res, by, n:Math.max(1, Math.min(6, Number(url.searchParams.get("n")) || 1)), to:setTimeout(() => { voice.waiting.splice(voice.waiting.indexOf(w), 1); voice.lastSeen = Date.now(); res.writeHead(204); res.end(); }, 25000) };
+    const w = { res, by, n:Math.max(1, Math.min(6, Number(url.searchParams.get("n")) || 1)), to:setTimeout(() => { voice.waiting.splice(voice.waiting.indexOf(w), 1); voice.lastSeen = Date.now(); res.writeHead(204, hostOpen() ? { "X-Host":"1" } : {}); res.end(); }, 25000) };
     req.on("close", () => { const i = voice.waiting.indexOf(w); if (i < 0) return;   // Mac plötzlich weg: gilt nach 10 s als getrennt,
       clearTimeout(w.to); voice.waiting.splice(i, 1); voice.lastSeen = Math.min(voice.lastSeen, Date.now() - 50000); });   // außer er meldet sich gleich wieder
     voice.waiting.push(w); voiceCheck(); voiceHandOut(); return;
