@@ -1328,11 +1328,15 @@ function voiceHandOut(){                                 // wartendem Mac den n�
     json(w.res, 200, { jobs:jobs.map(j => ({ id:j.id, text:j.text })) });
   }
 }
+// Wie lange ein Satz auf den Mac warten darf: wer gerade zuhört, höchstens 2 Minuten (dann springt die Browserstimme ein).
+// Vorbestelltes darf in der Schlange warten, bis es drankommt, sonst schafft der Mac bei vielen Sätzen nur die ersten.
+const TTS_WAIT_NOW = 120000, TTS_WAIT_LATER = 30 * 60000;
 function ttsAudio(text, urgent, front){
   if (ttsCache.has(text)) return Promise.resolve(ttsCache.get(text));
   const old = [...voice.jobs.values()].find(j => j.text === text);
   if (old){
     const i = voice.normal.indexOf(old);
+    if (urgent) old.limit(TTS_WAIT_NOW);                // jetzt hört jemand zu: nicht mehr ewig warten
     if (urgent && !old.sent && i >= 0){ voice.normal.splice(i, 1); old.urgent = true; voice.urgent.push(old); }
     else if (front && !old.sent && i > 0){ voice.normal.splice(i, 1); voice.normal.unshift(old); }   // wird bald gebraucht: nach vorn
     return old.p;
@@ -1340,11 +1344,14 @@ function ttsAudio(text, urgent, front){
   if (!voiceOnline()) return Promise.reject(new Error("Mac-Stimme nicht verbunden"));
   const j = { id:rid(10), text, sent:0, urgent:!!urgent };
   j.p = new Promise((ok, fail) => {
-    const to = setTimeout(() => j.fail(new Error("Mac-Stimme zu langsam")), 120000);
+    let to = null, until = Infinity;
+    j.limit = ms => { if (Date.now() + ms >= until) return;   // Frist nur verkürzen, nie verlängern
+      until = Date.now() + ms; clearTimeout(to); to = setTimeout(() => j.fail(new Error("Mac-Stimme zu langsam")), ms); };
     const end = () => { clearTimeout(to); voice.jobs.delete(j.id); for (const q of [voice.urgent, voice.normal]){ const i = q.indexOf(j); if (i >= 0) q.splice(i, 1); } };
     j.done = (buf, keep) => { end(); if (keep) ttsKeep(text, buf); ok(buf); };
     j.fail = e => { end(); fail(e); };
   });
+  j.limit(urgent ? TTS_WAIT_NOW : TTS_WAIT_LATER);
   voice.jobs.set(j.id, j);
   if (urgent) voice.urgent.push(j); else if (front) voice.normal.unshift(j); else voice.normal.push(j);
   voiceHandOut();
