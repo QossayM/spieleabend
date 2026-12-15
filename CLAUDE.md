@@ -19,6 +19,8 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
   holt Sätze per `/voice/next`. `public/pocket/`: Kyutai-TTS im Browser.
   Erzählton: chilliger Typ aus Österreich mit Nahost-Wurzeln (schauts, bissl, Oida, wallah, yallah …), nicht übertreiben, kein „Digga/Kiez/nich“.
   Nach Änderungen an Erzählersätzen das Paket `public/pack/` neu aufnehmen: `node stimme/paket.js X.json` → `stimme/paket.py X.json`.
+  Andere Mac-Stimme: Paket neu aufnehmen, `public/pocket/voice_h.f32` mit `stimme/pocket_stimme.py` neu berechnen (dort `?v=` in pocket.js erhöhen),
+  und `stimme/App-einrichten.command` neu ausführen: die App startet eine Kopie von stimme.py aus `~/.spieleabend-stimme/app/`.
 - **Nicht lesen** (groß, nur Daten/Binär): `data/*.json` (nur grep), `public/qrcode.js`, `public/pocket/vocab.json`,
   `public/pack/*.mp3`, `public/music.mp3`, `stimme/stimmen/*.wav`.
 

@@ -57,6 +57,8 @@ def main():
         os.remove(os.path.join(PACK, f))
     with open(os.path.join(PACK, "index.json"), "w") as h:
         json.dump(ids, h)
+    with open(os.path.join(PACK, "stimme.json"), "w") as h:   # der Host nimmt das Paket nur, wenn der Mac genau so spricht
+        json.dump({"tag": sp.tag}, h)
     stimme.log(f"Fertig: {len(ids)} Aufnahmen, {len(weg)} alte gelöscht, index.json geschrieben.")
 
 

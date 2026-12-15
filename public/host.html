@@ -268,7 +268,7 @@ function qrImg(text, cell){
   if (!qrCache.has(k)){ const q = qrcode(0, "M"); q.addData(text); q.make(); qrCache.set(k, q.createDataURL(cell || 8, 2)); }
   const i = new Image(); i.src = qrCache.get(k); i.alt = "QR-Code zum Beitreten"; return i;
 }
-function flash(msg){ const p = el("p", "err", msg); p.style.textAlign = "center"; $("stage").before(p); setTimeout(() => p.remove(), 4000); }
+function flash(msg, ms = 4000){ const p = el("p", "err", msg); p.style.textAlign = "center"; $("stage").before(p); setTimeout(() => p.remove(), ms); }
 
 /* Hintergrundmusik: nur hier am Host, in Dauerschleife. Browser erlauben Ton erst nach dem ersten Klick. */
 const music = new Audio("/music.mp3"); music.loop = true; music.volume = 0.35; music.preload = "none";
@@ -1025,7 +1025,7 @@ function renderSpy(st){
 }
 
 /* ---------- Erzähler (Mafia) ----------
-   Die KI-Stimme (Qwen3-TTS) kommt vom Mac des Gastgebers über den Server (Programm „Spieleabend-Stimme“, Ordner stimme/).
+   Die KI-Stimme (Chatterbox) kommt vom Mac des Gastgebers über den Server (Programm „Spieleabend-Stimme“, Ordner stimme/).
    Ist der Mac nicht verbunden, springt die beste deutsche Browserstimme ein. Ansagen werden in Stücke zerlegt (siehe chunks),
    die nahtlos hintereinander laufen. Der Server wartet mit der Zeit einer Phase, bis der Erzähler fertig ist (narrDone).
    Mehrere Varianten pro Ansage, damit es nicht jede Nacht gleich klingt. */
@@ -1140,9 +1140,15 @@ const packId = t => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57;              // cyrb
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
-fetch("/pack/index.json").then(r => r.ok ? r.json() : []).then(ids => packIds = new Set(ids)).catch(() => packIds = new Set());
+// Mit welcher Mac-Stimme das Paket aufgenommen ist (stimme/paket.py). Spricht der Mac anders (alte Kopie der App,
+// andere Einstellung), bleibt das Paket weg und der Mac spricht alles selbst: sonst wechseln sich zwei Stimmen ab.
+// Die Kennung hängt auch an jeder Adresse: Der Browser speichert Aufnahmen einen Tag, nach einem Stimmwechsel holt er neue.
+let packTag = "";
+Promise.all([fetch("/pack/index.json").then(r => r.ok ? r.json() : []), fetch("/pack/stimme.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))])
+  .then(([ids, j]) => { packTag = j.tag || ""; packIds = new Set(ids); }).catch(() => packIds = new Set());
+const packFits = () => !V || !V.voice || V.voice === true || !packTag || V.voice === packTag;
 // Kennung der Aufnahme zu einem Stück (auch ohne das „…“, das der Schlusssatz bekommt), sonst ""
-const packOf = t => { if (!packIds) return ""; for (const x of [t, t.replace(/\s*…$/, "")]){ const id = packId(x); if (packIds.has(id)) return id; } return ""; };
+const packOf = t => { if (!packIds || !packFits()) return ""; for (const x of [t, t.replace(/\s*…$/, "")]){ const id = packId(x); if (packIds.has(id)) return id; } return ""; };
 const localVoice = () => !V.voice && pocket.state === "ready";            // ohne Mac, Browser-Erzähler bereit
 const narratorReady = () => !!V.voice || pocket.state === "ready";
 const loadScript = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok;
@@ -1168,7 +1174,7 @@ function localFetch(text, urgent){
   const id = packOf(text), key = "L:" + text;
   if (urgent && ttsBlobs.has(key) && window.PocketTTS) PocketTTS.hurry(text);   // vorbestellt, jetzt gebraucht: vorziehen
   if (!ttsBlobs.has(key)) ttsBlobs.set(key, (id
-      ? fetch("/pack/" + id + ".mp3").then(r => { if (!r.ok) throw new Error("Aufnahme fehlt"); return r.arrayBuffer(); }).then(ab => new Promise((ok, no) => actx.decodeAudioData(ab, ok, no)))
+      ? fetch("/pack/" + id + ".mp3?v=" + packTag).then(r => { if (!r.ok) throw new Error("Aufnahme fehlt"); return r.arrayBuffer(); }).then(ab => new Promise((ok, no) => actx.decodeAudioData(ab, ok, no)))
       : PocketTTS.speak(text, urgent).then(a => { const b = actx.createBuffer(1, a.length, PocketTTS.SAMPLE_RATE); b.copyToChannel(a, 0); return b; }))
     .then(prepare)
     .catch(e => { ttsBlobs.delete(key); if (!e || e.message !== "abgebrochen") console.warn("Erzähler:", e && e.message); return null; }));
@@ -1550,7 +1556,8 @@ function prefetchReacts(){
 }
 function narrate(){
   if (V.voice !== voiceSeen){                    // Mac kam, ging oder spricht jetzt eine andere Stimme
-    if (V.voice && V.voice !== true && V.voice !== voiceTag){ ttsBlobs.clear(); voiceTag = V.voice; }
+    if (V.voice && V.voice !== true && V.voice !== voiceTag){ ttsBlobs.clear(); voiceTag = V.voice;
+      if (!packFits()) flash("Die Mac-Stimme ist veraltet oder anders eingestellt als die Aufnahmen. Sie spricht jetzt alles selbst (langsamer). Abhilfe: stimme/App-einrichten.command nochmal doppelklicken.", 20000); }
     voiceSeen = V.voice; prefetched = ""; planSent = "";   // nach Wiederverbinden neu bestellen (geht schnell, der Mac hat es gespeichert)
   }
   if (V.voice && voiceOn && prefetched !== V.code){ prefetched = V.code; prefetchPlan(); prefetchReacts(); }
