@@ -18,7 +18,8 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
 - `stimme/`: Python-App für den Mac (Chatterbox Multilingual, klont Stimme h mit `lang_code="ar"` = leichter arabischer Akzent),
   holt Sätze per `/voice/next`. `public/pocket/`: Kyutai-TTS im Browser.
   Bei „ar“ liest das Modell deutsche Buchstaben falsch (st, z, j, w, v): `aussprache()` in stimme.py schreibt den Text vorher
-  lautgetreu um (Schtunde, Tseit, yetst, ver …); Namen markiert host.html mit \u2060 und bleiben unverändert.
+  lautgetreu um (Schtunde, Tseit, yetst, ver …) und schreibt Ziffern als Zahlwörter aus (sonst arabisch gelesen);
+  Namen markiert host.html mit \u2060 und bleiben bis auf Ziffern unverändert (Bot 1 → Bot eins).
   Regeln geändert → Kennung (`cbN`) in stimme.py erhöhen und Paket neu aufnehmen.
   Erzählton: chilliger Typ aus Österreich mit Nahost-Wurzeln (schauts, bissl, Oida, wallah, yallah …), nicht übertreiben, kein „Digga/Kiez/nich“.
   Nach Änderungen an Erzählersätzen das Paket `public/pack/` neu aufnehmen: `node stimme/paket.js X.json` → `stimme/paket.py X.json`.

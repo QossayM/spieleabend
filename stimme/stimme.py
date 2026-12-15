@@ -96,16 +96,42 @@ def _wort(w):
     w = w.replace("ß", "ss")
     w = _re.sub(r"(?<=[aeiouäöüylr])g(?=t?$)", "k", w)                                       # Sieg, weg, fragt, wichtig (österreichisch -ik)
     return w
+# Ziffern liest die arabische Einstellung arabisch („Bot 1“): darum vorher als deutsche Zahlwörter ausschreiben.
+_EINER = ["null", "eins", "zwei", "drei", "vier", "fünf", "seks", "sieben", "acht", "neun", "zehn", "elf", "zwölf",
+          "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn"]
+_ZEHNER = ["", "", "zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig"]
+def zahlwort(n):
+    if n < 20: return _EINER[n]
+    if n < 100:
+        e = n % 10
+        return ((("ein" if e == 1 else _EINER[e]) + "und") if e else "") + _ZEHNER[n // 10]
+    if n < 1000:
+        h, r = divmod(n, 100)
+        return ("" if h == 1 else _EINER[h]) + "hundert" + (zahlwort(r) if r else "")
+    t, r = divmod(n, 1000)
+    return ("" if t == 1 else zahlwort(t)) + "tausend" + (zahlwort(r) if r else "")
+def _zahlen(t):
+    t = _re.sub(r"(?<=[^\W\d_])(?=\d)|(?<=\d)(?=[^\W\d_])", " ", t)                          # Bot1 -> Bot 1, 2te -> 2 te
+    t = _re.sub(r"(\d+),(\d+)", lambda m: m.group(1) + " komma " + " ".join(_EINER[int(c)] for c in m.group(2)), t)
+    t = t.replace("%", " Prozent")
+    def z(m):
+        s = m.group(0)
+        if len(s) > 6 or (len(s) > 1 and s[0] == "0"):                                      # 007, Telefonnummern: Ziffer für Ziffer
+            return " ".join(_EINER[int(c)] for c in s)
+        return zahlwort(int(s))
+    return _re.sub(r"\d+", z, t)
 def aussprache(text):
     out, name = [], False
     for teil in _re.split("(" + NAME + ")", text):
         if teil == NAME:
             name = not name
-        elif name:
-            out.append(teil)
+        elif name:   # Namen bleiben, nur Zahlen darin werden deutsch (Bot 1 -> Bot eins)
+            out.append(_re.sub(r"\d+", lambda m: " ".join(_wort(w) for w in _zahlen(m.group(0)).split()), _zahlen_trenn(teil)))
         else:
-            out.append(_re.sub(r"[A-Za-zÄÖÜäöüß]+", lambda m: _wort(m.group(0)), teil))
+            out.append(_re.sub(r"[A-Za-zÄÖÜäöüß]+", lambda m: _wort(m.group(0)), _zahlen(teil)))
     return "".join(out)
+def _zahlen_trenn(t):
+    return _re.sub(r"(?<=[^\W\d_])(?=\d)|(?<=\d)(?=[^\W\d_])", " ", t)
 
 
 class Sprecher:
@@ -124,7 +150,7 @@ class Sprecher:
         # damit er ausklingt). Ändert die Kennung, damit alte Aufnahmen neu erzeugt werden.
         self.tag = hashlib.sha1((MODEL + "|" + stimme + "|" + self.ref_text + "|ende3").encode()).hexdigest()[:10]
         if self.cb:   # eigene Kennung: der Host merkt den Wechsel, alte Aufnahmen werden nicht verwendet
-            self.tag = hashlib.sha1(f"{CB_MODEL}|{stimme}|{self.lang}|{self.ex}|cb3".encode()).hexdigest()[:10]   # cb3: mit Aussprache-Regeln
+            self.tag = hashlib.sha1(f"{CB_MODEL}|{stimme}|{self.lang}|{self.ex}|cb4".encode()).hexdigest()[:10]   # cb4: Aussprache-Regeln, Zahlen deutsch
         self.stimme, self.model, self.awake, self.used = stimme, None, None, time.time()
         import numpy as np
         self.np = np
