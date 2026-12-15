@@ -12,6 +12,8 @@ Nach 20 Minuten ohne Sätze beendet sich die Stimme aus der App ganz (im Termina
 Es läuft immer höchstens eine Stimme. Solange sie arbeitet, schläft der Mac nicht ein.
 Probe:   python stimme.py --probe "Ein Satz zum Anhören"   -> legt WAV-Dateien in ~/.spieleabend-stimme/proben/
 Einstellungen: ~/.spieleabend-stimme/config.json  {"server": "...", "key": "...", "stimme": "h"}
+  optional: "modell": "chatterbox" (Standard) oder "qwen", "sprache": "ar" (Akzent), "lebhaft": 0.1 (0–1, wie betont er spricht)
+Stimme: Chatterbox Multilingual klont „h“ und spricht Deutsch mit arabischer Spracheinstellung, das gibt den leichten Akzent.
 """
 import fcntl, gc, hashlib, io, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, wave
 
@@ -20,6 +22,7 @@ HOME = os.path.expanduser("~/.spieleabend-stimme")
 CONFIG = os.path.join(HOME, "config.json")
 CACHE = os.path.join(HOME, "cache")
 MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit"   # 4 Bit: gleiche Stimme, einzelne Sätze gut 20 % schneller als 8 Bit
+CB_MODEL = "mlx-community/chatterbox-multilingual-v3"     # kann Arabisch: Deutsch mit dieser Einstellung klingt nach leichtem Akzent
 IDLE = int(os.environ.get("SPIELEABEND_IDLE", 20 * 60))  # so lange ohne Sätze: Modell aus dem Speicher, Mac darf wieder schlafen
 
 
@@ -41,7 +44,7 @@ def log(*a):
 
 
 def load_config():
-    c = {"server": "https://spieleabend-ynoa.onrender.com", "key": "", "stimme": "h"}
+    c = {"server": "https://spieleabend-ynoa.onrender.com", "key": "", "stimme": "h", "modell": "chatterbox", "sprache": "ar", "lebhaft": 0.1}
     if os.path.exists(CONFIG):
         with open(CONFIG, encoding="utf-8") as f:
             c.update(json.load(f))
@@ -52,7 +55,11 @@ def load_config():
 
 
 class Sprecher:
-    def __init__(self, stimme):
+    def __init__(self, cfg):
+        stimme = cfg["stimme"]
+        self.cb = cfg.get("modell", "chatterbox") != "qwen"
+        self.lang, self.ex = str(cfg.get("sprache", "ar")), float(cfg.get("lebhaft", 0.1))
+        self.conds = None
         ref = os.path.join(HERE, "stimmen", stimme)
         if not os.path.exists(ref + ".wav"):
             sys.exit(f"Stimme „{stimme}“ gibt es nicht (Ordner stimme/stimmen/).")
@@ -62,6 +69,8 @@ class Sprecher:
         # „ende3“: leise Wortenden bleiben, sanftes Ausblenden (der Host hängt dem Schlusssatz ein „…“ an,
         # damit er ausklingt). Ändert die Kennung, damit alte Aufnahmen neu erzeugt werden.
         self.tag = hashlib.sha1((MODEL + "|" + stimme + "|" + self.ref_text + "|ende3").encode()).hexdigest()[:10]
+        if self.cb:   # eigene Kennung: der Host merkt den Wechsel, alte Aufnahmen werden nicht verwendet
+            self.tag = hashlib.sha1(f"{CB_MODEL}|{stimme}|{self.lang}|{self.ex}|cb1".encode()).hexdigest()[:10]
         self.stimme, self.model, self.awake, self.used = stimme, None, None, time.time()
         import numpy as np
         self.np = np
@@ -70,9 +79,11 @@ class Sprecher:
         """Modell erst laden, wenn es gebraucht wird (dauert ein paar Sekunden)."""
         if self.model is not None:
             return
-        log(f"Lade Qwen3-TTS mit Stimme „{self.stimme}“ …")
+        log(f"Lade {'Chatterbox' if self.cb else 'Qwen3-TTS'} mit Stimme „{self.stimme}“ …")
         from mlx_audio.tts.utils import load_model
-        self.model = load_model(MODEL)
+        self.model = load_model(CB_MODEL if self.cb else MODEL)
+        if self.cb:   # Referenzstimme nur einmal auswerten, nicht bei jedem Satz
+            self.conds = self.model.prepare_conditionals(self.ref_wav, 24000, exaggeration=self.ex)
         self.wav("Los geht's!")   # Aufwärmen
         log("Stimme bereit.")
 
@@ -95,7 +106,7 @@ class Sprecher:
         if self.awake is not None:
             self.awake.terminate(); self.awake = None
         if self.model is not None:
-            self.model = None
+            self.model = self.conds = None
             gc.collect()
             try:
                 import mlx.core as mx
@@ -131,14 +142,19 @@ class Sprecher:
         return int(60 + max(len(t) for t in texts) * 2.2)
 
     def wav(self, text):
+        if self.cb:
+            # Chatterbox erzeugt 25 Töne pro Sekunde: Grenze großzügig nach Textlänge (gegen Weiterplappern)
+            rs = list(self.model.generate(text=text, conds=self.conds, exaggeration=self.ex, lang_code=self.lang,
+                                          max_new_tokens=int(100 + len(text) * 4), verbose=False))
+            return self._pack(self.np.concatenate([self.np.array(r.audio, dtype=self.np.float32).reshape(-1) for r in rs]), rs[0].sample_rate)
         rs = list(self.model.generate(text=text, ref_audio=self.ref_wav, ref_text=self.ref_text,
                                       lang_code="german", max_tokens=self._max_tokens([text])))
         return self._pack(self.np.concatenate([self.np.array(r.audio, dtype=self.np.float32).reshape(-1) for r in rs]), rs[0].sample_rate)
 
     def wavs(self, texts):
         """Mehrere Sätze in einem Durchgang (schneller als einzeln)."""
-        if len(texts) == 1:
-            return [self.wav(texts[0])]
+        if len(texts) == 1 or self.cb:   # Chatterbox kann keine Stapel: der Reihe nach
+            return [self.wav(t) for t in texts]
         out = [None] * len(texts)
         for r in self.model.batch_generate(texts=texts, ref_audio=self.ref_wav, ref_text=self.ref_text,
                                            lang_code="german", max_tokens=self._max_tokens(texts)):
@@ -204,7 +220,7 @@ def run(cfg, app=False):
         if not app:
             print("Die Stimme läuft schon im Hintergrund.", flush=True)
         sys.exit(3)
-    sp = Sprecher(cfg["stimme"])
+    sp = Sprecher(cfg)
     if app:   # gleich wird gespielt: Modell schon laden, Mac wach halten
         sp.touch()
         sp.load()
@@ -264,7 +280,7 @@ def run(cfg, app=False):
 
 def probe(cfg, texts):
     os.makedirs(os.path.join(HOME, "proben"), exist_ok=True)
-    sp = Sprecher(cfg["stimme"])
+    sp = Sprecher(cfg)
     sp.load()
     for i, t in enumerate(texts):
         t0 = time.time()

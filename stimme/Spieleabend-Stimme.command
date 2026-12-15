@@ -1,5 +1,5 @@
 #!/bin/sh
-# Doppelklick startet die KI-Stimme (Qwen3-TTS) für den Spieleabend im Terminal.
+# Doppelklick startet die KI-Stimme (Chatterbox) für den Spieleabend im Terminal.
 # Fenster offen lassen, solange gespielt wird. Der Mac schläft in der Zeit nicht ein.
 # Bequemer: einmal „App-einrichten.command“ doppelklicken, dann startet die App „Spieleabend“ die Stimme mit.
 cd "$(dirname "$0")"

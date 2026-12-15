@@ -79,14 +79,20 @@ Mafia ist ausgegraut, bis ein Erzähler bereit ist. Dafür gibt es zwei Wege:
 **Erzähler im Browser (Mac und Windows, ein Klick):** Auf der Mafia-Kachel „Erzähler einrichten“ klicken.
 Der Browser lädt einmalig etwa 125 MB (Sprachmodell Pocket TTS von Kyutai, CC BY 4.0) und merkt sie sich.
 Danach ist Mafia frei, auch an späteren Abenden ohne erneuten Download. Nichts wird installiert.
-- Alle festen Ansagen kommen als fertige Aufnahmen der Stimme h aus `public/pack/` und klingen wie die Mac-Stimme.
-- Sätze mit Spielernamen erzeugt der Browser selbst mit einer Nachbildung der Stimme h. Das dauert ein paar Sekunden
-  und klingt etwas einfacher als die Mac-Stimme.
+- Alle festen Ansagen kommen als fertige Aufnahmen der Mac-Stimme aus `public/pack/`.
+- Sätze mit Spielernamen erzeugt der Browser selbst mit einer Nachbildung der Stimme h (ohne Akzent). Das dauert ein paar
+  Sekunden und klingt etwas einfacher als die Mac-Stimme.
 - Am besten Chrome, Edge oder Brave auf einem Laptop. Wird der Browser-Speicher gelöscht, einfach nochmal einrichten.
 
-**KI-Stimme vom eigenen Mac (beste Qualität):** Die KI-Stimme (Qwen3-TTS, frei und kostenlos)
+**KI-Stimme vom eigenen Mac (beste Qualität):** Die KI-Stimme (Chatterbox Multilingual, frei und kostenlos)
 läuft auf einem Mac mit Apple-Chip, der sich selbst mit dem Spiel verbindet. Kein Konto, kein Limit,
-nichts am Router einstellen. Ist sie verbunden, spricht sie alles, auch wenn der Browser-Erzähler eingerichtet ist.
+nichts am Router einstellen. Ist sie verbunden, spricht sie alles mit Namen, die festen Ansagen kommen aus dem Paket.
+Sie klont die Stimme h und spricht Deutsch mit arabischer Spracheinstellung, das gibt den leichten Akzent.
+In `~/.spieleabend-stimme/config.json` lässt sich das ändern: `"lebhaft": 0.1` (0 bis 1, wie betont), `"sprache": "ar"`
+(z. B. `"tr"` für Türkisch), `"modell": "qwen"` für die alte Stimme ohne Akzent.
+
+Erzählersätze geändert? Dann das Paket neu aufnehmen (etwa 25 Minuten, Fertiges wird übersprungen):
+`node stimme/paket.js /tmp/paket.json` und danach `~/.spieleabend-stimme/bin/python stimme/paket.py /tmp/paket.json`.
 
 Einmalig einrichten:
 1. Im Ordner `stimme` die Datei `einrichten.command` doppelklicken (lädt etwa 4 GB, dauert ein paar Minuten).

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Einmalig: installiert Qwen3-TTS (über mlx-audio) für die Spieleabend-Stimme. Braucht einen Mac mit Apple-Chip.
+# Einmalig: installiert die Spieleabend-Stimme (Chatterbox über mlx-audio). Braucht einen Mac mit Apple-Chip.
 set -e
 cd "$(dirname "$0")"
 DIR="$HOME/.spieleabend-stimme"
@@ -9,6 +9,8 @@ if ! command -v uv >/dev/null; then
 fi
 uv venv --allow-existing --python 3.12 "$DIR"
 VIRTUAL_ENV="$DIR" uv pip install -U mlx-audio
+echo "Lade das Sprachmodell (etwa 3 GB) …"
+"$DIR/bin/python" -c "from mlx_audio.tts.utils import load_model; load_model('mlx-community/chatterbox-multilingual-v3')"
 CFG="$DIR/config.json"
 if [ ! -f "$CFG" ]; then
   printf '{"server": "https://spieleabend-ynoa.onrender.com", "key": "%s", "stimme": "h"}\n' "$(openssl rand -hex 16)" > "$CFG"

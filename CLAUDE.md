@@ -15,7 +15,10 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
 - `public/player.html` (~900 Z.): Handy, gleiche `render<Spiel>(c)`-Struktur.
 - `public/common.js` (`$`, `el`, `post`), `public/avatars.js` (`avatarEl`, `avs`, `withAv`), `public/style.css` (gemeinsam).
 - `ai.js`: Gemini/Groq-Helfer, ohne Schlüssel aus; `AI_MOCK=1` für Tests. `match.js`: Tippfehler-tolerante Antwortprüfung.
-- `stimme/`: Python-App für den Mac (Qwen3-TTS), holt Sätze per `/voice/next`. `public/pocket/`: Kyutai-TTS im Browser.
+- `stimme/`: Python-App für den Mac (Chatterbox Multilingual, klont Stimme h mit `lang_code="ar"` = leichter arabischer Akzent),
+  holt Sätze per `/voice/next`. `public/pocket/`: Kyutai-TTS im Browser.
+  Erzählton: chilliger Typ aus Österreich mit Nahost-Wurzeln (schauts, bissl, Oida, wallah, yallah …), nicht übertreiben, kein „Digga/Kiez/nich“.
+  Nach Änderungen an Erzählersätzen das Paket `public/pack/` neu aufnehmen: `node stimme/paket.js X.json` → `stimme/paket.py X.json`.
 - **Nicht lesen** (groß, nur Daten/Binär): `data/*.json` (nur grep), `public/qrcode.js`, `public/pocket/vocab.json`,
   `public/pack/*.mp3`, `public/music.mp3`, `stimme/stimmen/*.wav`.
 
