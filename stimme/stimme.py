@@ -93,6 +93,8 @@ def _wort(w):
     w = _re.sub(r"(?<=[a-zäöü])ti(?=on|ent|al$|ell)", "tsi", w)                               # Patient, Aktion
     w = _re.sub(r"(?<!p)ph", "f", _re.sub(r"^Th", "T", w))                                    # Katastrophe, Thema
     w = _re.sub(r"(?<!s)([Cc])h(?=eck|ill)", lambda m: "Tsch" if m.group(1) == "C" else "tsch", w)  # checken, chillig
+    w = _re.sub(r"(?<=[eiäöüyrnlEI])ch", "hch", w)                                           # ich, nicht, leicht: sonst oft k/sch
+    w = _re.sub(r"([Aa])u", r"\1uw", w)                                                      # Augen, auf: sonst oft „Ogen“ (erst nach w→v)
     w = w.replace("ß", "ss")
     w = _re.sub(r"(?<=[aeiouäöüylr])g(?=t?$)", "k", w)                                       # Sieg, weg, fragt, wichtig (österreichisch -ik)
     return w
@@ -150,7 +152,7 @@ class Sprecher:
         # damit er ausklingt). Ändert die Kennung, damit alte Aufnahmen neu erzeugt werden.
         self.tag = hashlib.sha1((MODEL + "|" + stimme + "|" + self.ref_text + "|ende3").encode()).hexdigest()[:10]
         if self.cb:   # eigene Kennung: der Host merkt den Wechsel, alte Aufnahmen werden nicht verwendet
-            self.tag = hashlib.sha1(f"{CB_MODEL}|{stimme}|{self.lang}|{self.ex}|cb4".encode()).hexdigest()[:10]   # cb4: Aussprache-Regeln, Zahlen deutsch
+            self.tag = hashlib.sha1(f"{CB_MODEL}|{stimme}|{self.lang}|{self.ex}|cb5".encode()).hexdigest()[:10]   # cb5: Aussprache-Regeln, Zahlen deutsch, auw/hch
         self.stimme, self.model, self.awake, self.used = stimme, None, None, time.time()
         import numpy as np
         self.np = np
