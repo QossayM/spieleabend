@@ -17,6 +17,9 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
 - `ai.js`: Gemini/Groq-Helfer, ohne Schlüssel aus; `AI_MOCK=1` für Tests. `match.js`: Tippfehler-tolerante Antwortprüfung.
 - `stimme/`: Python-App für den Mac (Chatterbox Multilingual, klont Stimme h mit `lang_code="ar"` = leichter arabischer Akzent),
   holt Sätze per `/voice/next`. `public/pocket/`: Kyutai-TTS im Browser.
+  Bei „ar“ liest das Modell deutsche Buchstaben falsch (st, z, j, w, v): `aussprache()` in stimme.py schreibt den Text vorher
+  lautgetreu um (Schtunde, Tseit, yetst, ver …); Namen markiert host.html mit \u2060 und bleiben unverändert.
+  Regeln geändert → Kennung (`cbN`) in stimme.py erhöhen und Paket neu aufnehmen.
   Erzählton: chilliger Typ aus Österreich mit Nahost-Wurzeln (schauts, bissl, Oida, wallah, yallah …), nicht übertreiben, kein „Digga/Kiez/nich“.
   Nach Änderungen an Erzählersätzen das Paket `public/pack/` neu aufnehmen: `node stimme/paket.js X.json` → `stimme/paket.py X.json`.
   Andere Mac-Stimme: Paket neu aufnehmen, `public/pocket/voice_h.f32` mit `stimme/pocket_stimme.py` neu berechnen (dort `?v=` in pocket.js erhöhen),

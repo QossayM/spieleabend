@@ -54,6 +54,60 @@ def load_config():
     return c
 
 
+# Aussprache für die arabische Spracheinstellung: Die gibt den Akzent, liest deutsche Buchstaben aber eher englisch
+# (st = s-t, z = s, j = dsch, w = englisches w, v = w). Darum bekommt die Stimme die Wörter so geschrieben, wie man sie
+# deutsch spricht. Gemessen mit einer Lauterkennung (deutsch vs. arabisch eingestellt). Den Akzent (gerolltes r, kurze
+# Vokale) lässt das in Ruhe. Namen markiert der Fernseher mit \u2060 (unsichtbar): die bleiben, wie sie sind.
+import re as _re
+NAME = "\u2060"
+FREMD = {"wallah", "yallah", "habibi", "inschallah", "maschallah", "salam", "tamam", "ya", "haram", "schaitan", "oida", "baba",
+         "okay", "wow", "bye", "hey", "ups", "sorry", "popcorn", "pokerface", "sherlock", "doc", "handy", "handys", "news"}
+SONDER = {"clown": "klaun", "clowns": "klauns", "niveau": "nivo", "familie": "familje", "familien": "familjen", "theorie": "teorie",
+          "tja": "tya", "naja": "naya", "chef": "schef", "chefs": "schefs", "team": "tiem", "teams": "tiems"}
+J_FREMD = {"job", "jobs", "jeans", "jackpot", "joker", "jury", "journal", "joint", "jet", "jazz", "jogging", "joystick", "jungle"}
+V_F = _re.compile(r"^(ver|vor|voll|völl|viel|vier|von|vom|vater|väter|volk|vogel|vögel|vorne?)", _re.I)
+VORSILBE = r"(?:ver|vor|auf|ab|an|aus|zu|ent|mit|ein|um|nach|unter|über|weg|zurück|los|bei|dar|fest|hin|her|rum|raus|rein|wieder)"
+STAMM = (r"(?:imm|iel|adt|ädt|unde|ein|ark|ärk|eh|and|änd|ell|ill|ück|rach|räch|rech|rich|roch|ring|rung|ieg|aß|ann|uhl|reit|raf|träf|"
+         r"tich|ich|ört|ör|ur|ärz|olz|ick|orb|ohl|ätig|ürz|ürm|opp|aun|ür|oß|eig|eu|ock|ott)")
+def _wort(w):
+    lw = w.lower()
+    if lw in FREMD:
+        return w
+    if lw in SONDER:
+        s = SONDER[lw]
+        return s[0].upper() + s[1:] if w[0].isupper() else s
+    if lw not in J_FREMD:
+        w = _re.sub(r"[Jj](?=[aeiouäöü])", lambda m: "Y" if m.group(0) == "J" else "y", w)   # ja, jetzt, Jenseits, Selbstjustiz
+    w = _re.sub(r"^([Ss])([tp])(?=[rl]?[aeiouäöüy])", r"\1ch\2", w)                          # Stadt, Stunde, spielen, Sprache
+    w = _re.sub(r"(?i)^(" + VORSILBE + r")(s)([tp])", lambda m: m.group(1) + m.group(2) + "ch" + m.group(3), w)   # abstimmen, verstehen
+    w = _re.sub(r"(?i)^((?:ge|be))(s)([tp])(?=" + STAMM + ")", lambda m: m.group(1) + m.group(2) + "ch" + m.group(3), w)  # bestimmt, gespielt
+    w = _re.sub(r"(?<=[a-zäöü])(s)([tp])(?=" + STAMM + r")", r"\1ch\2", w)                     # Rollenspiel, Abstimmung
+    if V_F.match(w) or _re.search(r"(?i)(da|be|zu|her|hin)vor", w):
+        w = _re.sub(r"(?i)^v", lambda m: "F" if m.group(0) == "V" else "f", w)               # viel, vor, verteilt
+        w = _re.sub(r"(?i)(da|be|zu|her|hin)vor", lambda m: m.group(1) + "for", w)          # davor, bevor
+    w = _re.sub(r"[wW](?=[aeiouäöüyrl])", lambda m: "V" if m.group(0) == "W" else "v", w)       # wer = ver (deutsches w), Show bleibt
+    w = w.replace("qu", "kv").replace("Qu", "Kv")
+    w = _re.sub(r"(?<=[kt])iv(?=$|arbeit|[^aeiouäöüy])", "if", w)                            # Detektiv, Detektivarbeit (Detektive bleibt)
+    w = _re.sub(r"(?<=[aeiouäöü])v$", "f", w)                                                # naiv, brav
+    w = w.replace("tz", "ts").replace("z", "ts").replace("Z", "Ts")                         # Zeit, jetzt, zusammen
+    w = _re.sub(r"(?<=[a-zäöü])ti(?=on|ent|al$|ell)", "tsi", w)                               # Patient, Aktion
+    w = _re.sub(r"(?<!p)ph", "f", _re.sub(r"^Th", "T", w))                                    # Katastrophe, Thema
+    w = _re.sub(r"(?<!s)([Cc])h(?=eck|ill)", lambda m: "Tsch" if m.group(1) == "C" else "tsch", w)  # checken, chillig
+    w = w.replace("ß", "ss")
+    w = _re.sub(r"(?<=[aeiouäöüylr])g(?=t?$)", "k", w)                                       # Sieg, weg, fragt, wichtig (österreichisch -ik)
+    return w
+def aussprache(text):
+    out, name = [], False
+    for teil in _re.split("(" + NAME + ")", text):
+        if teil == NAME:
+            name = not name
+        elif name:
+            out.append(teil)
+        else:
+            out.append(_re.sub(r"[A-Za-zÄÖÜäöüß]+", lambda m: _wort(m.group(0)), teil))
+    return "".join(out)
+
+
 class Sprecher:
     def __init__(self, cfg):
         stimme = cfg["stimme"]
@@ -70,7 +124,7 @@ class Sprecher:
         # damit er ausklingt). Ändert die Kennung, damit alte Aufnahmen neu erzeugt werden.
         self.tag = hashlib.sha1((MODEL + "|" + stimme + "|" + self.ref_text + "|ende3").encode()).hexdigest()[:10]
         if self.cb:   # eigene Kennung: der Host merkt den Wechsel, alte Aufnahmen werden nicht verwendet
-            self.tag = hashlib.sha1(f"{CB_MODEL}|{stimme}|{self.lang}|{self.ex}|cb1".encode()).hexdigest()[:10]
+            self.tag = hashlib.sha1(f"{CB_MODEL}|{stimme}|{self.lang}|{self.ex}|cb3".encode()).hexdigest()[:10]   # cb3: mit Aussprache-Regeln
         self.stimme, self.model, self.awake, self.used = stimme, None, None, time.time()
         import numpy as np
         self.np = np
@@ -142,6 +196,8 @@ class Sprecher:
         return int(60 + max(len(t) for t in texts) * 2.2)
 
     def wav(self, text):
+        text = aussprache(text) if self.cb and self.lang == "ar" else text   # nur für die Stimme, angezeigt wird das Original
+        text = text.replace(NAME, "")
         if self.cb:
             # Chatterbox erzeugt 25 Töne pro Sekunde: Grenze großzügig nach Textlänge (gegen Weiterplappern)
             rs = list(self.model.generate(text=text, conds=self.conds, exaggeration=self.ex, lang_code=self.lang,

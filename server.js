@@ -1431,14 +1431,14 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type":TYPES[path.extname(f)], "Cache-Control":"no-store" });
     return fs.createReadStream(f).pipe(res);
   }
-  // Erzähler ohne Mac: Pocket TTS im Browser (/pocket/) und fertige Aufnahmen der Stimme „h“ (/pack/)
-  const sd = req.method === "GET" && /^\/(pocket|pack)\/([\w.-]+)$/.exec(url.pathname);
+  // Erzähler ohne Mac: Pocket TTS im Browser (/pocket/) und fertige Aufnahmen der Stimme „h“ (/pack/); Logo und Icon (/img/)
+  const sd = req.method === "GET" && /^\/(pocket|pack|img)\/([\w.-]+)$/.exec(url.pathname);
   if (sd){
     const f = path.join(ROOT, "public", sd[1], sd[2]), ext = path.extname(f);
-    const type = { ".js":"text/javascript; charset=utf-8", ".json":"application/json; charset=utf-8", ".f32":"application/octet-stream", ".mp3":"audio/mpeg" }[ext];
+    const type = { ".js":"text/javascript; charset=utf-8", ".json":"application/json; charset=utf-8", ".f32":"application/octet-stream", ".mp3":"audio/mpeg", ".png":"image/png" }[ext];
     return fs.stat(f, (err, s) => {
       if (err || !s.isFile() || !type){ res.writeHead(404); return res.end(); }
-      res.writeHead(200, { "Content-Type":type, "Content-Length":s.size, "Cache-Control":ext === ".mp3" || ext === ".f32" ? "public, max-age=86400" : "no-cache" });
+      res.writeHead(200, { "Content-Type":type, "Content-Length":s.size, "Cache-Control":ext === ".mp3" || ext === ".f32" || ext === ".png" ? "public, max-age=86400" : "no-cache" });
       fs.createReadStream(f).pipe(res);
     });
   }

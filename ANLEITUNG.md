@@ -88,6 +88,8 @@ Danach ist Mafia frei, auch an späteren Abenden ohne erneuten Download. Nichts 
 läuft auf einem Mac mit Apple-Chip, der sich selbst mit dem Spiel verbindet. Kein Konto, kein Limit,
 nichts am Router einstellen. Ist sie verbunden, spricht sie alles mit Namen, die festen Ansagen kommen aus dem Paket.
 Sie klont die Stimme h und spricht Deutsch mit arabischer Spracheinstellung, das gibt den leichten Akzent.
+Damit die Wörter trotzdem deutsch klingen (Schtunde, Tseit, Schpiel, jetzt mit j), bekommt sie die Sätze lautgetreu
+umgeschrieben (`aussprache()` in `stimme/stimme.py`). Namen bleiben dabei, wie sie sind.
 In `~/.spieleabend-stimme/config.json` lässt sich das ändern: `"lebhaft": 0.1` (0 bis 1, wie betont), `"sprache": "ar"`
 (z. B. `"tr"` für Türkisch), `"modell": "qwen"` für die alte Stimme ohne Akzent.
 
