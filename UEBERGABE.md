@@ -11,6 +11,7 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe. Älte
 - **Mac-Stimme:** Kennung `cb5`, das Paket `public/pack/` passt dazu.
 
 ## Verlauf (neueste oben, Details im Archiv)
+- 17.12. Claude – public/host.html, player.html: Fanūs in Spielen und am Spielende etwa ein Drittel größer. measure.js fehlerfrei, fanus 58 und endtest 12/12 grün. Lokal, ohne Commit.
 - 16.12. Codex – public/host.html, public/fonts/OFL.txt: Raumcode in eingebetteter Fredoka Bold, cremefarben wie die JZRV-Vorlage. Lokal bei 1280×720 visuell geprüft, unveröffentlicht.
 - 16.12. Codex – public/host.html: dynamischer Raumcode mit Goldverlauf und Kontur am Fanūs-Sockel. WWWW sichtbar, QR aus 720p dekodiert, node tests/layout/measure.js fehlerfrei, bash tests/run.sh alle 12 Gruppen grün. Lokal, Handyscan offen.
 - 16.12. Codex – public/host.html, public/img/fanus-lobby.png, tests/layout/measure.js: Stirnraten mit dynamischem QR und Raumcode. 225 Messungen und 12 Testgruppen grün, QR aus 720p dekodiert. Lokal, Handyscan offen.

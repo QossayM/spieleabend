@@ -158,9 +158,9 @@ form.row .big{padding:16px 20px}
 .plgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .plgrid button{background:var(--raise);border:2px solid var(--line);border-radius:12px;padding:8px 6px;font:700 14px/1.2 var(--body);color:var(--fg)}
 .plgrid button[aria-pressed="true"]{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 25%,var(--raise))}
-.card > .fanus-figur{--fanus:clamp(100px,18dvh,156px);align-self:center}
+.card > .fanus-figur{--fanus:clamp(120px,22dvh,190px);align-self:center}
 .card > .fanus-figur + .eyebrow{align-self:center;text-align:center;background:var(--ink);border-radius:16px;padding:5px 12px}
-.card:has(canvas,.stnlist) > .fanus-figur{--fanus:96px}
+.card:has(canvas,.stnlist) > .fanus-figur{--fanus:116px}
 @media(max-height:520px){.card > .fanus-figur{--fanus:80px}}
 .card > p{margin-block:0}
 .card > .fanus-figur ~ :is(.q,.result,.ans,.wait){text-align:center}
@@ -179,7 +179,7 @@ form.row .big{flex-grow:1}
   .card .fanus-sieg{flex-direction:column;text-align:center}
 }
 .card .lobby-gruss{--fanus:clamp(148px,27dvh,245px);display:grid;justify-items:center;text-align:center;gap:12px}
-.card .fanus-sieg{--fanus:108px;font-size:clamp(21px,6vw,30px)}
+.card .fanus-sieg{--fanus:140px;font-size:clamp(21px,6vw,30px)}
 </style>
 </head>
 <body>
@@ -247,8 +247,6 @@ function render(){
   patchInto($("card"), c => {
     c.style.removeProperty("--c"); c.style.removeProperty("--mc");
     h0 = _render(c);
-    const pose = V.you && fanusReaktion(V);
-    if (pose) c.prepend(fanusFigur(pose, c.querySelector(".clockline .clock")));
   });
   patchInto($("head"), h => { if (h0) h0(h); });
   mountCanvas("padwrap", pad.B);
@@ -381,10 +379,7 @@ function renderLobby(c){
   t.members.forEach(x => { const s = withAv(el("span", "chip" + (x.id === V.you.id ? " done" : ""), x.name), x); s.style.setProperty("--c", TC(V.you.team)); m.appendChild(s); });
   c.appendChild(m);
   if (!avOpen){
-    const gruss = el("div", "wait lobby-gruss");
-    gruss.append(fanusFigur(V.lastResult ? "sieg" : t.members.length > 1 ? "sterne" : "winken"),
-      "Am großen Bildschirm wird das Spiel ausgewählt. Gleich geht’s los!");
-    c.appendChild(gruss);
+    c.appendChild(el("p", "wait", "Am großen Bildschirm wird das Spiel ausgewählt. Gleich geht’s los!"));
   }
 }
 
@@ -1109,7 +1104,7 @@ function renderEnd(c){
   const r = V.ranking || [];
   c.appendChild(el("p", "eyebrow", "Spielende"));
   const tie = r.length > 1 && r[1].score === r[0].score;
-  c.appendChild(el("p", "title mit-fanus fanus-sieg", tie ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
+  c.appendChild(el("p", "title", tie ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
   const d = el("div", "rank");
   r.forEach((x, i) => { const row = el("div"); row.style.setProperty("--c", isSolo(V) ? PC[i % PC.length] : TC(x.team));
     const nm = el("span", null, (i+1) + ". " + x.name); row.append(isSolo(V) ? withAv(nm, x) : nm, el("span", "num", x.score + " P")); d.appendChild(row); });
