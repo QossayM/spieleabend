@@ -1,4 +1,11 @@
-# Spieleabend – Kontext für Claude
+# Spieleabend – Projektleitfaden für Claude und Codex
+
+## Zusammenarbeit
+- Zu Beginn `UEBERGABE.md`, `git status -sb` und `git log -3 --oneline` prüfen. Bei Widersprüchen zählen die aktuellen Dateien und Git. Auch unversionierte Dateien beachten.
+- Vor Bearbeitungen in der Übergabe kurz Aufgabe, Bearbeiter und betroffene Dateien unter „In Arbeit“ eintragen. Bei Überschneidungen erst abstimmen. Vor dem Schreiben Änderungen erneut prüfen und fremde Arbeit erhalten.
+- Zum Abschluss den eigenen Eintrag in „Verlauf“ verschieben. Datum, Dateien, Ergebnis, tatsächlich ausgeführte Tests und offene Punkte festhalten. Andere Einträge erhalten. Keine Schlüssel oder privaten Daten eintragen.
+- Lokale Vorschau, Commit, Push und geprüften Live-Stand getrennt angeben. Bei Veröffentlichungen das Deployment am Live-Host prüfen. Commit und Push jeweils nur mit ausdrücklicher Freigabe.
+
 
 Deutsches Partyspiel im Browser. Ein Laptop/TV zeigt `/host`, alle anderen spielen am Handy (`/`, QR-Code).
 Node ohne Pakete (`node server.js`, Node 18+). Live auf Render (free plan, `render.yaml`), Deploy beim Push auf `main`.
