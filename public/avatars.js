@@ -6,33 +6,52 @@ const Figuren = (() => {
     ["Hautton","Porzellan","Sand","Honig","Karamell","Kakao"],
     ["Augen","Offen","Fröhlich","Zwinkern","Staunen","Gelassen"],
     ["Mund","Lächeln","Lachen","Grinsen","Staunen","Schmunzeln"],
-    ["Extra","Ohne","Brille","Bart","Sommersprossen","Sonnenbrille"]
+    ["Brille","Ohne","Rund","Sonnenbrille","Eckig","Goldrand"],
+    ["Bart","Ohne","Vollbart","Kurz","Kinnbart"],
+    ["Wangen","Rosig","Sommersprossen","Natur","Funkeln"]
   ];
   const presets = Array.from({length:30}, (_,i) => {
     const h = i % 6, k = Math.floor(i/6);
     return [h,(h+k)%5,(2*h+k)%5,(h+2*k)%5,(3*h+k)%5,h===0 || h===5 ? [0,3,1,4,0][k] : (h+3*k)%5];
   });
   const names = "Yasmin Sami Rayan Omar Selim Nour Layla Idris Jamal Zaid Amin Hala Sara Bilal Nabil Faris Ali Lina Hana Karim Anas Amir Malik Dalia Amal Yusuf Tariq Khalil Adam Salma".split(" ");
-  const pack = p => p.reduce((n,x,i) => n*(parts[i].length-1)+x,0);
-  const codes = presets.map(pack);
+  // Die ersten fünf Kombinationen entsprechen den früheren Extra-Nummern.
+  // Neue Kombinationen bekommen eigene Nummern hinter dem bisherigen Bereich.
+  const extras = [[0,0,0],[1,0,0],[0,1,0],[0,0,1],[2,0,0]];
+  for(let glasses=0;glasses<parts[5].length-1;glasses++)
+    for(let beard=0;beard<parts[6].length-1;beard++)
+      for(let cheeks=0;cheeks<parts[7].length-1;cheeks++)
+        if(!extras.some(([g,b,c])=>g===glasses && b===beard && c===cheeks))
+          extras.push([glasses,beard,cheeks]);
+  const faces = parts.slice(0,5).reduce((n,list)=>n*(list.length-1),1);
+  function pack(p){
+    if(p.length!==6 && p.length!==parts.length) throw new RangeError("Unvollständige Figur");
+    const face=p.slice(0,5).reduce((n,x,i)=>n*(parts[i].length-1)+x,0);
+    const extra=p.length===6 ? p[5] : extras.findIndex(([g,b,c])=>g===p[5] && b===p[6] && c===p[7]);
+    if(extra<0 || (p.length===6 && extra>=5)) throw new RangeError("Ungültiges Zubehör");
+    return extra<5 ? face*5+extra : extra*faces+face;
+  }
+  const codes=presets.map(pack);
   function encode(p){
-    const n = pack(p), i = codes.indexOf(n);
-    return i < 0 ? 1000+n : i;
+    const n=pack(p), i=codes.indexOf(n);
+    return i<0 ? 1000+n : i;
   }
   function decode(id){
-    if (!Number.isInteger(id) || id < 0) return null;
-    if (id < presets.length) return presets[id].slice();
-    let n = id-1000;
-    if (n < 0 || codes.includes(n)) return null;
-    const p = [];
-    for (let i=parts.length-1;i>=0;i--){
-      const base = parts[i].length-1;
-      p[i] = n%base;
-      n = Math.floor(n/base);
+    if(!Number.isInteger(id) || id<0) return null;
+    const n=id<presets.length ? codes[id] : id-1000;
+    if(n<0 || n>=faces*extras.length || (id>=1000 && codes.includes(n))) return null;
+    const legacy=n<5*faces;
+    const extra=legacy ? n%5 : Math.floor(n/faces);
+    let face=legacy ? Math.floor(n/5) : n%faces;
+    const p=[];
+    for(let i=4;i>=0;i--){
+      const base=parts[i].length-1;
+      p[i]=face%base;
+      face=Math.floor(face/base);
     }
-    return n === 0 ? p : null;
+    return p.concat(extras[extra]);
   }
-  function draw([h,c,s,e,m,a]){
+  function draw([h,c,s,e,m,glasses,beard,cheeks]){
     const [cloth,shade,bg] = [
       ["#12b8a2","#086269","#ffdb83"],["#ffac29","#bb501f","#93e3df"],
       ["#4873eb","#282d83","#ffb5a4"],["#e74367","#942149","#a9e5ff"],["#aa79ef","#603499","#ffe198"]
@@ -56,27 +75,48 @@ const Figuren = (() => {
     }else art+=pair(dot(21,57,7,skin,ink));
     art+=path("M20 50 Q20 20 50 20 Q80 20 80 50 L80 60 C80 93 20 93 20 60Z",skin);
     art+=path("M22 62 Q27 80 53 79 Q71 78 78 66 Q74 84 49 83 Q25 83 22 62","#70263b33","none");
-    art+=pair(dot(30,63,5,"#ff638580")+path("M27 64 29 61 M31 65 33 62","none","#ffe0caaa",1.3));
+    // Brillen enden oberhalb der Wangen, der Bart rahmt den Mund ein.
+    const facialHair="#392137";
+    const beardEdge="M22 59 Q29 74 37 73 Q50 85 63 73 Q71 74 78 59";
+    art+=["",
+      path(beardEdge+" Q79 85 50 89 Q21 85 22 59Z",facialHair),
+      path("M25 67 Q50 93 75 67 Q71 83 50 85 Q29 83 25 67Z",facialHair,ink,1.4),
+      path("M40 78 Q50 81 60 78 Q58 86 50 87 Q42 86 40 78Z",facialHair,ink,1.6)
+    ][beard];
+    const blush=dot(31,66,4,"#ff638566");
+    art+=pair([
+      blush+path("M29 67 30 65 M32 67 33 65","none","#ffe0caaa",1.3),
+      blush+dot(28,66,1.15,ink)+dot(32,68,1,ink)+dot(34,65,1,ink),
+      "",blush+sparkle(31,66,3.8,"#fff4c2")
+    ][cheeks]);
     const open=dot(38,54,7,ink)+dot(36,51,2.6,"white")+dot(41,56,1.3,white);
     const happy=path("M31 56 Q37 44 44 55","none",ink,3.8);
     const brow=path("M32 43 Q36 39 41 42","none",ink,2.6);
     art+=e===2 ? brow+path("M58 44 Q63 44 68 41","none",ink,2.6) : pair(brow);
+    art+='<g transform="translate(0 -1)">';
     art+=[pair(open),pair(happy),open+path("M68 49 57 54 68 56","none",ink,3.6),
-      pair(dot(38,54,8,white,ink)+dot(40,54,5.6,ink)+sparkle(39,53,3.6)),
+      pair(dot(38,54,glasses?6.8:8,white,ink)+dot(40,54,5.6,ink)+sparkle(39,53,3.6)),
       pair(path("M30 51 Q37 60 44 52 M33 54 31 56","none",ink,3))][e];
+    art+='</g><g transform="translate(5 8) scale(.9 .9)">';
     art+=[path("M41 65 Q50 77 59 65 M39 66 42 64 M58 64 61 66","none",ink,2.8),
       path("M38 64 Q50 65 62 64 C60 82 40 82 38 64Z",ink)+path("M43 73 Q50 67 57 73 Q50 79 43 73","#ff7186","none"),
       path("M37 64 Q50 66 63 63 C60 79 40 79 37 64Z",white)+path("M49 66 V69","none",ink,1.5),
       dot(50,69,5.3,ink)+dot(51,71,2,"#ff7799"),
       path("M48 69 Q56 68 59 65 C64 74 53 79 48 69Z","#ff7799",ink,1.8)+path("M40 66 Q50 72 60 64")][m];
-    art+=["",pair(dot(37,54,10,"none",ink,2.6))+path("M47 54 Q50 51 53 54"),
-      path("M21 57 Q28 75 37 69 Q50 89 63 69 Q72 75 79 57 Q79 87 50 90 Q21 87 21 57",ink),
-      pair(dot(30,62,1.3,ink)+dot(34,65,1,ink)+dot(37,61,1,ink)),
-      pair(path("M25 49 H47 Q47 63 36 62 Q26 62 25 49Z", "#412c6c99")+path("M30 56 35 51 M36 57 41 52","none",white))+path("M46 51 H54")][a];
+    art+="</g>";
+    if(glasses){
+      const frame=glasses===4 ? "#793e28" : ink;
+      const lens=glasses===2 ? "#36235c88" : "#fffcff0d";
+      const ring=dot(38,53,9.6,lens,frame,2.1);
+      const square=path("M28 46 H48 V55 Q48 62 38 62 Q28 62 28 55Z",lens,frame,2.3);
+      art+=pair(glasses===1 || glasses===4 ? ring : square)+path("M48 53 Q50 51 52 53","none",frame,2);
+      if(glasses===2) art+=pair(path("M31 52 34 49 M32 56 34 54","none",white,1.6));
+      if(glasses===4) art+=pair(dot(38,53,9.6,"none",gold,1.2));
+    }
     switch(h){
       case 0:
-        art+=path("M50 29 Q20 36 24 61 Q26 77 75 91 L55 101 Q9 82 15 47 Q17 10 50 9 Q83 10 85 47 Q89 74 66 87 L53 81 Q79 72 76 52 Q75 37 50 29Z",cloth)
-          +path("M20 46 Q25 22 51 21 Q72 22 80 41 M22 70 Q30 84 58 93","none",gold,2)+star(74,76,5,gold);
+        art+=path("M50 29 Q20 36 24 61 Q24 85 73 94 L55 102 Q9 86 15 47 Q17 10 50 9 Q83 10 85 47 Q89 81 66 91 L53 89 Q80 79 76 52 Q75 37 50 29Z",cloth)
+          +path("M20 46 Q25 22 51 21 Q72 22 80 41 M20 70 Q27 87 56 96","none",gold,2)+star(74,76,5,gold);
         break;
       case 1:
         art+=path("M20 46 Q12 12 50 12 Q88 12 80 46 L73 34 H27Z",ink)

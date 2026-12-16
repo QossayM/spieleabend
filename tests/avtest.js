@@ -36,7 +36,10 @@ async function view(room, q){ const ac = new AbortController(), r = await fetch(
   const count = figures.parts.reduce((n,opts)=>n*(opts.length-1),1);
   const ids = Array.from({length:1000+count},(_,i)=>i).filter(i=>figures.decode(i));
   check(ids.length===count && ids.every(i=>figures.encode(figures.decode(i))===i), "Eindeutige IDs für alle Kombinationen");
-  const av = figures.encode([2,4,1,3,2,1]);
+  const legacy = figures.encode([2,4,1,3,2,1]);
+  check(legacy===1000+(((((2*5+4)*5+1)*5+3)*5+2)*5+1) && figures.decode(legacy).join()==="2,4,1,3,2,1,0,0","Bisherige Brillenfigur bleibt gültig");
+  const av = figures.encode([2,4,1,3,2,1,1,1]);
+  check(figures.decode(av).join()==="2,4,1,3,2,1,1,1","Brille, Vollbart und Sommersprossen gleichzeitig");
   const changed = await post("join",{room,name:"Ana",token:a.j.token,av,strict:true});
   const host = await view(room,"host="+hostToken);
   check(av>=1000 && changed.j.av===av && host.teams.some(t=>t.members.some(m=>m.name==="Ana" && m.av===av)), "Eigene Figur beim Host");

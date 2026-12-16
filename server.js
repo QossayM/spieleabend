@@ -16,6 +16,7 @@ const LEO = load("leopardy.json");                // {pool:[{name, lv:[[[q,a,not
 const ACT = load("begriffe.json");                 // {say|mime|draw: {1..5: []}}
 const BLF = load("bluff.json");                    // [frage, wahrheit, kategorie, zusatz]
 const WHO = load("werbinich.json");
+const STN = load("stirn.json");                    // [Personen/Figuren für Stirnraten-Vorschläge]
 const SPY = load("spion.json");                    // [{o:Ort, r:[Rollen]}]                // [{a, alt:[], cat, h:[5 Hinweise, vage → eindeutig]}]
 const SCH_CATS = [...new Set(SCH.map(q => q[3]))];
 const LEO_VALUES = [100,200,300,400,500,600,700,800];
@@ -811,6 +812,87 @@ function spyNext(r){
   spyRound(r);
 }
 
+/* ---------------- Stirnraten (Punkte pro Person) ----------------
+   Jeder denkt sich für die nächste Person im Kreis eine Figur aus. Am Handy sieht man alle Figuren,
+   nur die eigene nicht. Reihum stellt eine Person laut Ja/Nein-Fragen, bei einem „Nein“ ist die nächste dran.
+   Wer dran ist, darf raten: richtig erkannt (oder von den anderen bestätigt) = gelöst.
+   Punkte nach Reihenfolge: als Erste/r gelöst so viele Punkte wie Leute im Spiel, dann je einen weniger (mind. 1). */
+const STN_TEMPO = [0, 60, 90];
+function stnStart(r, o){
+  const tempo = STN_TEMPO.includes(+o.tempo) ? +o.tempo : 0;
+  const order = shuffle(r.players.map(p => p.id));
+  const forWho = {}; order.forEach((id, i) => forWho[id] = order[(i + 1) % order.length]);
+  r.g = { kind:"stn", phase:"write", order, forWho, ident:{}, tempo, scores:{}, solved:{}, nSolved:0,
+          turn:null, turnN:0, lastGuess:null, comment:"", endAt:null };
+  r.players.forEach(p => { if (p.conns === 0) stnFill(r, p.id); });   // Bots und Abwesende: Vorschlag aus der Liste
+  stnMaybePlay(r);
+}
+const stnIn = (g, id) => g.order.includes(id);
+function stnSuggest(r){
+  const used = new Set(Object.values(r.g.ident).map(e => slfNorm(e.t)));
+  const free = STN.filter(t => !used.has(slfNorm(t)));
+  return pickRand(free.length ? free : STN);
+}
+function stnFill(r, writer){ const g = r.g; if (!g.forWho[writer] || g.ident[g.forWho[writer]]) return; g.ident[g.forWho[writer]] = { t:stnSuggest(r), by:writer, auto:true }; }
+function stnWrite(r, p, text){
+  const g = r.g; if (g.phase !== "write" || !g.forWho[p.id]) return "Du bist in dieser Runde nicht dabei.";
+  const t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (!t) return "Bitte eine Person eingeben.";
+  g.ident[g.forWho[p.id]] = { t, by:p.id };
+  stnMaybePlay(r);
+}
+function stnMaybePlay(r){
+  const g = r.g; if (!g || g.kind !== "stn" || g.phase !== "write") return;
+  Object.keys(g.forWho).forEach(w => { const p = r.players.find(x => x.id === w); if (!p || p.bot) stnFill(r, w); });   // rausgeworfen oder Bot
+  if (g.order.every(id => g.ident[id])) stnPlay(r);
+}
+function stnPlay(r){
+  const g = r.g; if (g.phase !== "write") return;
+  Object.keys(g.forWho).forEach(w => stnFill(r, w));
+  g.phase = "play"; g.turn = null; stnNextTurn(r, true);
+}
+// Nächste Person, die noch nicht gelöst hat (Abwesende werden übersprungen, solange jemand anwesend ist)
+function stnNextTurn(r, first){
+  const g = r.g; if (g.phase !== "play") return;
+  const open = g.order.filter(id => !g.solved[id] && r.players.some(p => p.id === id));
+  if (!open.length){ stnReveal(r); return; }
+  const online = open.filter(id => (r.players.find(p => p.id === id) || {}).conns > 0);
+  const pool = online.length ? online : open;
+  let i = first ? Math.floor(Math.random() * g.order.length) : g.order.indexOf(g.turn) + 1;
+  for (let k = 0; k < g.order.length; k++){ const id = g.order[(i + k) % g.order.length]; if (pool.includes(id)){ g.turn = id; break; } }
+  g.turnN++;
+  if (g.tempo){ g.endAt = Date.now() + g.tempo * 1000; setTimer(r, g.tempo * 1000, () => stnNextTurn(r)); } else { g.endAt = null; clearTimer(r); }
+}
+function stnNo(r, n){ const g = r.g; if (g.phase === "play" && (n == null || +n === g.turnN)) stnNextTurn(r); }
+function stnSolve(r, id, text){
+  const g = r.g; if (g.solved[id]) return;
+  const pts = Math.max(1, g.order.length - g.nSolved);
+  g.solved[id] = { pts, rank:++g.nSolved, text };
+  g.scores[id] = (g.scores[id] || 0) + pts;
+}
+function stnGuess(r, p, text){
+  const g = r.g; if (g.phase !== "play" || g.turn !== p.id || g.solved[p.id]) return;
+  const t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 60); if (!t) return;
+  const ok = isCorrect(t, g.ident[p.id].t, []);
+  g.lastGuess = { id:p.id, text:t, ok, n:g.turnN };
+  if (ok) stnSolve(r, p.id, t);
+  stnNextTurn(r);   // richtig oder falsch: die nächste Person ist dran
+}
+// Die anderen dürfen einen als falsch gewerteten Tipp doch gelten lassen (z. B. andere Schreibweise)
+function stnConfirm(r, p){
+  const g = r.g, lg = g.lastGuess;
+  if (g.phase !== "play" || !lg || lg.ok || lg.id === p.id || lg.n !== g.turnN - 1) return;   // nur den gerade abgegebenen Tipp
+  lg.ok = true; lg.by = p.id; stnSolve(r, lg.id, lg.text);
+  if (g.order.every(id => g.solved[id] || !r.players.some(x => x.id === id))) stnReveal(r);
+}
+function stnReveal(r){
+  const g = r.g; if (g.phase === "reveal" || g.phase === "end") return;
+  clearTimer(r); g.phase = "reveal"; g.endAt = null; g.comment = "";
+  const nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
+  aiComment(r, "Spiel „Stirnraten“ ist aufgelöst. " + g.order.map(id => nm(id) + " war " + (g.ident[id] || {}).t + (g.solved[id] ? " (als " + g.solved[id].rank + ". erraten)" : " (nicht erraten)")).join(", ") + ".",
+    t => { if (r.g !== g || g.phase !== "reveal") return false; g.comment = t; });
+}
+
 /* ---------------- Mafia (über mehrere Partien, Punkte pro Person) ----------------
    Geheime Rollen: Mafia, Detektiv, Arzt, Bürger. Der Fernseher erzählt, die Handys sind geheim.
    Sonderrollen (einzeln abschaltbar): Pate (Mafia-Boss, wirkt auf den Detektiv unschuldig), Bürgermeister
@@ -1102,19 +1184,19 @@ function mafAdvance(r){
 }
 
 // Wenn alle (die online sind) fertig sind, geht es automatisch weiter. Auch nach einem Verbindungsabbruch prüfen.
-function autoAdvance(r){ schMaybeAuto(r); blfMaybeVote(r); blfMaybeReveal(r); whoMaybeReveal(r); spyMaybeVote(r); spyMaybeTally(r); mafAuto(r); }
+function autoAdvance(r){ schMaybeAuto(r); blfMaybeVote(r); blfMaybeReveal(r); whoMaybeReveal(r); spyMaybeVote(r); spyMaybeTally(r); mafAuto(r); stnMaybePlay(r); }
 
 /* ---------------- Spielende ---------------- */
-const SOLO_GAMES = ["slf", "bluff", "who", "spy", "mafia"];
+const SOLO_GAMES = ["slf", "bluff", "who", "spy", "mafia", "stn"];
 function finish(r){
   const g = r.g; clearTimer(r);
   let ranking;
   if ((g.kind === "sch" && g.mode === "solo") || SOLO_GAMES.includes(g.kind))
-    ranking = r.players.map(p => ({ name:p.name, team:p.team, score:g.scores[p.id] || 0 })).sort((a,b) => b.score - a.score);
+    ranking = r.players.map(p => ({ id:p.id, name:p.name, team:p.team, score:g.scores[p.id] || 0 })).sort((a,b) => b.score - a.score);
   else
     ranking = activeTeams(r).map(t => ({ name:r.teamNames[t], team:t, score:g.teamScores[t] })).sort((a,b) => b.score - a.score);
   g.phase = "end"; g.endAt = null; g.ranking = ranking; g.comment = "";
-  const names = { sch:"Schätz-Duell", leo:"Leopardy", act:"Erklären, Pantomime & Zeichnen", slf:"Stadt-Land-Fluss", bluff:"Bluff-Runde", who:"Wer bin ich?", spy:"Der Spion", mafia:"Mafia" };
+  const names = { sch:"Schätz-Duell", leo:"Leopardy", act:"Erklären, Pantomime & Zeichnen", slf:"Stadt-Land-Fluss", bluff:"Bluff-Runde", who:"Wer bin ich?", spy:"Der Spion", mafia:"Mafia", stn:"Stirnraten" };
   aiComment(r, "Spielende bei " + names[g.kind] + ". Endstand: " + ranking.map((x, i) => (i + 1) + ". " + x.name + " " + x.score).join(", ") + ". Gratuliere dem Sieger, tröste die Letzten.",
     t => { if (r.g !== g) return false; g.comment = t; });
 }
@@ -1217,6 +1299,21 @@ function view(r, me, host){
       // Geheim: nur das eigene Handy erfährt Ort und Rolle bzw. dass man der Spion ist
       mine: me ? { spy:isSpy, place:isSpy ? null : spyP(g).o, role:isSpy ? null : g.roles[me.id] || null,
                    ready:!!g.ready[me.id], vote:g.votes[me.id] || null } : null });
+  }
+  if (g.kind === "stn"){
+    const rev = g.phase === "reveal" || g.phase === "end", inGame = !!me && stnIn(g, me.id);
+    // Geheim: die eigene Figur sieht man erst, wenn man sie gelöst hat. Der Fernseher zeigt nur gelöste.
+    const sees = id => rev || !!g.solved[id] || (!host && (!me || me.id !== id));
+    const lg = g.lastGuess;
+    Object.assign(v, { tempo:g.tempo, scores:g.scores, turn:g.turn, turnName:g.turn ? nameOf(g.turn) : null, turnN:g.turnN,
+      lastGuess: lg ? { id:lg.id, name:nameOf(lg.id), text:lg.text, ok:lg.ok, by:lg.by ? nameOf(lg.by) : null, fresh:lg.n === g.turnN - 1 } : null,
+      prog: g.order.filter(id => r.players.some(p => p.id === id)).map(id => { const p = r.players.find(x => x.id === id), e = g.ident[id], s = g.solved[id];
+        return { id, name:p.name, av:p.av, online:p.conns > 0, solved:!!s, rank:s ? s.rank : null, pts:s ? s.pts : 0,
+                 wrote: g.phase === "write" ? !!e : undefined, ident: e && g.phase !== "write" && sees(id) ? e.t : null,
+                 by: e && rev ? nameOf(e.by) : null, forWho: nameOf(g.forWho[id]) }; }),
+      mine: me ? { inGame, solved:g.solved[me.id] || null, target: inGame ? nameOf(g.forWho[me.id]) : null,
+                   wrote: inGame && g.ident[g.forWho[me.id]] && g.ident[g.forWho[me.id]].by === me.id ? g.ident[g.forWho[me.id]].t : null,
+                   ident: inGame && (rev || g.solved[me.id]) ? (g.ident[me.id] || {}).t || null : null } : null });
   }
   if (g.kind === "mafia"){
     // Handys: was der Erzähler noch nicht verkündet hat, bleibt geheim (wer gerade rausflog, gilt bis dahin als lebendig)
@@ -1527,6 +1624,7 @@ const server = http.createServer(async (req, res) => {
         else if (b.game === "slf"){ if (!r.players.length) return json(res, 400, { error:"Dafür braucht es mindestens eine Person." }); slfStart(r, b.opts || {}); }
         else if (b.game === "who"){ if (!r.players.length) return json(res, 400, { error:"Dafür braucht es mindestens eine Person." }); whoStart(r, b.opts || {}); }
         else if (b.game === "spy"){ if (r.players.length < 3) return json(res, 400, { error:"Der Spion braucht mindestens 3 Personen, am besten 4 oder mehr." }); spyStart(r, b.opts || {}); }
+        else if (b.game === "stn"){ if (r.players.length < 2) return json(res, 400, { error:"Stirnraten braucht mindestens 2 Personen, am besten 3 oder mehr." }); stnStart(r, b.opts || {}); }
         else if (b.game === "mafia"){ if (r.players.length < 4) return json(res, 400, { error:"Mafia braucht mindestens 4 Personen, am besten 6 oder mehr." }); mafStart(r, b.opts || {}); }
         else if (b.game === "bluff"){ if (r.players.length < 2) return json(res, 400, { error:"Die Bluff-Runde braucht mindestens 2 Personen, am besten 3 oder mehr." }); blfStart(r, b.opts || {}); }
         else if (activeTeams(r).length < 2) return json(res, 400, { error:"Dafür braucht es mindestens 2 Teams mit Spielern." });
@@ -1535,12 +1633,13 @@ const server = http.createServer(async (req, res) => {
         break;
       case "lobby":   clearTimer(r); if (g && g.phase === "end") r.lastResult = { kind:k, ranking:g.ranking }; r.g = null; break;
       case "finish":  if (g) finish(r); break;
-      case "reveal":  if (k === "bluff"){ if (g.phase === "write") blfVote(r); else blfReveal(r); } if (k === "who") whoReveal(r);
+      case "reveal":  if (k === "bluff"){ if (g.phase === "write") blfVote(r); else blfReveal(r); } if (k === "who") whoReveal(r); if (k === "stn"){ if (g.phase === "write") stnPlay(r); else stnReveal(r); }
                       if (k === "mafia") mafAdvance(r);
                       if (k === "spy"){ if (g.phase === "talk") spyVote(r); else if (g.phase === "vote") spyTally(r); else if (g.phase === "last") spyReveal(r, "caught"); }
                       if (k === "sch") schReveal(r); if (k === "leo" && (g.phase === "buzz" || g.phase === "answer")){ clearTimer(r); leoResult(r); } if (k === "leo" && g.phase === "all") leoAllEnd(r); break;
       case "next":    if (k === "sch") schNext(r); if (k === "leo") leoContinue(r); if (k === "act") actNext(r); if (k === "slf") slfNext(r);
-                      if (k === "bluff") blfNext(r); if (k === "who"){ if (g.phase === "hints") whoNextHint(r); else whoNext(r); } if (k === "spy") spyNext(r); if (k === "mafia") mafAdvance(r); break;
+                      if (k === "bluff") blfNext(r); if (k === "who"){ if (g.phase === "hints") whoNextHint(r); else whoNext(r); } if (k === "spy") spyNext(r); if (k === "mafia") mafAdvance(r);
+                      if (k === "stn"){ if (g.phase === "play") stnNo(r, b.n); else if (g.phase === "reveal") finish(r); } break;
       case "narrDone": if (k === "mafia" && g.narr && String(b.key) === mafKey(g)) mafNarrDone(r); break;   // Erzähler ist fertig
       case "narrShow": if (k === "mafia") mafShown(r, String(b.key), Math.max(0, Math.min(9, +b.stage || 0))); break;   // Erzähler hat es gerade gesagt
       case "strike":  if (k === "bluff") blfStrike(r, +b.id); break;
@@ -1583,6 +1682,11 @@ const server = http.createServer(async (req, res) => {
       case "mafVote":  if (k === "mafia") mafCast(r, p, String(b.id)); break;
       case "mafMayor": if (k === "mafia") mafMayor(r, p); break;
       case "whoGuess": if (k === "who") whoGuess(r, p, b.text); break;
+      case "stnWrite":   if (k === "stn"){ const err = stnWrite(r, p, b.text); if (err) return json(res, 400, { error:err }); } break;
+      case "stnSuggest": if (k === "stn" && g.phase === "write") return json(res, 200, { t:stnSuggest(r) }); break;
+      case "stnNo":      if (k === "stn" && stnIn(g, p.id)) stnNo(r, b.n); break;
+      case "stnGuess":   if (k === "stn") stnGuess(r, p, b.text); break;
+      case "stnOk":      if (k === "stn") stnConfirm(r, p); break;
       case "buzz":   if (k === "leo") leoBuzz(r, p); break;
       case "answer": if (k === "leo"){ if (g.phase === "all") leoAllAnswer(r, p, b.text); else leoAnswer(r, p, String(b.text || "").slice(0, 120)); } break;
       case "claim":  if (k === "act" && g.phase === "who" && p.team === g.turn){ g.explainer = p.id; g.phase = "choose"; } break;

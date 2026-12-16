@@ -2,6 +2,7 @@
 const ROOT = require("path").resolve(__dirname, __dirname.endsWith("layout") ? "../.." : ".."), S = require("path").join(require("os").tmpdir(), "spieleabend-tests"); require("fs").mkdirSync(S, { recursive:true });
 const { spawn } = require("child_process"), fs = require("fs");
 const PORT = 9347, SP = 3027, B = "http://localhost:" + SP, OUT = S + "/audit/";
+fs.mkdirSync(OUT, { recursive:true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const srv = spawn(process.execPath, [ROOT + "/server.js"], { env:{ ...process.env, PORT:SP, VOICE_KEY:"", AI_MOCK:"1" }, stdio:"ignore" });
 const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=" + PORT, "--user-data-dir=" + S + "/chrome-measure",
@@ -50,7 +51,7 @@ async function tab(url, w, h, mobile){
   await sleep(1500);
   for (const [p, n] of ps) console.log("03 lobby ph" + n, await p.ev(M));
   await all("04-lobby-voll");
-  const games = ["sch","leo","act","slf","bluff","who","spy","mafia"];
+  const games = ["sch","leo","act","slf","bluff","who","spy","mafia","stn"];
   for (const g of games){
     await h.ev(`openGame = "${g}"; render(); 1`);
     for (const [x] of hs.slice(1)) await x.ev(`openGame = "${g}"; render(); 1`);
@@ -61,9 +62,14 @@ async function tab(url, w, h, mobile){
   const start = async (g, opts) => { await h.ev(`host("start", { game:"${g}", opts:${JSON.stringify(opts || {})} }); 1`); };
   const next = async () => { await h.ev(`host("next"); 1`); };
   const lobby = async () => { await h.ev(`host("lobby"); 1`); await sleep(800); };
-  for (const g of ["sch","leo","act","slf","bluff","who","spy","mafia"]){
+  for (const g of ["sch","leo","act","slf","bluff","who","spy","mafia","stn"]){
     await start(g); await shotAll("10-" + g + "-a");
-    if (g === "leo"){ await h.ev(`(document.querySelector(".board button:not(:disabled)")||{click(){}}).click(); 1`); await shotAll("10-leo-b"); }
+    if (g === "stn"){   // Ausdenken → Fragerunde → Auflösung, mit Bildern
+      await h.shot("stn-a-tv.png"); await ps[0][0].shot("stn-a-ph.png");
+      await h.ev(`host("reveal"); 1`); await shotAll("10-stn-b"); await h.shot("stn-b-tv.png"); await ps[0][0].shot("stn-b-ph.png", true);
+      await h.ev(`host("reveal"); 1`); await shotAll("10-stn-c"); await h.shot("stn-c-tv.png"); await ps[0][0].shot("stn-c-ph.png", true);
+    }
+    else if (g === "leo"){ await h.ev(`(document.querySelector(".board button:not(:disabled)")||{click(){}}).click(); 1`); await shotAll("10-leo-b"); }
     else if (g !== "mafia"){ await next(); await shotAll("10-" + g + "-b"); await next(); await shotAll("10-" + g + "-c"); }
     await lobby();
   }

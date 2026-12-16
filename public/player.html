@@ -40,13 +40,30 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 #code::placeholder{letter-spacing:.02em;font:600 20px var(--body);text-transform:none}
 .bigteam{font:900 38px/1 var(--display);letter-spacing:-.04em;color:var(--c);margin:0}
 .mates{display:flex;flex-wrap:wrap;gap:6px}
+/* Stirnraten: alle Personen, die eigene als ??? */
+.stnlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.stnlist li{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:10px;background:var(--bg);border-radius:16px;padding:8px 12px;border:2px solid transparent}
+.stnlist li .avatar{width:44px;height:44px}
+.stnlist .who{display:flex;flex-direction:column;min-width:0}
+.stnlist .who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stnlist .who small{color:var(--muted);font-size:12px}
+.stnlist .id{font:800 19px/1.15 var(--display);color:var(--gold);overflow-wrap:anywhere}
+.stnlist .id.q{color:var(--muted);letter-spacing:.1em}
+.stnlist li.turn{border-color:var(--gold)}
+.stnlist li.solved .id{color:var(--ok)}
+.stnask{display:grid;gap:8px;padding:12px;border-radius:16px;border:2px dashed var(--gold)}
 /* Figur wählen: 30 Köpfe, vergebene sind blass */
+.head:empty{display:none}
+.card:has(.builder){padding:14px;gap:10px}
+.card:has(.builder) .logoimg{width:min(175px,42vw)}
+.card:has(.builder) .wait{font-size:15px;text-align:center}
 .builder{display:grid;gap:10px;text-align:center}
 .builder .portrait{width:128px;height:128px;outline:3px solid var(--gold);margin:5px auto}
 .builder .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.builder .choice{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;align-items:center;background:var(--bg);border-radius:14px}
+.builder .choice{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;align-items:center;background:var(--bg);border-radius:14px}
 .choice button{padding:0;height:52px;color:var(--gold);font-size:26px;background:none;border:0}
-.choice span{font-size:12px;overflow-wrap:anywhere;line-height:1.15}
+.choice span{font-size:13px;font-weight:800;overflow-wrap:anywhere;line-height:1.15}
+.choice button:active{color:white;background:var(--raise);border-radius:12px}
 .choice small{display:block;color:var(--muted);margin-bottom:3px}
 .builder .actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
 .avpick button:focus-visible{outline:2px solid var(--gold)}
@@ -224,6 +241,7 @@ function _render(c){
   else if (V.game === "who") renderWho(c);
   else if (V.game === "spy") renderSpy(c);
   else if (V.game === "mafia") renderMafia(c);
+  else if (V.game === "stn") renderStirn(c);
   return head;
 }
 
@@ -263,14 +281,14 @@ function avPicker(cur, onPick){
       b.setAttribute("aria-label",label+(step<0?" zurück":" weiter"));
       return b;
     }
-    const value = el("span",null,values[parts[i]]);
+    const value = el("span",null,values[parts[i]].replace("Sommersprossen","Sommer\u00adsprossen").replace("Sonnenbrille","Sonnen\u00adbrille"));
     value.prepend(el("small",null,label));
     value.setAttribute("aria-live","polite");
     row.append(arrow(-1),value,arrow(1));
     choices.append(row);
   });
   const actions = el("div","actions");
-  actions.append(button("⚄ Zufall",()=>{
+  actions.append(button("↻ Zufall",()=>{
     let id;
     do { id = Figuren.encode(Figuren.parts.map(v=>Math.floor(Math.random()*(v.length-1)))); }
     while(taken.has(id) || id===cur);
@@ -293,7 +311,7 @@ function avPicker(cur, onPick){
 }
 function renderJoin(c){
   c.appendChild(logoEl());
-  c.appendChild(el("p", "wait", "Gib deinen Namen ein und such dir eine Figur aus. Die Teams werden automatisch verteilt."));
+  c.appendChild(el("p", "wait", "Wähle deine Figur. Wir teilen die Teams automatisch ein."));
   const f = el("form"); f.style.cssText = "display:flex;flex-direction:column;gap:12px";
   const i = el("input", "text"); i.id = "name"; i.maxLength = 20; i.placeholder = "Dein Name"; i.autocomplete = "nickname";
   const taken = takenAv();
@@ -719,6 +737,74 @@ function renderWho(c){
     c.appendChild(el("p", "secret", "Ein Versuch pro Hinweis. Tippfehler sind kein Problem."));
     focusOnce(wid);
   }
+}
+
+/* ---------- Stirnraten ---------- */
+function stnList(c, rev){
+  const ul = el("ul", "stnlist");
+  (V.prog || []).forEach(p => {
+    const mine = V.you && p.id === V.you.id;
+    const li = el("li", (p.id === V.turn && V.phase === "play" ? "turn " : "") + (p.solved ? "solved " : "") + (mine ? "mine" : ""));
+    const who = el("div", "who"); who.append(el("b", null, p.name + (mine ? " (du)" : "")));
+    if (p.solved) who.append(el("small", null, p.rank + ". · +" + p.pts));
+    else if (p.id === V.turn && V.phase === "play") who.append(el("small", null, "ist dran"));
+    if (rev && p.by) who.append(el("small", null, "ausgedacht von " + p.by));
+    who.insertBefore(el("span", "id" + (p.ident ? "" : " q"), p.ident || "???"), who.children[1] || null);
+    li.append(avatarEl(p.av), who);
+    ul.appendChild(li);
+  });
+  c.appendChild(ul);
+}
+function renderStirn(c){
+  const me = V.mine || {};
+  c.appendChild(el("p", "eyebrow", "Stirnraten"));
+  if (V.phase === "write"){
+    if (!me.inGame){ c.appendChild(el("p", "wait", "Diese Runde schaust du zu. Gleich geht's los.")); return; }
+    c.appendChild(el("p", "result", "Denk dir eine Person für " + me.target + " aus"));
+    if (me.wrote) c.appendChild(el("p", "notice", "Abgeschickt: „" + me.wrote + "“. Du kannst sie noch ändern, bis alle fertig sind."));
+    const f = el("form", "row"), i = el("input", "text"); i.id = "stn-write"; i.maxLength = 60; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false;
+    i.placeholder = "z. B. Harry Potter"; i.style.flex = "1";
+    f.append(i, el("button", "big", me.wrote ? "Ändern" : "Abschicken"));
+    f.onsubmit = e => { e.preventDefault(); const x = $("stn-write"), t = x.value.trim(); if (!t) return; x.blur(); act("stnWrite", { text:t }).then(() => { const y = $("stn-write"); if (y) y.value = ""; }); };
+    const sug = el("button", "btn", "🎲 Vorschlag"); sug.type = "button";
+    sug.onclick = () => post("act", { room, token, do:"stnSuggest" }).then(r => { const x = $("stn-write"); if (x && r && r.t){ x.value = r.t; x.focus(); } }).catch(e => toast(e.message));
+    c.append(f, sug);
+    c.appendChild(el("p", "secret", me.target + " darf das nicht sehen! Am besten jemand Bekanntes: Promis, Figuren aus Filmen, Serien, Spielen oder Märchen."));
+    const miss = (V.prog || []).filter(p => !p.wrote).length;
+    c.appendChild(el("p", "wait", miss ? "Noch " + miss + (miss === 1 ? " Person muss" : " Personen müssen") + " sich etwas ausdenken." : "Alle fertig!"));
+    if (!me.wrote) focusOnce("stn-write");
+    return;
+  }
+  if (V.phase === "reveal"){
+    c.appendChild(el("p", "result", me.solved ? "Du warst " + me.ident + ". Erraten als " + me.solved.rank + ". (+" + me.solved.pts + ")" : me.ident ? "Du warst " + me.ident + "." : "Aufgelöst!"));
+    stnList(c, true);
+    if (V.comment) c.appendChild(aiLine(V.comment));
+    return;
+  }
+  // Fragerunde
+  const lg = V.lastGuess;
+  if (lg && lg.fresh){
+    if (lg.ok) c.appendChild(el("p", "notice", lg.name + " hat's erraten: „" + lg.text + "“" + (lg.by ? " (bestätigt von " + lg.by + ")" : "") + "!"));
+    else if (V.you && lg.id !== V.you.id){
+      const box = el("div", "stnask"); box.append(el("p", "wait", lg.name + " tippt „" + lg.text + "“, das zählt bisher als falsch. Stimmt es doch?"));
+      const ok = el("button", "btn", "✓ Doch richtig"); ok.type = "button"; ok.onclick = () => act("stnOk"); box.append(ok); c.appendChild(box);
+    } else c.appendChild(el("p", "err", "„" + lg.text + "“ ist es nicht. Die anderen können es noch als richtig werten."));
+  }
+  const myTurn = V.you && V.turn === V.you.id;
+  if (me.solved) c.appendChild(el("p", "result", "Du bist " + me.ident + "! " + me.solved.rank + ". Platz, +" + me.solved.pts));
+  if (myTurn){
+    c.appendChild(el("p", "result", "Du bist dran!"));
+    c.appendChild(el("p", "wait", "Stell laut Ja/Nein-Fragen über dich. Bei einem „Nein“ ist die nächste Person dran."));
+    const f = el("form", "row"), i = el("input", "text"); i.id = "stn-guess-" + V.turnN; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false; i.placeholder = "Wer bin ich?"; i.style.flex = "1";
+    const gid = i.id; f.append(i, el("button", "big", "Raten"));
+    f.onsubmit = e => { e.preventDefault(); const x = $(gid), t = x.value.trim(); if (!t) return; x.blur(); act("stnGuess", { text:t }); };
+    c.appendChild(f);
+    c.appendChild(el("p", "secret", "Ein Tipp beendet deinen Zug, egal ob richtig oder falsch."));
+  } else if (V.turnName) c.appendChild(el("p", "result", V.turnName + " ist dran"));
+  if (V.endAt){ const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, V.tempo)); c.appendChild(l); }
+  if (me.inGame){ const no = el("button", "big full stnno", "Nein, nächste Person"); no.type = "button"; const n = V.turnN; no.onclick = () => act("stnNo", { n }); c.appendChild(no); }
+  stnList(c, false);
+  if (!me.solved && me.inGame) c.appendChild(el("p", "secret", "Deine eigene Person siehst du nicht, die anderen schon."));
 }
 
 /* ---------- Der Spion ---------- */
