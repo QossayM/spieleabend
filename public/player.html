@@ -41,6 +41,15 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .bigteam{font:900 38px/1 var(--display);letter-spacing:-.04em;color:var(--c);margin:0}
 .mates{display:flex;flex-wrap:wrap;gap:6px}
 /* Figur wählen: 30 Köpfe, vergebene sind blass */
+.builder{display:grid;gap:10px;text-align:center}
+.builder .portrait{width:128px;height:128px;outline:3px solid var(--gold);margin:5px auto}
+.builder .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.builder .choice{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;align-items:center;background:var(--bg);border-radius:14px}
+.choice button{padding:0;height:52px;color:var(--gold);font-size:26px;background:none;border:0}
+.choice span{font-size:12px;overflow-wrap:anywhere;line-height:1.15}
+.choice small{display:block;color:var(--muted);margin-bottom:3px}
+.builder .actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.avpick button:focus-visible{outline:2px solid var(--gold)}
 .avpick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .avpick button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font:700 10.5px var(--body);color:var(--muted);text-align:center;border-radius:14px;padding:6px 2px 4px;min-width:0;-webkit-tap-highlight-color:transparent}
 .avpick button > span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -219,27 +228,82 @@ function _render(c){
 }
 
 // Figurenauswahl: vergebene (von anderen) sind gesperrt
-let pickAv = store.get("spieleabend-av"), avOpen = false;
+let pickAv = store.get("spieleabend-av"), avOpen = false, avGrid = false, draftAv;
 function takenAv(){ const m = new Map(); (V.teams || []).forEach(t => t.members.forEach(p => { if (!V.you || p.id !== V.you.id) m.set(p.av, p.name); })); return m; }
 function avPicker(cur, onPick){
-  const g = el("div", "avpick"), taken = takenAv();
-  AVATARS.forEach(a => { const b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", a.id === cur); b.disabled = taken.has(a.id);
-    b.title = taken.has(a.id) ? a.name + ": schon bei " + taken.get(a.id) : a.name;
-    b.append(avatarEl(a.id), el("span", null, a.name)); b.onclick = () => onPick(a.id); g.appendChild(b); });
-  return g;
+  const box = el("div", "builder"), taken = takenAv(), parts = Figuren.decode(cur);
+  function button(label, fn, cls="btn"){
+    const b = el("button", cls, label);
+    b.type = "button";
+    b.onclick = fn;
+    return b;
+  }
+  function choose(id){
+    onPick(id);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches){
+      document.querySelector(".builder .portrait")?.animate([
+        {transform:"scale(.92) rotate(-6deg)"},
+        {transform:"scale(1.07) rotate(4deg)"},
+        {transform:"none"}
+      ], {duration:280,easing:"ease-out"});
+    }
+  }
+  const portrait = avatarEl(cur,"portrait");
+  portrait.setAttribute("aria-live","polite");
+  box.append(portrait);
+  const choices = el("div","choices");
+  Figuren.parts.forEach(([label,...values],i)=>{
+    const row = el("div","choice");
+    function arrow(step){
+      const b = button(step<0?"‹":"›",()=>{
+        const next = parts.slice();
+        next[i]=(next[i]+step+values.length)%values.length;
+        choose(Figuren.encode(next));
+      },"");
+      b.setAttribute("aria-label",label+(step<0?" zurück":" weiter"));
+      return b;
+    }
+    const value = el("span",null,values[parts[i]]);
+    value.prepend(el("small",null,label));
+    value.setAttribute("aria-live","polite");
+    row.append(arrow(-1),value,arrow(1));
+    choices.append(row);
+  });
+  const actions = el("div","actions");
+  actions.append(button("⚄ Zufall",()=>{
+    let id;
+    do { id = Figuren.encode(Figuren.parts.map(v=>Math.floor(Math.random()*(v.length-1)))); }
+    while(taken.has(id) || id===cur);
+    choose(id);
+  }),button(avGrid?"Schließen":"30 Vorlagen",()=>{avGrid=!avGrid;render();}));
+  box.append(choices,actions);
+  if(taken.has(cur)) box.append(el("p","err","Schon bei "+taken.get(cur)+" – ändere ein Detail."));
+  if(avGrid){
+    const grid=el("div","avpick");
+    for(let id=0;id<Figuren.count;id++){
+      const b=button("",()=>{avGrid=false;choose(id);},"");
+      b.setAttribute("aria-pressed",id===cur);
+      b.disabled=taken.has(id);
+      b.append(avatarEl(id),el("span",null,Figuren.get(id).name));
+      grid.append(b);
+    }
+    box.append(grid);
+  }
+  return box;
 }
 function renderJoin(c){
   c.appendChild(logoEl());
   c.appendChild(el("p", "wait", "Gib deinen Namen ein und such dir eine Figur aus. Die Teams werden automatisch verteilt."));
   const f = el("form"); f.style.cssText = "display:flex;flex-direction:column;gap:12px";
   const i = el("input", "text"); i.id = "name"; i.maxLength = 20; i.placeholder = "Dein Name"; i.autocomplete = "nickname";
-  if (pickAv != null && takenAv().has(pickAv)) pickAv = null;           // inzwischen vergeben
-  const b = el("button", "big full", "Mitspielen"); const err = el("p", "err");
-  f.append(i, el("p", "eyebrow", pickAv == null ? "Deine Figur (sonst bekommst du eine zufällige)" : "Deine Figur: " + AVATARS[pickAv].name),
-           avPicker(pickAv, id => { pickAv = id; store.set("spieleabend-av", id); render(); }), b, err);
+  const taken = takenAv();
+  if (!Figuren.decode(pickAv)) pickAv = Array.from({length:Figuren.count},(_,i)=>i).find(i=>!taken.has(i)) ?? 0;
+  const b = el("button", "big full", "Mitspielen"), err = el("p", "err");
+  b.disabled = taken.has(pickAv);
+  f.append(i, avPicker(pickAv, id => { pickAv = id; render(); }), b, err);
   err.id = "joinerr";
   f.onsubmit = async e => { e.preventDefault();
-    try { const r = await post("join", { room, name:$("name").value, token, av:pickAv, strict:pickAv != null }); token = r.token; store.set("spieleabend-token-" + room, token); start(); }
+    try { const r = await post("join", { room, name:$("name").value, token, av:pickAv, strict:pickAv != null }); avGrid=false; store.set("spieleabend-av",r.av); token = r.token; store.set("spieleabend-token-" + room, token); start(); }
     catch(x){ const er = $("joinerr"); if (er) er.textContent = x.message; } };
   c.appendChild(f);
   focusOnce("name");
@@ -247,11 +311,24 @@ function renderJoin(c){
 
 function renderLobby(c){
   const t = V.teams[V.you.team];
-  const me = el("div", "meav"), nm = el("div"); nm.append(el("b", null, V.you.name), el("span", "eyebrow", AVATARS[V.you.av] ? AVATARS[V.you.av].name : ""));
-  const ch = el("button", "btn", avOpen ? "Fertig" : "Figur ändern"); ch.type = "button"; ch.onclick = () => { avOpen = !avOpen; render(); };
+  const me = el("div", "meav"), nm = el("div"); nm.append(el("b", null, V.you.name), el("span", "eyebrow", Figuren.get(V.you.av)?.name || ""));
+  const ch = el("button", "btn", avOpen ? "Abbrechen" : "Figur ändern"); ch.type = "button"; ch.onclick = () => { draftAv=V.you.av; avGrid=false; avOpen = !avOpen; render(); };
   ch.classList.add("avbtn"); nm.appendChild(ch); me.append(avatarEl(V.you.av), nm); c.appendChild(me);
-  if (avOpen) c.appendChild(avPicker(V.you.av, async id => {
-    try { await post("join", { room, name:V.you.name, token, av:id, strict:true }); pickAv = id; store.set("spieleabend-av", id); avOpen = false; render(); } catch(x){ toast(x.message); } }));
+  if (avOpen){
+    const save = el("button","big full","Figur speichern");
+    save.disabled=takenAv().has(draftAv);
+    save.onclick=async ()=>{
+      const id=draftAv;
+      try {
+        await post("join",{room,name:V.you.name,token,av:id,strict:true});
+        store.set("spieleabend-av",id);
+        pickAv=id;
+        avOpen=avGrid=false;
+        render();
+      } catch(x){ toast(x.message); }
+    };
+    c.append(avPicker(draftAv,id=>{draftAv=id;render();}),save);
+  }
   c.appendChild(el("p", "eyebrow", "Du spielst in"));
   c.appendChild(el("p", "bigteam", t.name));
   const m = el("div", "mates");

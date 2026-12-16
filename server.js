@@ -1419,7 +1419,8 @@ function sendMusic(req, res){
     fs.createReadStream(MUSIC, { start, end }).pipe(res);
   });
 }
-const AVATAR_COUNT = 30;   // Figuren in public/avatars.js
+const Figuren = require("./public/avatars.js");
+const AVATAR_COUNT = Figuren.count;
 function freeAvatar(r){ const used = new Set(r.players.map(p => p.av)), free = [...Array(AVATAR_COUNT).keys()].filter(i => !used.has(i));
   return free.length ? free[Math.floor(Math.random() * free.length)] : Math.floor(Math.random() * AVATAR_COUNT); }
 const cleanName = s => String(s || "").replace(/\s+/g, " ").trim().slice(0, 20);
@@ -1497,7 +1498,7 @@ const server = http.createServer(async (req, res) => {
     if (!name) return json(res, 400, { error:"Bitte gib einen Namen ein." });
     let p = r.players.find(x => x.token === b.token);
     // Figur: jede gibt es nur einmal im Raum. Ohne Wahl (oder schon vergeben) bekommt man eine freie.
-    const av = Number.isInteger(b.av) && b.av >= 0 && b.av < AVATAR_COUNT ? b.av : null, taken = av !== null && r.players.find(x => x.av === av && x !== p);
+    const av = Figuren.decode(b.av) ? b.av : null, taken = av !== null && r.players.find(x => x.av === av && x !== p);
     if (taken && b.strict) return json(res, 409, { error:"Die Figur hat schon " + taken.name + ". Such dir eine andere aus." });
     if (p){ p.name = name; if (av !== null && !taken) p.av = av; broadcast(r); return json(res, 200, { token:p.token, av:p.av }); }
     if (r.players.length >= 30) return json(res, 400, { error:"Der Raum ist voll." });

@@ -32,5 +32,15 @@ async function view(room, q){ const ac = new AbortController(), r = await fetch(
   check(V.teams.every(t => t.members.every(m => Number.isInteger(m.av))), "Host sieht die Figur jedes Spielers");
   const me = await view(room, "token=" + a.j.token);
   check(me.you && me.you.av === 7, "Spieler sieht seine eigene Figur");
+  const figures = require("../public/avatars");
+  const count = figures.parts.reduce((n,opts)=>n*(opts.length-1),1);
+  const ids = Array.from({length:1000+count},(_,i)=>i).filter(i=>figures.decode(i));
+  check(ids.length===count && ids.every(i=>figures.encode(figures.decode(i))===i), "Eindeutige IDs für alle Kombinationen");
+  const av = figures.encode([2,4,1,3,2,1]);
+  const changed = await post("join",{room,name:"Ana",token:a.j.token,av,strict:true});
+  const host = await view(room,"host="+hostToken);
+  check(av>=1000 && changed.j.av===av && host.teams.some(t=>t.members.some(m=>m.name==="Ana" && m.av===av)), "Eigene Figur beim Host");
+  const duplicate = await post("join",{room,name:"Cem",token:c.j.token,av,strict:true});
+  check(duplicate.status===409,"Eigene Figur bleibt eindeutig");
   srv.kill(); console.log(`\n${ok}/${ok + bad} bestanden`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log("ABBRUCH", e.message); srv.kill(); process.exit(2); });
