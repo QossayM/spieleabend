@@ -4,6 +4,13 @@
 - Zu Beginn `UEBERGABE.md`, `git status -sb` und `git log -3 --oneline` prüfen. Bei Widersprüchen zählen die aktuellen Dateien und Git. Auch unversionierte Dateien beachten.
 - Vor Bearbeitungen in der Übergabe kurz Aufgabe, Bearbeiter und betroffene Dateien unter „In Arbeit“ eintragen. Bei Überschneidungen erst abstimmen. Vor dem Schreiben Änderungen erneut prüfen und fremde Arbeit erhalten.
 - Zum Abschluss den eigenen Eintrag in „Verlauf“ verschieben. Datum, Dateien, Ergebnis, tatsächlich ausgeführte Tests und offene Punkte festhalten. Andere Einträge erhalten. Keine Schlüssel oder privaten Daten eintragen.
+- **Sparsam arbeiten, wegen des Token-Limits des Nutzers:**
+  - Große Dateien (`host.html`, `server.js`, `player.html`) nie ganz lesen, nur gezielt mit `rg` oder Zeilenbereichen.
+  - Screenshots und Bilder nur nach Layoutänderungen ansehen: eine Fernseher- und eine Handygröße. Den Rest prüft `measure.js` als Text.
+  - Entwürfe nur auf Wunsch, höchstens zwei Varianten. Bei Unklarheit kurz fragen, statt mehrere Varianten zu bauen.
+  - Tests: während der Arbeit nur die betroffenen Gruppen (`tests/run.sh stirn`), die volle Reihe einmal am Ende.
+  - Übergabe-Einträge höchstens drei Zeilen, im Verlauf eine Zeile pro Aufgabe. Die Datei unter etwa 50 Zeilen halten, Altes nach `UEBERGABE-ARCHIV.md` verschieben.
+  - Für jede neue Aufgabe einen neuen Chat beginnen.
 - Lokale Vorschau, Commit, Push und geprüften Live-Stand getrennt angeben. Bei Veröffentlichungen das Deployment am Live-Host prüfen. Commit und Push jeweils nur mit ausdrücklicher Freigabe.
 
 
@@ -37,7 +44,7 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
 
 ## Tests
 `tests/run.sh` startet die nötigen Server selbst und gibt pro Test eine Zeile aus (Details nur bei Fehlern).
-`tests/run.sh roles e2e` für einzelne. Tests: roles mafia eyes narrsync tag full avtest waketest endtest e2e.
+`tests/run.sh roles e2e` für einzelne. Tests: roles mafia eyes narrsync tag full avtest stirn waketest endtest e2e.
 Browser-Tests nutzen Headless-Chrome über CDP, immer mit `--mute-audio`.
 Layout: `node tests/layout/measure.js` (Überlauf je Zustand/Viewport), `node tests/layout/audit.js` (Screenshots nach `$TMPDIR/spieleabend-tests/audit/`).
 Bots für einen echten Raum: `BOTS=6 node tests/bots.js RAUMCODE` (Standard: Render-Server, sonst `BOTS_SERVER=http://...`).

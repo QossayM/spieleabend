@@ -1,0 +1,92 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Spieleabend • Spielauswahl</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#210e2b;color:#fff4dc;font-family:"Avenir Next",Arial,sans-serif}
+section{padding:24px 32px 32px;border-bottom:2px solid #ffffff20}
+header{display:flex;align-items:center;gap:14px;margin-bottom:22px;font-size:26px;font-weight:900;letter-spacing:-.7px}
+header span{font-size:16px;background:#ffcf56;color:#2c1336;padding:4px 11px;border-radius:20px;letter-spacing:1px}
+header small{margin-left:auto;color:#e3cde9;font-size:17px;font-weight:600;letter-spacing:0}
+main{display:grid;grid-template-columns:repeat(8,1fr);gap:14px}
+button{color:#28132f;position:relative;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:12px 5px;background:var(--c);border:3px solid #170d28;border-radius:24px;box-shadow:0 6px #130a1d,inset 0 4px #ffffff57,inset 0 -7px #280c3a26;transition:transform .18s}
+button:hover,button:focus-visible{transform:translateY(-5px) rotate(-2deg)}
+button[aria-pressed=true]{outline:3px solid #fff5d5;outline-offset:2px}
+button[aria-pressed=true]:after{content:"✓";position:absolute;top:-10px;right:-7px;background:#ffd64d;color:#261437;border:3px solid #251230;border-radius:50%;width:30px;line-height:30px;font-weight:900;font-size:21px}
+.icon{width:93px;height:93px;filter:drop-shadow(0 3px 0 #290d342d)}
+b{font-size:20px;line-height:1.04;font-weight:900;letter-spacing:-.65px;display:flex;align-items:center;justify-content:center;min-height:64px}
+em{font-size:15px;font-weight:800;font-style:normal;padding:4px 10px;border-radius:20px;background:#fff9e887}
+.s1{background:radial-gradient(ellipse at top,#592153,#2b1033)}
+.s1 button{padding-bottom:18px}
+.s2{background:#152442}
+.s2 main{grid-template-columns:repeat(4,1fr);gap:16px 19px}
+.s2 button{background:linear-gradient(105deg,color-mix(in srgb,var(--c) 23%,#182342),#222847);color:white;border:2px solid var(--c);display:grid;grid-template-columns:103px 1fr;grid-template-rows:1fr auto;gap:5px 16px;text-align:left;padding:13px 15px;box-shadow:0 5px #0e162a}
+.s2 b{justify-content:start;min-height:0;font-size:21px;align-self:end}
+.s2 em{justify-self:start;align-self:start;color:var(--c);background:#09112f99}
+.face{grid-row:span 2;position:relative;border-radius:50%;border:3px solid var(--c);height:98px;width:98px}
+.face svg:first-child{width:100%;border-radius:50%}
+.face .icon{position:absolute;width:55px;height:55px;bottom:-9px;right:-12px;transform:rotate(9deg)}
+.s3{background:radial-gradient(ellipse at bottom,#195354,#112739)}
+.s3 button{border:2px solid var(--c);border-radius:100px 100px 21px 21px;background:linear-gradient(transparent 25%,#201733 62%),radial-gradient(ellipse at top,var(--c),#201733 83%);color:#fff4dc;box-shadow:inset 0 0 0 5px #241631,inset 0 0 0 6px var(--c),0 6px #0e1828;padding:22px 4px 18px}
+.s3 button:before{content:"✦";position:absolute;font-size:23px;background:#221730;top:-11px;color:var(--c);border-radius:50%;width:30px}
+.s3 em{color:var(--c);background:none}
+@media(max-width:1150px){main{grid-template-columns:repeat(4,1fr)}.s2 main{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:670px){main{grid-template-columns:repeat(2,1fr)}.s2 main{grid-template-columns:1fr}section{padding:22px 12px}header small{display:none}b{font-size:17px}}
+header a{color:#ffe49e;font-size:16px;margin-left:10px;letter-spacing:0}
+.more section{padding:21px 34px 32px}
+.more main{gap:20px}
+.more button{border:3px solid #210f30;box-shadow:0 6px #100920,inset 0 5px #ffffff59}
+.more b{font:900 20px/1.04 "Arial Black",Arial,sans-serif;letter-spacing:-.7px}
+.more em{font:bold 16px Arial;color:#2a1339}
+.more .icon{filter:drop-shadow(3px 0 white) drop-shadow(-3px 0 white) drop-shadow(0 3px white) drop-shadow(0 -3px white) drop-shadow(0 4px #251132)}
+.more button[aria-pressed=true]{outline:4px solid #fff;outline-offset:1px}
+.more button[aria-pressed=true]:after{z-index:3}
+.more button:hover .icon{rotate:-9deg;scale:1.09}
+.more .icon{transition:.18s}
+.a{background:#391444}
+.a button{background:radial-gradient(#38144a24 1.5px,transparent 2px) 0 0/9px 9px,var(--c);padding:16px 0 0;gap:0;rotate:-1.6deg}
+.a button:nth-child(even){rotate:1.5deg}
+.a b{background:#fff8df;width:100%;margin-top:15px;min-height:77px;border-top:3px solid #210f30;padding:4px}
+.a em{background:#281432;color:var(--c);width:100%;border-radius:0 0 19px 19px;padding:8px 0}
+.a .icon{width:85px;height:85px}
+.b{background:#281235}
+.b button{padding:11px 3px 14px;background:repeating-conic-gradient(from 2deg at 50% 30%,#fff3 0deg 12deg,transparent 12deg 24deg),var(--c)}
+.b .face{width:109px;height:109px;border:4px solid #fff8ec;box-shadow:0 4px #281432;transform:rotate(-5deg)}
+.b .face .icon{width:60px;height:60px;right:-20px}
+.b b{background:var(--c);border-radius:12px;padding:2px 6px}
+.b em{background:#fff8ec;border:2px solid #281432;box-shadow:0 2px #281432}
+.c{background:#32133f}
+.c main{grid-template-columns:repeat(4,1fr)}
+.c button{display:grid;grid-template-columns:42% 58%;grid-template-rows:1fr auto;gap:6px 0;text-align:left;padding:13px 10px 13px 0;background:linear-gradient(105deg,transparent 38%,#fff6de 38.3%),repeating-conic-gradient(from 5deg at 19% 50%,#fff4 0deg 10deg,transparent 10deg 20deg),var(--c)}
+.c .icon{width:112px;height:112px;grid-row:span 2;justify-self:center;transform:rotate(-9deg)}
+.c b{font-size:23px;min-height:0;align-self:end;justify-content:start}
+.c em{background:var(--c);justify-self:start;align-self:start;margin-bottom:6px}
+@media(max-width:1250px){.c main{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){.c main{grid-template-columns:1fr}.more section{padding:20px 11px}.more main{gap:13px}.more b{font-size:17px}.more .face{width:90px;height:90px}header{flex-wrap:wrap}}
+</style>
+<body><script src="../public/avatars.js"></script><script>
+const games=[
+['Schätz-Duell','ab 1 Person','#ffca53',0,'<circle cx="45" cy="56" r="37" fill="#ff596e"/><circle cx="45" cy="56" r="26" fill="#fff5db"/><circle cx="45" cy="56" r="13" fill="#ff596e"/><path d="M45 56 84 17M67 34 68 18 84 5 84 17 96 18 82 34Z" fill="#54eec9"/>'],
+['Leopardy','2+ Teams','#73ceff',7,'<rect x="7" y="12" width="86" height="62" rx="12" fill="#6554cf"/>'+Array.from({length:6},(_,i)=>'<rect x="'+(15+i%3*25)+'" y="'+(20+Math.floor(i/3)*23)+'" width="20" height="18" rx="4" fill="#9decff"/>').join('')+'<path d="M24 80 Q25 55 50 55 Q75 55 76 80" fill="#ff505b"/><rect x="17" y="78" width="66" height="13" rx="6" fill="#ffc448"/><path d="M38 66 44 63" stroke="white"/>'],
+['Erklären, Pantomime & Zeichnen','2+ Teams','#ff9cca',6,'<path fill="#fff9dc" d="M9 35 Q5 14 29 14 H61 Q82 14 80 37 Q79 57 56 56 H38 L18 72 22 54 Q9 51 9 35Z"/><path d="M25 35H29M42 35H46M59 35H63"/><path fill="#ffbf3f" d="M32 93 41 70 82 29 96 44 55 85Z"/><path d="M41 70 55 85M75 37 88 51M37 84 41 88"/>'],
+['Stadt-Land-Fluss-Blitz','ab 1 Person','#65e8c1',12,'<circle cx="46" cy="53" r="39" fill="#65c8ff"/><path d="M12 38 31 30 33 17 51 15 59 30 41 43 23 43 29 54 46 58 51 69 36 88 30 64 12 53Z" fill="#80df67"/><path fill="#ffdd48" d="M80 5 46 52 66 52 55 92 96 38 76 38Z"/>'],
+['Bluff-Runde','ab 2 Personen','#ff9273',20,'<g transform="rotate(-16 50 50)"><rect x="14" y="8" width="51" height="70" rx="9" fill="#ff526d"/><path d="M28 22 36 34 28 46 20 34Z" fill="white"/></g><g transform="rotate(13 60 50)"><rect x="35" y="16" width="51" height="73" rx="9" fill="#fff4dd"/><path d="M49 42 C49 23 79 29 70 44 L60 53 V58 M60 69V70" fill="none" stroke-width="8"/></g>'],
+['Wer bin ich?','ab 1 Person','#c8eb69',25,'<path d="M10 91 Q11 62 50 62 Q89 62 90 91Z" fill="#9676ff"/><circle cx="50" cy="37" r="31" fill="#fffadd"/><path d="M39 29 C39 13 67 15 61 31 L50 40 V43 M50 54V55" fill="none" stroke-width="7"/>'],
+['Der Spion','ab 3 Personen','#ff819f',9,'<path d="M58 62 85 89" stroke-width="19"/><path d="M58 62 85 89" stroke="#fdad44" stroke-width="10"/><circle cx="42" cy="42" r="34" fill="#8feaff"/><path d="M16 43 Q42 12 68 43 Q42 74 16 43Z" fill="white"/><circle cx="42" cy="43" r="11"/><circle cx="46" cy="39" r="4" fill="white" stroke="none"/>'],
+['Mafia','ab 4 Personen','#bb9bff',15,'<path d="M63 9 A42 42 0 1 0 92 67 Q42 76 63 9Z" fill="#ffdc68"/><path d="M79 9 83 21 94 25 83 30 79 42 74 30 63 25 74 21Z" fill="white"/><path d="M24 53 Q50 62 82 53 Q78 89 53 73 Q29 89 24 53Z"/><path d="M36 64 44 67 M62 67 70 64" stroke="white"/>']
+];
+const more=location.search.includes('sticker');
+if(more) document.body.classList.add('more');
+const titles=more?['Comic-Karten','Sticker-Crew','Spielplakate']:['Sticker-Party','Avatar-Duos','Nachtbasar'];
+titles.forEach((title,k)=>{
+const section=document.createElement('section');section.className=more?'abc'[k]:'s'+(k+1);
+section.innerHTML='<header><span>'+(more?'ABC'[k]:'0'+(k+1))+'</span>'+title+'<small>'+(more?['Punktraster und schräge Karten','Eure Avatare mit Spielsymbolen','Große Motive in zwei Reihen']:['Eine Reihe · Bunte Spielkarten','Zwei Reihen · Eure Figuren als Gastgeber','Eine Reihe · Gold und leuchtende Bögen'])[k]+'</small></header><main></main>';
+if(!k) section.querySelector('header').insertAdjacentHTML('beforeend',more?'<a href="Spielauswahl.html">Alle Stile</a>':'<a href="?sticker">Mehr Sticker-Party →</a>');
+document.body.append(section);
+games.forEach(([name,need,color,av,shape],i)=>{
+const icon='<svg class="icon" viewBox="0 0 100 100" fill="#28132f" stroke="#28132f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">'+shape+'</svg>';
+const btn=document.createElement('button');btn.style.setProperty('--c',color);
+btn.innerHTML=(k===1?'<div class="face">'+Figuren.get(av).svg+icon+'</div>':icon)+'<b>'+name+'</b><em>'+need+'</em>';
+btn.setAttribute('aria-pressed',i===0);
+btn.onclick=()=>document.querySelectorAll('main').forEach(m=>Array.from(m.children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j)));
+section.lastChild.append(btn);
+});
+});
+</script></body></html>

@@ -44,7 +44,7 @@ button:disabled{opacity:.4;cursor:default}
 .seg button{font-weight:700;font-size:14px;padding:8px 13px;border-radius:var(--r-ctl);border:0;background:transparent;color:var(--muted);transition:background .15s,color .15s}
 .seg button:hover{color:var(--fg)}
 .seg button[aria-pressed="true"]{background:var(--fg);color:var(--ink);box-shadow:0 2px 0 rgb(0 0 0 / .35)}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;padding:5px 12px;border-radius:999px;border:2px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 10%,transparent)}
+.chip{max-width:100%;overflow-wrap:anywhere;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;padding:5px 12px;border-radius:999px;border:2px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 10%,transparent)}
 .chip.done{background:var(--c);color:var(--ink)}
 .chip.off{opacity:.5;border-style:dashed;background:transparent}
 .clock{font-family:var(--display);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
@@ -86,3 +86,42 @@ button:disabled{opacity:.4;cursor:default}
 .avatar.mini{width:1.5em;height:1.5em;margin:-.2em 0}
 .chip .avatar.mini{margin-left:-7px}
 .avatar.mini{vertical-align:middle}
+
+/* Fanūs – die vier Posen teilen sich eine transparente Grafik. */
+.mit-fanus{display:flex;align-items:center;justify-content:center;gap:12px;max-width:100%;overflow-wrap:anywhere}
+.mit-fanus::before,.fanus-start{
+  content:"";display:block;flex:none;width:var(--fanus,64px);aspect-ratio:1;
+  background:url("/img/fanus.png?v=2") no-repeat 0 0 / 200% 200%;
+}
+.fanus-sieg::before{background-position:right bottom}
+.fanus-start{background-position:right top;clip-path:inset(0 0 8%)}
+
+/* Die Position im 3×3-Bogen wechselt ohne neue Bildanfrage. */
+.fanus-figur{display:block;flex:none;pointer-events:none}
+.fanus-figur::before,.mit-fanus[data-pose]::before{
+  content:"";display:block;flex:none;width:var(--fanus,64px);aspect-ratio:1;
+  background:url("/img/fanus-reaktionen.png?v=2") var(--pose,0 0) / 300% 300% no-repeat;
+}
+[data-pose="psst"]{--pose:50% 0}
+[data-pose="lupe"]{--pose:100% 0}
+[data-pose="staunen"]{--pose:0 50%}
+[data-pose="lob"]{--pose:50% 50%}
+[data-pose="traurig"]{--pose:100% 50%}
+[data-pose="schlaf"]{--pose:0 100%}
+[data-pose="nervoes"]{--pose:50% 100%}
+[data-pose="lachen"]{--pose:100% 100%}
+[data-pose="winken"]{--pose:left top}
+[data-pose="start"]{--pose:right top}
+[data-pose="frage"]{--pose:left bottom}
+[data-pose="sieg"]{--pose:right bottom}
+.fanus-figur:is([data-pose="winken"],[data-pose="start"],[data-pose="frage"],[data-pose="sieg"])::before{
+  background-image:url("/img/fanus.png?v=2");background-size:200% 200%;
+}
+.fanus-figur[data-pose="start"]::before{clip-path:inset(0 0 8%)}
+
+/* Große Darstellung auf dem Host mit 724 Pixeln je Pose. */
+.stage .fanus-figur:not([data-pose="frage"],[data-pose="winken"],[data-pose="start"],[data-pose="sieg"])::before{
+  background-image:var(--bogen,url("/img/fanus-raten.png"));background-size:300% 100%;
+}
+.stage :is([data-pose="staunen"],[data-pose="lob"],[data-pose="traurig"]){--bogen:url("/img/fanus-ergebnis.png")}
+.stage :is([data-pose="schlaf"],[data-pose="nervoes"],[data-pose="lachen"]){--bogen:url("/img/fanus-spannung.png")}

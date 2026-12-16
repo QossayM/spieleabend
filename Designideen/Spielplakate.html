@@ -1,0 +1,58 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Spieleabend · Spielplakate</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800;900&family=Figtree:wght@600;800&display=swap">
+<link rel="stylesheet" href="../public/style.css">
+<style>
+body{background:radial-gradient(ellipse at 50% 0,#59205f,transparent 58%),var(--bg)}
+section{padding:21px 34px 29px;border-bottom:2px solid #ffffff19}
+header{display:flex;align-items:center;gap:14px;font:800 22px var(--display);letter-spacing:-.7px;margin-bottom:20px}
+header span{background:var(--gold);color:var(--ink);font:900 15px var(--display);border-radius:11px;padding:6px 11px}
+header small{margin-left:auto;color:var(--muted);font:600 18px var(--body);letter-spacing:0}
+main{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 22px}
+button{position:relative;display:grid;grid-template-columns:38% 62%;align-items:center;text-align:left;border:2px solid var(--line);border-radius:20px;box-shadow:0 6px var(--ink),inset 0 3px #ffffff12;background:var(--panel);padding:0;height:142px;transition:.18s}
+button:hover{transform:translateY(-4px)}
+button[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:3px}
+button[aria-pressed=true]:after{content:"✓";position:absolute;top:-11px;right:-10px;background:var(--gold);border:3px solid var(--ink);border-radius:50%;width:31px;height:31px;text-align:center;color:var(--ink);font:900 22px/31px Arial}
+.art{position:relative;display:grid;place-items:center;height:100%}
+.icon{width:96px;rotate:-9deg;filter:drop-shadow(2px 0 white) drop-shadow(-2px 0 white) drop-shadow(0 2px white) drop-shadow(0 -2px white) drop-shadow(0 4px #210c30);transition:.2s}
+button:hover .icon{rotate:3deg;scale:1.08}
+.label{padding:0 9px 0 6px}
+b{display:block;font:900 clamp(16px,1.3vw,23px)/1.12 var(--display);letter-spacing:-.7px;overflow-wrap:anywhere}
+em{display:inline-block;font:800 17px var(--body);color:var(--c);margin-top:9px}
+.v1 button{background:linear-gradient(105deg,transparent 35%,#3d1742 35.4%),repeating-conic-gradient(from 6deg at 17% 50%,#fff3 0deg 10deg,transparent 10deg 20deg),var(--c);border-color:color-mix(in srgb,var(--c) 60%,var(--panel))}
+.v1 em{background:var(--ink);padding:4px 11px;border-radius:20px}
+.v2 button{background:radial-gradient(circle at 15% 50%,color-mix(in srgb,var(--c) 38%,var(--panel)),transparent 51%),var(--panel);border-color:color-mix(in srgb,var(--c) 45%,var(--panel));border-radius:28px}
+.v2 .art:before{position:absolute;content:"";width:104px;height:104px;background:var(--c);border:3px solid #24102e;box-shadow:inset 0 0 0 4px #ffffff75,0 4px #210d2d;border-radius:50%}
+.v2 .art:after{position:absolute;content:"✦";color:#fff7d4;font-size:30px;left:8%;top:6%;text-shadow:1px 2px #351435}
+.v2 .icon{width:78px;rotate:7deg}
+.v2 em:before{content:"●";margin-right:7px;font-size:12px}
+.v3 button{background:linear-gradient(170deg,#ffffff38,transparent 64%),var(--c);border:3px solid var(--ink);color:var(--ink);box-shadow:0 6px var(--ink),inset 0 -7px #3a123428,inset 0 4px #fff5}
+.v3 .art{background:radial-gradient(#38144a26 1.5px,transparent 2px) 2px 0/9px 9px;mask-image:linear-gradient(90deg,black 90%,transparent);border-radius:16px}
+.v3 em{background:#39133f;color:#fff4fb;border-radius:9px;padding:4px 11px}
+.v3 .icon{width:99px}
+@media(max-width:1370px){main{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:740px){main{grid-template-columns:1fr}section{padding:20px 16px}header small{display:none}}
+</style><body><script>
+const games=[
+['Schätz-Duell','ab 1 Person','#ffca53',0,'<circle cx="45" cy="56" r="37" fill="#ff596e"/><circle cx="45" cy="56" r="26" fill="#fff5db"/><circle cx="45" cy="56" r="13" fill="#ff596e"/><path d="M45 56 84 17M67 34 68 18 84 5 84 17 96 18 82 34Z" fill="#54eec9"/>'],
+['Leopardy','2+ Teams','#73ceff',7,'<rect x="7" y="12" width="86" height="62" rx="12" fill="#6554cf"/>'+Array.from({length:6},(_,i)=>'<rect x="'+(15+i%3*25)+'" y="'+(20+Math.floor(i/3)*23)+'" width="20" height="18" rx="4" fill="#9decff"/>').join('')+'<path d="M24 80 Q25 55 50 55 Q75 55 76 80" fill="#ff505b"/><rect x="17" y="78" width="66" height="13" rx="6" fill="#ffc448"/><path d="M38 66 44 63" stroke="white"/>'],
+['Erklären, Pantomime & Zeichnen','2+ Teams','#ff9cca',6,'<path fill="#fff9dc" d="M9 35 Q5 14 29 14 H61 Q82 14 80 37 Q79 57 56 56 H38 L18 72 22 54 Q9 51 9 35Z"/><path d="M25 35H29M42 35H46M59 35H63"/><path fill="#ffbf3f" d="M32 93 41 70 82 29 96 44 55 85Z"/><path d="M41 70 55 85M75 37 88 51M37 84 41 88"/>'],
+['Stadt-Land-Fluss-Blitz','ab 1 Person','#65e8c1',12,'<circle cx="46" cy="53" r="39" fill="#65c8ff"/><path d="M12 38 31 30 33 17 51 15 59 30 41 43 23 43 29 54 46 58 51 69 36 88 30 64 12 53Z" fill="#80df67"/><path fill="#ffdd48" d="M80 5 46 52 66 52 55 92 96 38 76 38Z"/>'],
+['Bluff-Runde','ab 2 Personen','#ff9273',20,'<g transform="rotate(-16 50 50)"><rect x="14" y="8" width="51" height="70" rx="9" fill="#ff526d"/><path d="M28 22 36 34 28 46 20 34Z" fill="white"/></g><g transform="rotate(13 60 50)"><rect x="35" y="16" width="51" height="73" rx="9" fill="#fff4dd"/><path d="M49 42 C49 23 79 29 70 44 L60 53 V58 M60 69V70" fill="none" stroke-width="8"/></g>'],
+['Wer bin ich?','ab 1 Person','#c8eb69',25,'<path d="M10 91 Q11 62 50 62 Q89 62 90 91Z" fill="#9676ff"/><circle cx="50" cy="37" r="31" fill="#fffadd"/><path d="M39 29 C39 13 67 15 61 31 L50 40 V43 M50 54V55" fill="none" stroke-width="7"/>'],
+['Der Spion','ab 3 Personen','#ff819f',9,'<path d="M58 62 85 89" stroke-width="19"/><path d="M58 62 85 89" stroke="#fdad44" stroke-width="10"/><circle cx="42" cy="42" r="34" fill="#8feaff"/><path d="M16 43 Q42 12 68 43 Q42 74 16 43Z" fill="white"/><circle cx="42" cy="43" r="11"/><circle cx="46" cy="39" r="4" fill="white" stroke="none"/>'],
+['Mafia','ab 4 Personen','#bb9bff',15,'<path d="M63 9 A42 42 0 1 0 92 67 Q42 76 63 9Z" fill="#ffdc68"/><path d="M79 9 83 21 94 25 83 30 79 42 74 30 63 25 74 21Z" fill="white"/><path d="M24 53 Q50 62 82 53 Q78 89 53 73 Q29 89 24 53Z"/><path d="M36 64 44 67 M62 67 70 64" stroke="white"/>']
+];
+const styles=[['Comic-Bühne','Farbige Strahlen und dunkle Titelflächen'],['Sternentaler','Runde Abzeichen und kleine Lichtreflexe'],['Bonbonfarben','Bunte Karten mit dunklen Namenszügen']];
+styles.forEach(([title,desc],k)=>{
+ const panel=document.createElement('section'); panel.className='v'+(k+1);
+ panel.innerHTML='<header><span>C'+(k+1)+'</span>'+title+'<small>'+desc+'</small></header><main></main>';
+ document.body.append(panel);
+ games.forEach(([name,need,color,av,shape],i)=>{
+ const btn=document.createElement('button');btn.style.setProperty('--c',color);
+ btn.innerHTML='<div class="art"><svg class="icon" viewBox="0 0 100 100" fill="#28132f" stroke="#28132f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">'+shape+'</svg></div><div class="label"><b>'+name+'</b><em>'+need+'</em></div>';
+ btn.setAttribute('aria-pressed',i===0);
+ btn.onclick=()=>document.querySelectorAll('main').forEach(m=>Array.from(m.children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j)));
+ panel.lastChild.append(btn);
+ });
+});
+</script></body></html>

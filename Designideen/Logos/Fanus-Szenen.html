@@ -1,0 +1,41 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Spieleabend · Fanūs 01 im Spiel</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800;900&family=Figtree:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="../../public/style.css">
+<style>
+body{margin:0;padding:32px 42px;background:#1a091e;color:#fff4db;font:700 19px var(--body)}
+main{display:grid;grid-template-columns:repeat(2,1fr);gap:26px 24px}
+header{display:grid;grid-template-columns:2fr .66fr 1.25fr;gap:24px;margin-bottom:26px}
+h2{font:800 16px var(--display);margin:0 0 12px;letter-spacing:-.3px}h2 b{color:#ffbd35;margin-right:12px}
+article{border-radius:24px;overflow:hidden;height:326px;border:2px solid #6c316b;background:#39032e;display:flex;align-items:center;justify-content:center;position:relative;gap:24px}
+header article{height:194px;gap:0}
+.f{display:inline-block;flex:none;width:var(--s);height:var(--s);background:url('Fanus-Sechs.png') -10.5% 0;background-size:357.21% auto;background-position:4.7% 2.5%;clip-path:polygon(14% 0,100% 0,100% 73%,74% 73%,73% 100%,0 100%,0 15%,14% 15%)}
+.i{display:inline-block;flex:none;width:var(--s);height:var(--s);background:url('Fanus-Sechs.png') 26.1% 39% / 1229% 742%;border-radius:27%}
+.brand{font:900 48px var(--display);letter-spacing:-3px;transform:rotate(-3deg);text-shadow:0 5px #8d2d51,0 9px #1c0820;color:#ffca3e;margin-left:-34px;-webkit-text-stroke:1px #fff3cc}
+.brand span{color:#fff3db}
+.tab{width:90%;background:#c9c4d2;padding:10px 12px 0;border-radius:14px;color:#332741;font-size:16px}
+.tab div{display:flex;align-items:center;gap:12px;background:white;padding:10px 15px;border-radius:12px 12px 0 0;width:85%}
+.tab footer{background:white;margin:0 -12px;padding:12px 18px;font-size:20px;border-radius:0 0 14px 14px}
+.tag{color:#ffcf53;font-size:16px;letter-spacing:1.6px;text-transform:uppercase}
+h1{font:900 30px/1.16 var(--display);letter-spacing:-1.3px;margin:12px 0 18px;color:#fff5e0}
+.btn{display:inline-block;background:var(--gold);color:var(--ink);box-shadow:0 5px #b3612a;padding:11px 24px;border-radius:15px;font-weight:800}
+.ppl{display:flex;gap:7px;margin-bottom:16px}.ppl .avatar{width:48px;height:48px;display:block;border:2px solid #ffeecd;border-radius:50%;overflow:hidden}
+.avatar svg{display:block;width:100%;height:100%}
+.time{color:#ffcd3f;font:900 138px/.96 var(--display);text-shadow:0 8px #ad4156}
+.center{text-align:center}
+.hint{width:82%;background:#210e28;border:2px solid #773c75;border-radius:24px;padding:26px 26px 29px;align-self:flex-start;margin-top:27px}
+.hint h1{font-size:26px;margin:14px 0 0}
+.tip{position:absolute;bottom:6px;left:70px;display:flex;align-items:center;gap:12px}
+.tip strong{background:#ffefd6;color:#321632;border-radius:18px 18px 18px 2px;padding:14px 20px;font-size:17px}
+.star{position:absolute;color:#ffce41;font-size:32px}.score{color:#e3c4e3;margin:-4px 0 20px}
+.pose{display:block;flex:none;width:var(--s);height:var(--s);background:url(Fanus-Posen.png) 0 0/200% 200% no-repeat}.start{background-position:right top;clip-path:inset(0 0 8%)}.frage{background-position:left bottom}.jubel{background-position:right bottom}</style>
+<header>
+<section><h2><b>01</b>Hauptlogo</h2><article><i class="f" style="--s:176px"></i><div class="brand">Spiele<span>abend</span></div></article></section>
+<section><h2><b>02</b>App-Icon</h2><article><i class="i" style="--s:124px"></i></article></section>
+<section><h2><b>03</b>Browser-Tab</h2><article><div class="tab"><div><i class="i" style="--s:18px"></i>Spieleabend <span style="margin-left:auto">×</span></div><footer>←　→　↻　 <small>Spieleabend</small></footer></div></article></section>
+</header>
+<main>
+<section><h2><b>04</b>Lobby</h2><article><i class="pose willkommen" style="--s:240px"></i><div><div class="tag">Raum · UJXA</div><h1>4 sind da!</h1><div class="ppl"></div><span class="btn">Spiel auswählen →</span></div></article></section>
+<section><h2><b>05</b>Spielstart</h2><article><div class="center"><div class="tag">Wer bin ich?</div><h1>Los geht’s in</h1><div class="time">3</div></div><i class="pose start" style="--s:255px"></i></article></section>
+<section><h2><b>06</b>Während der Runde</h2><article><div class="hint"><div class="tag">Hinweis 1 von 5　 ·　 5 Punkte</div><h1>Ich habe viele Tasten,<br>aber keine einzige Tür.</h1></div><div class="tip"><i class="pose frage" style="--s:126px"></i><strong>Tippt eure Antwort am Handy ein!</strong></div></article></section>
+<section><h2><b>07</b>Siegerbildschirm</h2><article><span class="star" style="left:6%;top:12%">✦</span><span class="star" style="right:7%;bottom:16%">✧</span><i class="pose jubel" style="--s:236px"></i><div class="center"><div class="tag">★　Platz 1　★</div><h1>Qossay<br>gewinnt!</h1><div class="score">32 Punkte</div><span class="btn">Noch mal spielen</span></div></article></section>
+</main><script src="../../public/avatars.js"></script><script>for(const id of [1,4,8,12])document.querySelector('.ppl').append(avatarEl(id))</script></html>

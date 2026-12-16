@@ -1,4 +1,4 @@
-// Screenshots der neuen Lobby: Host mit Bots, Mafia-Seite, Handy-Beitritt und Handy-Lobby
+// Layoutprüfung für Lobby, Spielauswahl und Spielphasen auf Host und Handy.
 const ROOT = require("path").resolve(__dirname, __dirname.endsWith("layout") ? "../.." : ".."), S = require("path").join(require("os").tmpdir(), "spieleabend-tests"); require("fs").mkdirSync(S, { recursive:true });
 const { spawn } = require("child_process"), fs = require("fs");
 const PORT = 9347, SP = 3027, B = "http://localhost:" + SP, OUT = S + "/audit/";
@@ -25,31 +25,76 @@ async function tab(url, w, h, mobile){
 }
 (async () => {
   await sleep(1500);
-  const SIZES = [[1920,1080,"tv"],[1366,768,"lap"],[1280,720,"720"]];
+  const SIZES = [[1920,1080,"tv"],[1366,768,"lap"],[1280,720,"720"],[1474,1001,"desk"]];
   const hs = [];
   for (const [w,h,n] of SIZES) hs.push([await tab(B + "/host", w, h), n]);
-  // alle drei Hosts sind eigene Räume: nur der erste bekommt Spieler, die anderen spiegeln den Zustand per Raumcode? -> stattdessen gleiche Seite neu laden mit Host-Token
+  // Alle Hostgrößen zeigen denselben Raum.
   const h = hs[0][0];
   const code = await h.ev("V.code"), H = await h.ev("JSON.stringify(H)");
   for (const [x] of hs.slice(1)) { await x.ev(`localStorage.setItem("spieleabend-host", ${JSON.stringify(H)}); location.reload(); 1`); }
   await sleep(2500);
+  let failed = false;
   const M = `(() => { const de = document.documentElement, W = innerWidth, bad = [];
   document.querySelectorAll("body *").forEach(e => { const r = e.getBoundingClientRect(); if (!r.width) return;
     if (r.right > W + 1 || r.left < -1) bad.push("x:" + (e.className || e.tagName).toString().slice(0, 30));
     const cs = getComputedStyle(e); if ((cs.overflow === "hidden" || cs.overflowX === "hidden") && cs.textOverflow !== "ellipsis" && e.scrollWidth > e.clientWidth + 2 && !e.querySelector("svg")) bad.push("clip:" + (e.className || e.tagName).toString().slice(0, 30)); });
+  if (de.scrollWidth > W + 1) bad.push("Seitenbreite");
+  const stage = document.querySelector("#stage");
+  if (stage){
+    if (de.scrollHeight > innerHeight) bad.push("Seitenhöhe");
+    for (const e of document.querySelectorAll(".rundenkopf,.zeitbereich,.bopt.truth:only-child,.bluff-frage")){
+      const r = e.getBoundingClientRect();
+      if (Math.abs(r.left + r.width/2 - W/2) > 2) bad.push("Mitte:" + e.className);
+      if (e.matches(".bopt") && r.width > 500) bad.push("Einzelantwort zu breit");
+    }
+    const lobby = stage.querySelector(".lob");
+    if (lobby){
+      const bild = lobby.querySelector(".fanus-lobby"), figur = bild.getBoundingClientRect();
+      if (!bild.naturalWidth || !figur.width || Math.abs(figur.width - figur.height) > 1) bad.push("Fanus fehlt oder verzerrt");
+      if (lobby.querySelector(".crowd").getBoundingClientRect().left < figur.right) bad.push("Fanus überlappt Lobbytext");
+      const karte = lobby.querySelector(".q").getBoundingClientRect();
+      if (karte.left < figur.left + figur.width * .30 || karte.right > figur.left + figur.width * .69 ||
+          karte.top < figur.top + figur.height * .14 || karte.bottom > figur.top + figur.height * .52)
+        bad.push("QR außerhalb der Stirnkarte");
+      const code = lobby.querySelector(".codebig text"), feld = code.getBoundingClientRect();
+      if (code.textContent !== V.code || code.textContent.length !== 4 || !feld.width ||
+          feld.left < figur.left + figur.width * .25 || feld.right > figur.left + figur.width * .73 ||
+          feld.top < figur.top + figur.height * .81 || feld.bottom > figur.top + figur.height * .96)
+        bad.push("Raumcode außerhalb des Sockels");
+      const qr = lobby.querySelector(".q img"), r = qr.getBoundingClientRect();
+      if (!qr.naturalWidth || !r.width || r.width !== r.height ||
+          [r.left+1,r.right-1].some(x => [r.top+1,r.bottom-1].some(y => document.elementFromPoint(x,y) !== qr)))
+        bad.push("QR-Code verdeckt oder verzerrt");
+    }
+    const kopf = stage.querySelector(".rundenkopf");
+    if (kopf?.children.length > 1 && kopf.firstElementChild.getBoundingClientRect().bottom > kopf.lastElementChild.getBoundingClientRect().top) bad.push("Fanus überlappt");
+  }
   return de.scrollHeight + "/" + innerHeight + " scrollY=" + scrollY + (bad.length ? " " + [...new Set(bad)].slice(0, 6).join(",") : ""); })()`;
-  const all = async name => { for (const [x, n] of hs){ console.log(name.padEnd(18), n.padEnd(4), await x.ev(M)); } };
+  async function measure(x){
+    const value = await x.ev(M);
+    if (!/scrollY=\d+$/.test(value)) failed = true;
+    return value;
+  }
+  const all = async name => { for (const [x, n] of hs){ console.log(name.padEnd(18), n.padEnd(4), await measure(x)); } };
   await all("01-lobby-leer");
   const names = ["Maximilian-Alexander","Bot Ali","Bot Bea","Bot Cem","Bot Lena","Bot Murat","Bot Jonas","Bot Elif","Bot Tim"];
   for (let i = 0; i < names.length; i++) await fetch(B + "/api/join", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ room:code, name:names[i] }) });
-  const phones = [[390,844,"390"],[360,640,"360"]];
+  // Zweiter Hostname für Handys wegen Chromes Limit von sechs SSE-Verbindungen pro Origin.
+  const mobileBase = "http://127.0.0.1:" + SP;
+  const phones = [[390,844,"390"],[360,640,"360"],[320,640,"320"]];
   const ps = [];
-  for (const [w,hh,n] of phones){ const p = await tab(B + "/?r=" + code, w, hh, true); ps.push([p, n]); }
-  for (const [p, n] of ps) console.log("02 beitritt ph" + n, await p.ev(M));
-  let k = 0;
-  for (const [p, n] of ps){ await p.ev(`document.getElementById("name").value = "Qossay${k++ ? "-Zwei" : ""}"; document.querySelector("form button.big").click(); 1`); }
-  await sleep(1500);
-  for (const [p, n] of ps) console.log("03 lobby ph" + n, await p.ev(M));
+  for (const [w,hh,n] of phones){ const p = await tab(mobileBase + "/?r=" + code, w, hh, true); ps.push([p, n]); }
+  for (const [p, n] of ps) console.log("02 beitritt ph" + n, await measure(p));
+  for (const [p, n] of ps){
+    // Jedes Handy braucht eine eigene freie Figur, sonst misst der Test weiter den Beitritt.
+    await p.ev(`document.querySelector(".builder .actions button").click();
+      document.getElementById("name").value = "Test-${n}";
+      document.querySelector("form button.big").click(); 1`);
+    for (let i=0; i<30 && !await p.ev("!!V?.you"); i++) await sleep(100);
+    if (!await p.ev(`V?.you?.name === "Test-${n}"`)) throw Error("Beitritt fehlgeschlagen: " + n);
+  }
+  await sleep(800);
+  for (const [p, n] of ps) console.log("03 lobby ph" + n, await measure(p));
   await all("04-lobby-voll");
   const games = ["sch","leo","act","slf","bluff","who","spy","mafia","stn"];
   for (const g of games){
@@ -58,22 +103,37 @@ async function tab(url, w, h, mobile){
     await sleep(400); await all("05-seite-" + g);
   }
   for (const [x] of hs) await x.ev(`openGame = null; render(); 1`);
-  const shotAll = async name => { await sleep(1800); await all(name); for (const [p, n] of ps) console.log(name.padEnd(18), "ph" + n, await p.ev(M)); };
+  const shotAll = async name => { await sleep(1800); await all(name); for (const [p, n] of ps) console.log(name.padEnd(18), "ph" + n, await measure(p)); };
   const start = async (g, opts) => { await h.ev(`host("start", { game:"${g}", opts:${JSON.stringify(opts || {})} }); 1`); };
   const next = async () => { await h.ev(`host("next"); 1`); };
   const lobby = async () => { await h.ev(`host("lobby"); 1`); await sleep(800); };
   for (const g of ["sch","leo","act","slf","bluff","who","spy","mafia","stn"]){
     await start(g); await shotAll("10-" + g + "-a");
+    for (const [page,n] of [...hs,...ps]) if (await page.ev("V?.game") !== g) throw Error("Spiel fehlt auf " + n + " – " + g);
     if (g === "stn"){   // Ausdenken → Fragerunde → Auflösung, mit Bildern
       await h.shot("stn-a-tv.png"); await ps[0][0].shot("stn-a-ph.png");
       await h.ev(`host("reveal"); 1`); await shotAll("10-stn-b"); await h.shot("stn-b-tv.png"); await ps[0][0].shot("stn-b-ph.png", true);
       await h.ev(`host("reveal"); 1`); await shotAll("10-stn-c"); await h.shot("stn-c-tv.png"); await ps[0][0].shot("stn-c-ph.png", true);
     }
+    else if (g === "bluff"){
+      await h.ev('host("reveal"); 1'); await shotAll("10-bluff-vote");
+      await h.ev('host("reveal"); 1'); await shotAll("10-bluff-reveal");
+      if (!await h.ev('!!document.querySelector(".bopt.truth:only-child")')) throw Error("Einzelantwort fehlt");
+      await hs[3][0].shot("bluff-einzel.png");
+      await h.ev('host("finish"); 1'); await shotAll("10-bluff-ende");
+    }
     else if (g === "leo"){ await h.ev(`(document.querySelector(".board button:not(:disabled)")||{click(){}}).click(); 1`); await shotAll("10-leo-b"); }
+    else if (["sch","spy","who","slf"].includes(g)){
+      await h.ev(g === "slf" ? 'host("slfStop"); 1' : 'host("reveal"); 1');
+      await shotAll("10-" + g + "-b");
+      if (g === "spy") await h.ev('host("reveal"); 1');
+      else await next();
+      await shotAll("10-" + g + "-c");
+    }
     else if (g !== "mafia"){ await next(); await shotAll("10-" + g + "-b"); await next(); await shotAll("10-" + g + "-c"); }
     await lobby();
   }
   for (const [x, n] of hs) console.log("Fehler Host " + n + ":", x.errs.length ? x.errs : "keine");
   for (const [p, n] of ps) console.log("Fehler Handy " + n + ":", p.errs.length ? p.errs : "keine");
-  done(0);
+  done(failed || [...hs,...ps].some(([x]) => x.errs.length) ? 1 : 0);
 })().catch(e => { console.log("ABBRUCH", e.message); done(2); });

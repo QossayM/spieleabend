@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2a0f2e">
 <title>Spieleabend</title>
-<link rel="icon" type="image/png" href="/img/icon.png?v=1">
-<link rel="apple-touch-icon" href="/img/icon.png?v=1">
+<link rel="icon" type="image/png" href="/img/favicon.png?v=3">
+<link rel="apple-touch-icon" href="/img/icon.png?v=3">
+<link rel="preload" as="image" href="/img/fanus-reaktionen.png?v=2" fetchpriority="low">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Figtree:wght@500;600;700;800&display=swap">
@@ -14,12 +15,12 @@
 <style>
 /* Handy: Kopfzeile mit Name und Teamfarbe, darunter eine Karte je Spielphase */
 body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.wrap{--abstand:clamp(12px,1.9dvh,16px);max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:var(--abstand)}
 .head{display:flex;align-items:center;gap:10px;min-height:34px}
 .head .me{font-weight:800;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.head .team{margin-left:auto}
+.head .team{margin-left:auto;max-width:37%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .head .conn{font-size:12px;font-weight:800;color:var(--bad)}
-.card{background:var(--panel);border-radius:24px;padding:22px 20px;display:flex;flex-direction:column;gap:16px;border:2px solid var(--line);border-top:8px solid var(--c,var(--line));
+.card{background:var(--panel);border-radius:24px;padding:clamp(14px,4.8vw,22px);display:flex;flex-direction:column;gap:var(--abstand);overflow-wrap:anywhere;border:2px solid var(--line);border-top:8px solid var(--c,var(--line));
   box-shadow:0 18px 40px rgb(20 3 22 / .45)}
 .title{font:900 30px/1 var(--display);letter-spacing:-.04em;margin:0;align-self:flex-start;color:var(--ink);background:var(--gold);padding:10px 14px 12px;border-radius:14px;transform:rotate(-2deg);
   box-shadow:0 5px 0 color-mix(in srgb,var(--gold) 45%,var(--ink))}
@@ -55,7 +56,7 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 /* Figur wählen: 30 Köpfe, vergebene sind blass */
 .head:empty{display:none}
 .card:has(.builder){padding:14px;gap:10px}
-.card:has(.builder) .logoimg{width:min(175px,42vw)}
+.card:has(.builder) .logoimg{width:min(224px,58vw)}
 .card:has(.builder) .wait{font-size:15px;text-align:center}
 .builder{display:grid;gap:10px;text-align:center}
 .builder .portrait{width:128px;height:128px;outline:3px solid var(--gold);margin:5px auto}
@@ -89,7 +90,7 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .word{font:900 clamp(30px,10vw,52px)/1.08 var(--display);letter-spacing:-.04em;margin:0;text-align:center;text-wrap:balance;overflow-wrap:anywhere;hyphens:auto;color:var(--ink);
   background:var(--paper);border-radius:var(--r-panel);padding:26px 16px;box-shadow:0 6px 0 #cfc4b0}
 .mode{font:900 34px/1 var(--display);letter-spacing:-.04em;color:var(--mc);margin:0}
-.diff{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.diff{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .diff button{background:var(--raise);border:2px solid var(--line);border-radius:var(--r-ctl);padding:14px 4px 12px;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:700;font-size:14px;
   box-shadow:0 4px 0 var(--ink);transition:transform .12s var(--press),box-shadow .12s}
 .diff button:active{transform:translateY(4px);box-shadow:0 0 0 var(--ink)}
@@ -121,7 +122,7 @@ form.row .big{padding:16px 20px}
 .sw[aria-pressed="true"]{outline:3px solid var(--gold);outline-offset:2px}
 .sw.eraser{width:auto;border-radius:12px;padding:0 10px;font-weight:800;font-size:13px;color:var(--ink)}
 .btn.small{padding:8px 11px;font-size:14px}
-.row.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .slf-head{display:flex;align-items:center;gap:14px}
 .slf-head .clockline{flex:1}
 .slf-letter{font:900 54px/1 var(--display);color:var(--ink);background:var(--paper);border-radius:16px;padding:4px 16px 10px;box-shadow:0 5px 0 #cfc4b0;transform:rotate(-3deg)}
@@ -154,9 +155,31 @@ form.row .big{padding:16px 20px}
 .spycard.open.spy{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--ink))}
 .spycard .pl{font:900 30px/1.1 var(--display);letter-spacing:-.03em;color:var(--gold)}
 .spycard.spy .pl{color:var(--bad)}
-.plgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.plgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .plgrid button{background:var(--raise);border:2px solid var(--line);border-radius:12px;padding:8px 6px;font:700 14px/1.2 var(--body);color:var(--fg)}
 .plgrid button[aria-pressed="true"]{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 25%,var(--raise))}
+.card > .fanus-figur{--fanus:clamp(100px,18dvh,156px);align-self:center}
+.card > .fanus-figur + .eyebrow{align-self:center;text-align:center;background:var(--ink);border-radius:16px;padding:5px 12px}
+.card:has(canvas,.stnlist) > .fanus-figur{--fanus:96px}
+@media(max-height:520px){.card > .fanus-figur{--fanus:80px}}
+.card > p{margin-block:0}
+.card > .fanus-figur ~ :is(.q,.result,.ans,.wait){text-align:center}
+.card :is(.plgrid,.two,.vote,.actions) button{min-height:44px}
+.card :is(.rank,.vote) > *{gap:8px;align-items:center}
+.rank .num,.clockline .clock{flex:none;white-space:nowrap}
+form.row{align-items:stretch}
+form.row .text{min-width:min(100%,155px)}
+form.row .big{flex-grow:1}
+@media(max-width:374px){
+  .card:has(.builder){padding:10px}
+  .builder .choices{grid-template-columns:1fr}
+  .builder .choice{grid-template-columns:48px minmax(0,1fr) 48px}
+  .choice button{height:44px}
+  .choice small{display:inline;margin-right:6px}
+  .card .fanus-sieg{flex-direction:column;text-align:center}
+}
+.card .lobby-gruss{--fanus:clamp(148px,27dvh,245px);display:grid;justify-items:center;text-align:center;gap:12px}
+.card .fanus-sieg{--fanus:108px;font-size:clamp(21px,6vw,30px)}
 </style>
 </head>
 <body>
@@ -206,7 +229,7 @@ function start(){
 }
 
 
-function logoEl(){ const h = el("h1"); h.style.margin = "0"; const i = el("img", "logoimg"); i.src = "/img/logo.png?v=1"; i.alt = "Spieleabend"; h.appendChild(i); return h; }
+function logoEl(){ const h = el("h1"); h.style.margin = "0"; const i = el("img", "logoimg"); i.src = "/img/logo.png?v=3"; i.alt = "Spieleabend"; h.appendChild(i); return h; }
 function renderCode(msg){
   $("head").innerHTML = "";
   const c = $("card"); c.innerHTML = ""; c.style.removeProperty("--c"); c.style.removeProperty("--mc");
@@ -221,7 +244,12 @@ function renderCode(msg){
 // Nur Unterschiede übernehmen: Eingabefelder, Buzzer und Zeichenfläche bleiben beim Update dieselben Elemente
 function render(){
   let h0 = null;
-  patchInto($("card"), c => { c.style.removeProperty("--c"); c.style.removeProperty("--mc"); h0 = _render(c); });
+  patchInto($("card"), c => {
+    c.style.removeProperty("--c"); c.style.removeProperty("--mc");
+    h0 = _render(c);
+    const pose = V.you && fanusReaktion(V);
+    if (pose) c.prepend(fanusFigur(pose, c.querySelector(".clockline .clock")));
+  });
   patchInto($("head"), h => { if (h0) h0(h); });
   mountCanvas("padwrap", pad.B);
 }
@@ -352,7 +380,12 @@ function renderLobby(c){
   const m = el("div", "mates");
   t.members.forEach(x => { const s = withAv(el("span", "chip" + (x.id === V.you.id ? " done" : ""), x.name), x); s.style.setProperty("--c", TC(V.you.team)); m.appendChild(s); });
   c.appendChild(m);
-  c.appendChild(el("p", "wait", "Der Host-Bildschirm wählt das Spiel. Gleich geht's los."));
+  if (!avOpen){
+    const gruss = el("div", "wait lobby-gruss");
+    gruss.append(fanusFigur(V.lastResult ? "sieg" : t.members.length > 1 ? "sterne" : "winken"),
+      "Am großen Bildschirm wird das Spiel ausgewählt. Gleich geht’s los!");
+    c.appendChild(gruss);
+  }
 }
 
 /* ---------- Schätz-Duell ---------- */
@@ -1076,7 +1109,7 @@ function renderEnd(c){
   const r = V.ranking || [];
   c.appendChild(el("p", "eyebrow", "Spielende"));
   const tie = r.length > 1 && r[1].score === r[0].score;
-  c.appendChild(el("p", "title", tie ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
+  c.appendChild(el("p", "title mit-fanus fanus-sieg", tie ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
   const d = el("div", "rank");
   r.forEach((x, i) => { const row = el("div"); row.style.setProperty("--c", isSolo(V) ? PC[i % PC.length] : TC(x.team));
     const nm = el("span", null, (i+1) + ". " + x.name); row.append(isSolo(V) ? withAv(nm, x) : nm, el("span", "num", x.score + " P")); d.appendChild(row); });

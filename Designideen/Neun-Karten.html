@@ -1,0 +1,75 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Spieleabend · Neun Karten</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Figtree:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="../public/style.css">
+<style>
+body{background:var(--bg);min-width:1080px}
+section{padding:1.55vw 2.1vw 2.1vw;background:radial-gradient(ellipse at 50% 0,#48194d,transparent 70%);border-bottom:2px solid #ffffff15}
+h2{display:flex;align-items:center;margin:0 0 1.4vw;gap:1vw;font:800 1.33vw var(--display);letter-spacing:-.04em}
+h2 span{background:var(--gold);color:var(--ink);font-size:1vw;padding:.39vw .72vw;border-radius:.7vw}
+h2 small{font:600 1.1vw var(--body);margin-left:auto;color:var(--muted);letter-spacing:0}
+main{display:flex;gap:.88vw}
+button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;flex:1 1 0;min-width:0;height:14.8vw;border-radius:1.48vw;border:2px solid color-mix(in srgb,var(--c) 50%,var(--panel));background:radial-gradient(ellipse at 50% 14%,color-mix(in srgb,var(--c) 39%,var(--panel)),var(--panel) 70%);box-shadow:0 .36vw var(--ink),inset 0 3px #ffffff12;padding:1vw .16vw .86vw;transition:.18s}
+button:hover{transform:translateY(-.3vw)}
+button[aria-pressed=true]{outline:.18vw solid var(--gold);outline-offset:.15vw}
+button[aria-pressed=true]:after{content:"✓";position:absolute;top:-.56vw;right:-.43vw;background:var(--gold);border:solid .17vw var(--ink);border-radius:50%;width:1.72vw;line-height:1.72vw;color:var(--ink);font-size:1.12vw;font-weight:900}
+.medal{width:6.25vw;aspect-ratio:1;display:grid;place-items:center;position:relative;border-radius:50%;background:var(--c);border:.2vw solid var(--ink);box-shadow:inset 0 0 0 .24vw #ffffff75,0 .27vw #210d2d;flex-shrink:0}
+.medal:before{content:"✦";position:absolute;color:#fff7d4;font-size:1.8vw;left:-9%;top:-10%;text-shadow:1px 2px #351435}
+svg{width:74%;transform:rotate(7deg);filter:drop-shadow(2px 0 white) drop-shadow(-2px 0 white) drop-shadow(0 2px white) drop-shadow(0 -2px white) drop-shadow(0 3px #210c30)}
+b{font:900 1.01vw/1.12 var(--display);letter-spacing:-.045em;text-wrap:balance}
+em{display:flex;align-items:center;font:800 .95vw var(--body);color:var(--c);gap:.34vw}
+em:before{content:"";width:.47vw;height:.47vw;background:currentColor;border-radius:50%}
+.b main{padding-top:2.55vw}
+.b button{height:9.55vw;padding-top:3.37vw;padding-bottom:.72vw;justify-content:center;gap:.44vw;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 23%,var(--panel)),var(--panel) 62%)}
+.b .medal{position:absolute;top:-2.45vw;width:5.25vw}
+.b b{margin:auto}
+.b em{background:#2009239c;padding:.18vw .58vw;border-radius:2vw;font-size:.88vw}
+.c button{height:13vw;padding:.86vw .08vw;overflow:visible}
+.c .medal{width:5.25vw}
+.c b{font-size:.92vw}
+.c em{font-size:.84vw}
+.c [aria-pressed=true]{flex:2.05;justify-content:center;gap:.55vw;background:radial-gradient(ellipse at 50% 5%,color-mix(in srgb,var(--c) 55%,var(--panel)),var(--panel) 85%)}
+.c [aria-pressed=true] b{font-size:1.3vw;max-width:95%}
+.c [aria-pressed=true] em{font-size:1.02vw}
+.c [aria-pressed=true] .medal{width:6.35vw}
+@media(max-width:1079px){body{min-width:0}}
+</style><body><script>
+const GAME_MEDALS = {
+  sch: { color:"#ffca53", svg:'<circle cx="45" cy="56" r="37" fill="#ff596e"/><circle cx="45" cy="56" r="26" fill="#fff5db"/><circle cx="45" cy="56" r="13" fill="#ff596e"/><path d="M45 56 84 17M67 34 68 18 84 5 84 17 96 18 82 34Z" fill="#54eec9"/>' },
+  leo: { color:"#73ceff", svg:'<rect x="7" y="12" width="86" height="62" rx="12" fill="#6554cf"/>'+Array.from({length:6},(_,i)=>'<rect x="'+(15+i%3*25)+'" y="'+(20+Math.floor(i/3)*23)+'" width="20" height="18" rx="4" fill="#9decff"/>').join('')+'<path d="M24 80 Q25 55 50 55 Q75 55 76 80" fill="#ff505b"/><rect x="17" y="78" width="66" height="13" rx="6" fill="#ffc448"/><path d="M38 66 44 63" stroke="white"/>' },
+  act: { color:"#ff9cca", svg:'<path fill="#fff9dc" d="M9 35 Q5 14 29 14 H61 Q82 14 80 37 Q79 57 56 56 H38 L18 72 22 54 Q9 51 9 35Z"/><path d="M25 35H29M42 35H46M59 35H63"/><path fill="#ffbf3f" d="M32 93 41 70 82 29 96 44 55 85Z"/><path d="M41 70 55 85M75 37 88 51M37 84 41 88"/>' },
+  slf: { color:"#65e8c1", svg:'<circle cx="46" cy="53" r="39" fill="#65c8ff"/><path d="M12 38 31 30 33 17 51 15 59 30 41 43 23 43 29 54 46 58 51 69 36 88 30 64 12 53Z" fill="#80df67"/><path fill="#ffdd48" d="M80 5 46 52 66 52 55 92 96 38 76 38Z"/>' },
+  bluff: { color:"#ff9273", svg:'<g transform="rotate(-16 50 50)"><rect x="14" y="8" width="51" height="70" rx="9" fill="#ff526d"/><path d="M28 22 36 34 28 46 20 34Z" fill="white"/></g><g transform="rotate(13 60 50)"><rect x="35" y="16" width="51" height="73" rx="9" fill="#fff4dd"/><path d="M49 42 C49 23 79 29 70 44 L60 53 V58 M60 69V70" fill="none" stroke-width="8"/></g>' },
+  who: { color:"#c8eb69", svg:'<path d="M10 91 Q11 62 50 62 Q89 62 90 91Z" fill="#9676ff"/><circle cx="50" cy="37" r="31" fill="#fffadd"/><path d="M39 29 C39 13 67 15 61 31 L50 40 V43 M50 54V55" fill="none" stroke-width="7"/>' },
+  spy: { color:"#ff819f", svg:'<path d="M58 62 85 89" stroke-width="19"/><path d="M58 62 85 89" stroke="#fdad44" stroke-width="10"/><circle cx="42" cy="42" r="34" fill="#8feaff"/><path d="M16 43 Q42 12 68 43 Q42 74 16 43Z" fill="white"/><circle cx="42" cy="43" r="11"/><circle cx="46" cy="39" r="4" fill="white" stroke="none"/>' },
+  mafia: { color:"#bb9bff", svg:'<path d="M63 9 A42 42 0 1 0 92 67 Q42 76 63 9Z" fill="#ffdc68"/><path d="M79 9 83 21 94 25 83 30 79 42 74 30 63 25 74 21Z" fill="white"/><path d="M24 53 Q50 62 82 53 Q78 89 53 73 Q29 89 24 53Z"/><path d="M36 64 44 67 M62 67 70 64" stroke="white"/>' },
+  stn: { color:"#ffb36b", svg:`
+    <circle cx="14" cy="61" r="9" fill="#ffb57d"/><circle cx="86" cy="61" r="9" fill="#ffb57d"/>
+    <rect x="14" y="18" width="72" height="75" rx="33" fill="#ffd199"/>
+    <path d="M14 52 Q4 29 24 20 Q36 7 55 17 Q84 9 89 38 L85 53 73 37 26 42Z" fill="#533058"/>
+    <g fill="#fffdf3" stroke-width="3"><circle cx="35" cy="57" r="12"/><circle cx="65" cy="57" r="12"/></g>
+    <g stroke="none"><circle cx="39" cy="53" r="6"/><circle cx="61" cy="53" r="6"/>
+      <circle cx="40" cy="51" r="2" fill="white"/><circle cx="62" cy="51" r="2" fill="white"/>
+      <ellipse cx="26" cy="72" rx="6" ry="4" fill="#ff827c"/><ellipse cx="74" cy="72" rx="6" ry="4" fill="#ff827c"/></g>
+    <path d="M40 77 Q50 85 60 74" fill="none"/>
+    <g transform="rotate(-8 49 23)">
+      <path d="M24 5 H74 V31 L63 42 H24Z" fill="#fff26e"/>
+      <path d="M63 42 V31 H74" stroke-width="3" fill="#ffac46"/>
+      <path d="M41 18 C41 8 58 8 56 18 Q56 21 49 24 V26 M49 34 V34.2" fill="none" stroke-width="5.5"/>
+    </g>` }
+};
+const games=[["sch", "Schätz-Duell", "ab 1 Person"], ["leo", "Leopardy", "2+ Teams"], ["act", "Erklären, Pantomime & Zeichnen", "2+ Teams"], ["slf", "Stadt-Land-Fluss-Blitz", "ab 1 Person"], ["bluff", "Bluff-Runde", "ab 2 Personen"], ["who", "Wer bin ich?", "ab 1 Person"], ["stn", "Stirnraten", "ab 2 Personen"], ["spy", "Der Spion", "ab 3 Personen"], ["mafia", "Mafia", "ab 4 Personen"]];
+const variants=[['Sammelkarten','Große Abzeichen · Gleich breite Karten'],['Schwebende Taler','Kompakte Karten · Mehr Platz für die Teams'],['Im Rampenlicht','Die gewählte Karte wird breiter']];
+variants.forEach(([title,desc],k)=>{
+ const s=document.createElement('section');s.className='abc'[k];
+ s.innerHTML='<h2><span>0'+(k+1)+'</span>'+title+'<small>'+desc+'</small></h2><main></main>';
+ document.body.append(s);
+ games.forEach(([key,name,need],i)=>{
+ const art=GAME_MEDALS[key],b=document.createElement('button');
+ b.style.setProperty('--c',art.color);
+ b.innerHTML='<div class="medal"><svg viewBox="0 0 100 100" aria-hidden="true" fill="#28132f" stroke="#28132f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">'+art.svg+'</svg></div><b>'+name+'</b><em>'+need+'</em>';
+ b.setAttribute('aria-pressed',i===6);
+ b.onclick=()=>document.querySelectorAll('main').forEach(m=>Array.from(m.children).forEach((btn,j)=>btn.setAttribute('aria-pressed',i===j)));
+ s.lastChild.append(b)
+ })
+})
+</script></body></html>

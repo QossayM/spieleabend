@@ -47,6 +47,11 @@ const mmss = s => Math.floor(s/60) + ":" + String(s % 60).padStart(2, "0");
 setInterval(() => {
   document.querySelectorAll("[data-end]").forEach(x => {
     const s = secsLeft(+x.dataset.end);
+    if (x.dataset.grundpose){
+      const pose = fanusZeit(x.dataset.grundpose, s);
+      if (x.dataset.pose !== pose) x.dataset.pose = pose;
+      return;
+    }
     if (x.classList.contains("bar")){ x.style.setProperty("--p", Math.max(0, s / (+x.dataset.total || 1))); return; }
     x.textContent = s > 0 ? mmss(s) : "Zeit!";
     x.classList.toggle("low", s <= 5);
@@ -190,3 +195,120 @@ const LETTER = i => String.fromCharCode(65 + i);
 
 /* KI-Moderator-Satz, falls die KI etwas zur Situation gesagt hat */
 function aiLine(text){ const p = el("p", "aicomment"); p.append(el("span", "ai-tag", "KI-Moderator"), " " + text); return p; }
+
+// Nur sichtbare Ereignisse auswerten. Keine Zufallswechsel bei Verbindungsupdates.
+const fanusSpiel = {
+  sch:"frage", leo:"sterne", act:"lachen", slf:"start",
+  bluff:"psst", who:"frage", stn:"lupe", spy:"lupe", mafia:"psst"
+};
+function fanusFortschritt(liste, feld, anfang, erste, halb){
+  const n = liste.filter(p => p[feld]).length;
+  return !n ? anfang : n * 2 >= liste.length ? halb : erste;
+}
+function fanusReaktion(v, auswahl, freigabe = 9){
+  if (auswahl) return fanusSpiel[auswahl];
+  const {game, phase, mine, you, prog = [], cur} = v;
+  if (!game || phase === "end") return null;
+  const ich = you && prog.find(p => p.id === you.id);
+  const punkte = you && v.roundPts?.[you.id];
+  switch (game){
+    case "sch": {
+      const tipp = you && v.guesses.find(p => p.id === you.id);
+      if (phase === "reveal"){
+        if (tipp) return tipp.pts ? "lob" : "traurig";
+        return v.closest?.length ? "lob" : "staunen";
+      }
+      if (tipp?.submitted) return "lob";
+      return fanusFortschritt(v.guesses,"submitted","frage","lupe","sterne");
+    }
+    case "leo": {
+      if (phase === "board") return "sterne";
+      const team = you && cur?.ans?.find(a => a.team === you.team);
+      if (phase === "result"){
+        const richtig = team?.done ? team.ok : cur.ans ? cur.ans.some(a => a.ok) : cur.ok;
+        return richtig ? "lob" : "traurig";
+      }
+      if (phase === "buzz") return cur.wrongs.length ? "staunen" : "start";
+      if (phase === "answer") return cur.checking ? "lupe" : "frage";
+      if (phase === "all") return team?.done ? "lob" : cur.ans.some(a => a.done) ? "sterne" : "lupe";
+      break;
+    }
+    case "act":
+      if (phase === "who") return "winken";
+      if (phase === "choose") return "frage";
+      if (phase === "ready") return "psst";
+      if (phase === "run"){
+        if (v.wn && v.guessed === v.wn) return "lob";
+        if (v.wn) return "start";
+        return {draw:"lupe", mime:"lachen", say:"sterne"}[v.mode];
+      }
+      if (phase === "result") return v.guessed ? "sieg" : "traurig";
+      break;
+    case "slf": {
+      if (phase === "review"){
+        if (you) return punkte ? "lob" : "traurig";
+        return v.stopBy ? "staunen" : "lupe";
+      }
+      if (mine?.some(e => e?.st === "bad")) return "frage";
+      const fortschritt = ich ? ich.ok : Math.max(0,...prog.map(p => p.ok));
+      if (fortschritt >= v.cats.length - 1) return "sterne";
+      if (fortschritt) return "lob";
+      return (ich ? ich.filled : prog.some(p => p.filled)) ? "lupe" : "start";
+    }
+    case "bluff":
+      if (phase === "write") return ich?.wrote ? "lob" : fanusFortschritt(prog,"wrote","psst","frage","sterne");
+      if (phase === "vote") return ich?.voted ? "psst" : fanusFortschritt(prog,"voted","lupe","staunen","nervoes");
+      if (phase === "reveal") return punkte ? "lob" : "lachen";
+      break;
+    case "who":
+      if (mine?.solved) return "lob";
+      if (mine?.locked) return "traurig";
+      if (phase === "reveal") return you ? "traurig" : prog.some(p => p.solved) ? "sieg" : "staunen";
+      if (!you && prog.some(p => p.solved)) return "lob";
+      return ["frage","lupe","staunen","lupe","nervoes"][v.hint] || "frage";
+    case "stn":
+      if (mine?.solved) return "lob";
+      if (phase === "write") return mine?.wrote ? "lob" : fanusFortschritt(prog,"wrote","psst","frage","sterne");
+      if (phase === "reveal") return you ? "traurig" : prog.some(p => p.solved) ? "sieg" : "staunen";
+      if (v.lastGuess?.fresh) return v.lastGuess.ok ? "lob" : "traurig";
+      return you?.id === v.turn ? "frage" : "lupe";
+    case "spy":
+      if (phase === "talk") return prog.some(p => p.ready) ? "staunen" : "lupe";
+      if (phase === "vote") return fanusFortschritt(prog,"voted","frage","psst","nervoes");
+      if (phase === "last") return "nervoes";
+      if (phase === "reveal"){
+        if (you) return punkte ? "lob" : "traurig";
+        return {caught:"lob", escaped:"lachen", guessOk:"sterne", guessBad:"staunen", lastOk:"sieg"}[v.outcome];
+      }
+      break;
+    case "mafia":
+      // Vor der Ansage weder Ausgang noch geheime Rollen andeuten.
+      if (phase === "roles") return "psst";
+      if (phase === "night") return "schlaf";
+      if (phase === "day") return prog.some(p => p.ready) ? "frage" : "lupe";
+      if (phase === "vote") return prog.some(p => p.voted) ? "nervoes" : "psst";
+      if (v.hold || freigabe < 1) return "psst";
+      if (phase === "morning") return v.news?.victim ? "traurig" : v.news?.saved ? "lob" : "staunen";
+      if (phase === "verdict") return v.verdict?.out ? "staunen" : "frage";
+      if (phase === "over") return freigabe < 3 ? "nervoes" : v.winner === "jester" ? "lachen" : "sieg";
+      break;
+  }
+  return fanusSpiel[game];
+}
+// Nur echte Spieluhren, keine automatischen Weiterleitungen nach einem Ergebnis.
+function fanusZeit(pose, sekunden){
+  if (["lob","traurig","sieg","schlaf","nervoes"].includes(pose)) return pose;
+  if (sekunden <= 5) return "nervoes";
+  return sekunden <= 10 ? "staunen" : pose;
+}
+function fanusFigur(pose, uhr){
+  const figur = el("span","fanus-figur");
+  if (uhr?.dataset.end){
+    figur.dataset.end = uhr.dataset.end;
+    figur.dataset.grundpose = pose;
+    pose = fanusZeit(pose, secsLeft(+uhr.dataset.end));
+  }
+  figur.dataset.pose = pose;
+  figur.setAttribute("aria-hidden","true");
+  return figur;
+}

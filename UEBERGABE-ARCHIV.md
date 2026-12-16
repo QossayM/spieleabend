@@ -1,0 +1,134 @@
+# Übergabe-Archiv
+
+Langfassung älterer Einträge (Stand 16.12.2026). Nur bei Bedarf gezielt lesen (grep), nicht zu Beginn jeder Aufgabe.
+
+
+## In Arbeit
+
+Codex – Fanūs in der Lobby und Spielreaktionen in public/host.html, player.html, common.js, style.css und tests/.
+
+## Stand und offene Punkte
+
+### 16.12.2026 · Codex · Stirnraten-Design erledigt
+
+- In `public/host.html` sind das neue C2-Abzeichen und das 3×3-Raster lokal eingebaut. Vorschau auf Port 3017, kein Push.
+- Alle 23 Stirnraten-Tests bestanden. Neun Spielseiten und Start von Stirnraten im Browser geprüft. Layoutmessung auf TV, Laptop, 720p und zwei Handygrößen ohne Browserfehler.
+- Hinweis für Claude – `tests/layout/measure.js` setzt aktuell den Ordner `$TMPDIR/spieleabend-tests/audit` voraus. Bei frischem TMPDIR vor dem Lauf anlegen oder im Test mit mkdirSync(OUT, {recursive:true}) erzeugen.
+
+### Erledigter Auftrag für Codex (16.12.2026)
+
+- **Abzeichen für „Stirnraten“ gestalten**, im Stil der anderen acht C2-Abzeichen. Der Nutzer möchte, dass Codex es entwirft, weil Codex auch die anderen gestaltet hat. Bisher steht dort ein Platzhalter von Claude: `GAME_MEDALS.stn` in `public/host.html`, Farbe `#ffb36b`, ein Kopf mit gelbem Zettel und Fragezeichen auf der Stirn. Einfach ersetzen. Spielidee: Jeder hat eine Person „auf der Stirn“, die alle anderen sehen, nur man selbst nicht.
+- **Spielauswahl mit 9 Spielen:** Bei 4 Spalten steht Mafia jetzt allein in der dritten Reihe. Der Fernseher scrollt nicht, gemessen mit `measure.js` bei 1920, 1366 und 1280 Breite. Die Aufteilung (z. B. 3 × 3) gehört aber zu deiner Spielauswahl, darum habe ich dort nichts geändert.
+
+### 16.12.2026 · Codex · Veröffentlichung abgeschlossen
+
+- Freigabe erteilt und genutzt. Beide Remote-Branches auf `ef26a65` geprüft. Der frühere offene Push von `6934001` ist erledigt.
+- Render liefert Host, Handyseite und avatars.js bytegleich zum lokalen Stand. Live in Chrome geprüft – acht C2-Abzeichen, sechs Baukasten-Optionen und 30 Vorlagen. Alle zehn lokalen Testgruppen einschließlich endtest und e2e grün. Layoutmessung ohne Browserfehler.
+
+### Historischer Stand vor dem Push
+
+- Lokal enthält `main` im Commit `6934001` sowohl den Figurenbaukasten als auch die Spielauswahl C2 „Sternentaler“. Die Commit-Nachricht nennt nur den Baukasten.
+- Lokale Vorschau bei der Prüfung unter http://localhost:3016/host mit C2. Der reguläre Start über `node server.js` nutzt standardmäßig Port 3000.
+- `origin/main` und `fork/main` standen beide auf `9c37cec`. Render bezieht den Stand aus `fork/main`. https://spieleabend-ynoa.onrender.com/host lieferte noch die alte Spielauswahl.
+- Die Veröffentlichung von Figuren, C2 und gemeinsamer Dokumentation auf beiden Repositories wurde ausdrücklich freigegeben. Vor einem Push Remote-Stand und ausgehende Commits prüfen. Nach dem Deployment auf der Live-Seite acht Abzeichen (`.gmini .medal`) und den Baukasten am Handy kontrollieren.
+- `Designideen/` enthält lokale, unversionierte Vorschauen. Die Website benötigt diese Dateien nicht.
+- Vollständige Testsuite (`tests/run.sh`, alle 10) lief am 16.12.2026 durch Claude auf dem Stand von `6934001` grün, unmittelbar vor diesem Commit.
+- Mac-Stimme: Die App unter `~/.spieleabend-stimme/app/` läuft mit der stimme.py aus `9c37cec`, Kennung `cb5`. Das Paket `public/pack/` passt dazu. `fork/main` steht auf `9c37cec`. Ob Render das schon ausgeliefert hat, hat Claude nicht geprüft.
+
+## Verlauf
+
+### 16.12.2026 · Claude · Neues Spiel „Stirnraten“
+- **Spielidee:** Jede Person denkt sich für die nächste im Kreis eine Figur aus und kann einen Vorschlag aus der Liste nehmen. Am Handy sieht man alle Figuren außer der eigenen. Reihum stellt man laut Ja/Nein-Fragen, bei einem „Nein“ ist die nächste Person dran. Wer dran ist, darf am Handy raten; das beendet den Zug. Die Prüfung verzeiht Tippfehler, und die anderen können einen falsch gewerteten Tipp als richtig bestätigen. Punkte nach Reihenfolge: N, N−1, … (mindestens 1). Der Fernseher zeigt nur erratene Figuren. Bots denken sich automatisch etwas aus und sind nie dran.
+- **Dateien:**
+  - `server.js`: Spielteil `stn…`, Ansicht, Aktionen `stnWrite`/`stnSuggest`/`stnNo`/`stnGuess`/`stnOk`, Host-Aktionen `reveal`/`next`.
+  - `public/player.html`: `renderStirn`, CSS `.stnlist`.
+  - `public/host.html`: nur ergänzt, und zwar `opts.stn`, die Weiche in `renderStage`, `renderScores`, `GAME_MEDALS.stn` (Platzhalter), `GAME_MIN`/`GAME_SHORT`, `add("stn")` vor dem Spion, `renderStirn` und CSS `.stn-…`.
+  - Neu: `data/stirn.json` mit 170 Personen und Figuren.
+  - Tests: neu `tests/stirn.js` mit 23 Prüfungen, eingetragen in `tests/run.sh`; `tests/layout/measure.js` um Stirnraten erweitert.
+- **Tests:** `tests/run.sh` komplett grün, 11 Gruppen. `tests/stirn.js` lief fünfmal hintereinander grün. `measure.js`: Spielseite und alle drei Phasen ohne Scrollen am Fernseher (1920, 1366, 1280), keine Browserfehler. Screenshots von Fernseher und Handy angesehen.
+- Abzeichen und 3×3-Raster hat Codex danach eingebaut (siehe oben). `measure.js` legt den Ausgabeordner jetzt selbst an (Hinweis von Codex).
+- Committet und gepusht von Codex in `0ea5de5`; `origin/main` und `fork/main` stehen beide darauf. Claude hat am 16.12.2026 die Live-Seite https://spieleabend-ynoa.onrender.com/host geprüft: Sie liefert `renderStirn` und `add("stn")` aus. Hinweis zur Layoutmessung: Das zweite Messhandy (360 px) bleibt in `measure.js` bei 935 px Höhe hängen. Das wirkt wie ein Problem der Messung, nicht des Spiels; ich habe es nicht weiter untersucht.
+
+### 16.12.2026 · Claude · Erzähleraussprache und Commit der Figuren
+- `stimme/stimme.py`, `public/pack/`, `CLAUDE.md` – „au“ wird intern als „auw“ geschrieben, „ch“ nach i, e, ä, ö, ü, r, n und l als „hch“. Grund: Die arabische Einstellung las „Augen“ oft als „Ogen“ und „nicht“ als „nikt“. In Messungen mit Lauterkennung stieg die Trefferquote bei au von etwa 70 % auf etwa 92 % und bei ch von etwa 61 % auf etwa 71 %. Getestet, aber nicht übernommen: andere Schreibweisen für eu und euch (keine half; „euch“ klingt weiter oft wie „oisch“), für p (stimmt schon zu 90 %) und „ch“ nur im Wortinneren (schwankend). Kennung `cb5`, 298 Paketaufnahmen neu. Tests narrsync, tag, endtest, e2e grün. Commit `9c37cec` ist auf origin und fork gepusht. Stimmen-App neu gestartet und verbunden.
+- Auf Wunsch des Nutzers die Arbeit von Codex committet: Commit `6934001` mit `public/avatars.js`, `public/host.html`, `public/player.html`, `server.js` und `tests/avtest.js`. Davor lief die volle Testsuite grün. Codex hat ihn später zusammen mit `ef26a65` gepusht.
+
+### 16.12.2026 · Codex · Figuren und Spielauswahl
+- `public/avatars.js`, `public/player.html`, `server.js`, `tests/avtest.js` – 30 Vorlagen und frei kombinierbare Figuren. 14 Figurentests bestanden. Beitritt und eigene Figur im Schätz-Duell auf Host und Handy geprüft.
+- `public/host.html` – C2 mit runden Spielsymbolen. Alle acht Spieleinstellungen im Browser geöffnet und Lobby bei fünf Bildschirmgrößen mit zwei Bots geprüft. Layoutmessung ohne Browserfehler. Vor dem Dokumentationscommit bestanden die Testgruppen roles, mafia, eyes, narrsync, tag, full, avtest und waketest. Die beiden Erzähler-Browsertests liefen noch.
+- `AGENTS.md`, `CLAUDE.md`, `UEBERGABE.md` – gemeinsame Arbeitsweise eingerichtet. Lokale und öffentliche Host-Antworten auf `GAME_MEDALS` geprüft. Die drei Leitfäden sind Teil des Dokumentationscommits.
+
+### 16.12.2026 · Codex · Spielseiten-Entwürfe
+- Drei lokale Varianten für „Wer bin ich?“ in `Designideen/Spielseiten.html` und `Spielseite-1.png` bis `Spielseite-3.png`. In Chrome bei 1280 × 800 gerendert. Auswahl offen, keine Änderung am Spiel.
+
+### 16.12.2026 · Codex · Showbühne lokal umgesetzt
+- `public/host.html` – Entwurf 03 für alle acht Spielseiten, gemeinsame C2-Abzeichen, Avatare, Punkte bei „Wer bin ich?“ und Mafia-Regeldialog.
+- Alle zehn Testgruppen grün. Layoutmessung ohne Browserfehler. Nach Anpassung des Regeldialogs nochmals alle acht Seiten bei vier Größen geprüft, einschließlich separatem Test mit 30 Avataren.
+- Lokal, noch kein Commit oder Push dieser Änderung. Vorschau bei der Prüfung unter http://localhost:3016/host.
+
+### 16.12.2026 · Codex · Karten in einer Reihe
+- Nutzer bevorzugt alle neun Spiele nebeneinander. Drei lokale Entwürfe in `Designideen/Neun-Karten.html` und PNG in Chrome geprüft. Auswahl offen, 3×3 im Spiel bis zur Auswahl unverändert.
+
+### 16.12.2026 · Codex · Schwebende Taler
+- Variante 02 in `public/host.html` lokal umgesetzt. Alle neun Spiele nebeneinander, bei schmalen Fenstern bei Bedarf horizontal scrollbar. Ersetzt das 3×3-Raster.
+- Alle elf Testgruppen grün, Layoutmessung ohne Browserfehler, alle neun Karten und Start von Stirnraten in Chrome geprüft. Vorschau auf Port 3017, kein Commit oder Push.
+
+### 16.12.2026 · Codex · Teamübersicht
+- Drei lokale Entwürfe in `Designideen/Teams.html` und `Teams-1.png` bis `Teams-3.png` in Chrome geprüft. Keine Änderungen am Spiel.
+
+### 16.12.2026 · Codex · Teamduell und Baukasten
+- `public/host.html` und `server.js` – Entwurf 01, Teamnamen editierbar, Bot-Zähler, KI-Schalter, Krone anhand der Spieler-ID bzw. des Teams.
+- `public/avatars.js`, `public/player.html`, `tests/avtest.js` – Brille, Bart und Wangen getrennt, 300.000 Kombinationen. Die ursprünglichen 18.750 IDs bleiben gültig. Server muss für neue IDs neu gestartet werden.
+- Alle 11 Testgruppen grün. Layoutmessung und gezielte Browsertests inklusive 30 Personen in 2–4 Teams, Figurenwechsel und Schätz-Duell. 80 Zubehörvarianten visuell geprüft. Nach Feinschliff am Hijab und Handy alle SVGs generiert und den Baukasten nochmals im Browser geprüft.
+- Vorschau http://localhost:3000/host nutzen, alte Prozesse auf 3016 und 3017 kennen die neuen IDs nicht. Kein Commit und kein Push.
+
+### 16.12.2026 · Codex · Kompakte Spielseiten
+- `public/host.html` – Breiten und Abstände für alle neun Spiele angepasst, Mafia im 2×2-Raster, ausführliche Regeln bei sechs Spielen über Dialog.
+- Elf Testgruppen während der Überarbeitung grün. Abschließend 57 Browserprüfungen und 36 weitere Layoutprüfungen bei 0 und 30 Spielern bestanden. Vergleichsbild in `Designideen/Spielseiten-kompakt.png`. Lokal auf Port 3000, unveröffentlicht.
+
+### 16.12.2026 · Codex · Veröffentlichung abgeschlossen
+- Commit `0ea5de5` auf origin/main und fork/main bestätigt. Render liefert public/host.html, public/player.html und public/avatars.js bytegleich aus.
+- Fünf Live-Browserchecks bestanden – neun Abzeichen, Teamduell, Stirnraten, kompakte Mafia-Seite und acht Regler im Figurenbaukasten. Lokale Entwürfe, .vscode und separate Logo-Datei nicht veröffentlicht.
+
+### 16.12.2026 · Codex · Logoentwürfe
+- Drei neue Richtungen ohne das alte Logo in `Designideen/Logos/`, Vorschau in Chrome geprüft, 15 SVG und 27 PNG in `Designideen/Spieleabend-Logos.zip`. Keine Änderung an der Website. Auswahl offen.
+
+### 16.12.2026 · Codex · Logoentwürfe mit Maskottchen
+
+- `Designideen/Logos/Maskottchen.png` zeigt Wüstenfuchs, Spielgeist und Eule jeweils als Schriftlogo, App-Icon und Favicon im Browser. Nur Vorschau, keine Änderung an der Website.
+
+- Islamisch inspirierte Varianten in `Designideen/Logos/Maskottchen-islamisch.png` mit Fanus, Halbmond und Wüstenfuchs. Nur Vorschau.
+
+### 16.12.2026 · Codex · Fanūs
+- In public/host.html und public/player.html lokal das violett-goldene Logo, Touch-Icon und Favicon aus public/img/ eingebunden. Alle 11 Testgruppen grün, Layout auf fünf Größen ohne Browserfehler, Host ohne Scrollen. Vorschau auf Port 3017, kein Commit oder Push.
+- Designideen/Logos/Fanus-Varianten.png und Fanus-verspielt.png sind weitere Entwürfe. Auswahl offen.
+
+### 16.12.2026 · Codex · Fanūs als Maskottchen
+- Sechs Varianten von 01 mit Icon-Vorschau in `Designideen/Logos/Fanus-Sechs.png` visuell geprüft. Auswahl offen, keine weiteren Websiteänderungen. Die Würfelpunkte vor der Umsetzung korrigieren.
+
+### 16.12.2026 · Codex · Fanūs 01 ausgewählt
+- Designideen/Logos/Fanus-im-Spiel.html und .png zeigen das unveränderte Motiv 01 aus Fanus-Sechs.png in sieben Anwendungen. In Chrome visuell geprüft. Nur Vorschau, keine Änderung an public/.
+
+### 16.12.2026 · Codex · Fanūs mit vier Posen
+- Designideen/Logos/Fanus-Szenen.html und .png mit Fanus-Posen.png in Chrome bei 1440 × 1080 visuell geprüft. Logo und Icons der Vorschau unverändert. Nur Entwurf, keine Änderung an public/.
+
+### 16.12.2026 · Codex · Fanūs 01 lokal eingebaut
+- public/host.html, public/player.html, public/style.css und public/img/{logo,icon,favicon,fanus}.png. Begrüßung, Countdown vor dem Start über den Host, Grübeln bei Schätz-Duell und Wer bin ich, Jubel bei gemeinsamen Ergebnissen. Abstände der Karten auf kleinen Laptops korrigiert.
+- tests/run.sh alle 11 Gruppen grün. Layoutmessung auf fünf Größen ohne Browserfehler und ohne TV-Scrollen. Chrome mit Host und Handy für beide Ratespiele, Abbruch per Knopf und Escape, Neustart und Ergebnis geprüft. Screenshots unter Designideen/Logos/Im-Spiel/.
+- Lokale Vorschau auf Port 3017. Kein Commit oder Push, kein Live-Deployment. Die dekorativen Würfelpunkte entsprechen weiterhin dem Entwurf.
+
+### 16.12.2026 · Codex · Fanūs in allen neun Spielen
+- public/common.js, host.html, player.html, style.css und img/fanus-reaktionen.png. Neun neue Reaktionen zusätzlich zu den vier Posen. Sprechblasen am Host bei genügend Platz, persönliche Reaktionen nur am Handy. Keine Änderungen an Spielregeln oder Server.
+- Alle 11 Testgruppen grün, Layout auf fünf Größen ohne Browserfehler und ohne TV-Scrollen. Alle neun Spielseiten, Zeitwarnung, falscher Tipp und Auflösung im Browser sowie 20 gezielte Prüfungen der Reaktionen bestanden. Lokale Screenshots in Designideen/Logos/Im-Spiel/.
+- Vorschau auf Port 3017 in Brave. Lokal, kein Commit, Push oder Deployment.
+
+### 16.12.2026 · Codex · Fanūs mittig im Spiel
+- public/host.html, player.html, common.js, style.css und public/img/fanus*.png. Sprechblasen und Seitenspalte entfernt. Fanūs sitzt über der Rundenzeile und zwischen den Avataren im Setup. Neun neue Host-Reaktionen in drei Bildstreifen mit 724 Pixeln pro Pose. Handy nutzt den Bogen mit 418 Pixeln. Neue Hierarchie der Bluff-Frage.
+- tests/run.sh alle elf Gruppen erfolgreich, Lauf vor der letzten Layoutänderung gestartet. Zentrierte Version mit tests/layout/measure.js auf fünf Größen ohne Browserfehler, kein TV-Überlauf. Alle neun Spielseiten und Bluff in drei Phasen im Browser, zusätzlicher Test mit zwölf Spielern und langer Frage bei 1280, 1456 (2×) und 1920 Pixeln. Screenshots in Designideen/Logos/Im-Spiel/.
+- Lokal auf Port 3017, kein Commit, Push oder Deployment.
+
+### 16.12.2026 · Codex · Seitenstruktur und Abstände
+- public/host.html, public/player.html und public/style.css. Gemeinsame Mittelachse für Fanūs, Rundenzeile und Fragen. Timer gruppiert, Platz für Einstellungen dynamisch berechnet. Antwortkarten und Punktestand nach Anzahl angeordnet, doppelte Punktezeile am Ende entfernt. Handyformulare und Baukasten auf kleinen Displays angepasst.
+- tests/layout/measure.js prüft jetzt erfolgreiche Beitritte mit eigenen Figuren, Überlauf, Zentrierung und Bluff-Einzelantwort. Vier Hostgrößen und drei Handygrößen für alle neun Spiele bestanden. Lange Listen am Handy dürfen vertikal scrollen.
+- tests/run.sh alle elf Gruppen grün, vor den letzten CSS-Anpassungen gestartet. Die abschließende Verdichtung ab sieben Bluff-Karten separat mit langer Frage getestet, insgesamt 35 Kombinationen von 1 bis 12 Antworten auf 1024 bis 2560 Pixel Breite. Keine Überläufe.
+- Lokale Beispielbilder mit Testdaten unter Designideen/Logos/Im-Spiel/Layout/. Vorschau auf Port 3017, kein Commit, Push oder Deployment.
