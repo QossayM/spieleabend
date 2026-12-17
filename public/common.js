@@ -230,6 +230,7 @@ function fanusReaktion(v, auswahl, freigabe = 9){
       }
       if (phase === "buzz") return cur.wrongs.length ? "staunen" : "start";
       if (phase === "answer") return cur.checking ? "lupe" : "frage";
+      if (phase === "all" && cur.stage === "steal" && !team?.done) return "staunen";
       if (phase === "all") return team?.done ? "lob" : cur.ans.some(a => a.done) ? "sterne" : "lupe";
       break;
     }

@@ -109,7 +109,7 @@ function schMaybeAuto(r){
 }
 
 /* ---------------- Leopardy ---------------- */
-const BUZZ_MS = 35000, REBUZZ_MS = 20000, ANSWER_MS = 30000, RESULT_MS = 15000;
+const OWN_MS = 30000, STEAL_MS = 25000, RESULT_MS = 15000;
 function leoStart(r, o){
   const rows = o.board === "kurz" ? [1,3,5,7] : [0,1,2,3,4,5,6,7];
   const picks = {};
@@ -119,29 +119,37 @@ function leoStart(r, o){
     const [q] = drawFresh(r, list, e => "l|" + e[0], 1);
     picks[ci+"-"+lv] = list.indexOf(q);
   }));
-  r.g = { kind:"leo", input:o.input === "rufen" ? "rufen" : "tippen", rows, picks, cats, used:{}, turn:pickRand(activeTeams(r)), phase:"board", cur:null,
+  r.g = { kind:"leo", rows, picks, cats, used:{}, turn:pickRand(activeTeams(r)), phase:"board", cur:null,
           teamScores:Array(r.teamCount).fill(0) };
   clearTimer(r);
 }
 const leoCat = (g, ci) => LEO.pool[g.cats[ci]];
 const leoEntry = r => { const c = r.g.cur; return leoCat(r.g, c.ci).lv[c.lv][r.g.picks[c.ci+"-"+c.lv]]; };
+const leoNext = (r, t) => { const at = activeTeams(r); return at[(at.indexOf(t) + 1) % at.length] ?? at[0]; };
 function leoPick(r, ci, lv){
   const g = r.g; const k = ci+"-"+lv;
   if (g.phase !== "board" || !g.rows.includes(lv) || !(ci >= 0 && ci < g.cats.length) || g.used[k] !== undefined) return;
-  g.cur = { ci, lv, v:LEO_VALUES[lv], tried:[], wrongs:[], buzzTeam:null, buzzPlayer:null, ok:null, winner:-1, turn0:g.turn };
-  if (g.input === "tippen") leoAllOpen(r); else leoBuzzOpen(r, BUZZ_MS);
+  g.cur = { ci, lv, v:LEO_VALUES[lv], ok:null, winner:-1, turn0:g.turn };
+  leoAllOpen(r);
 }
-/* Eintippen ohne Buzzer: alle Teams antworten gleichzeitig, eine Antwort pro Team.
-   Schnellstes richtiges Team volle Punkte, andere richtige die Hälfte, falsch kostet nichts. */
-const ALL_MS = 40000;
+/* Reihum ohne Buzzer: Das Team am Zug wählt ein Feld und tippt als Erstes eine Antwort.
+   Liegt es falsch oder läuft die Zeit ab, dürfen alle anderen Teams klauen: das erste richtige bekommt die Punkte.
+   Falsch kostet nichts. Danach wählt immer das nächste Team in der Reihe. */
 function leoAllOpen(r){
   const g = r.g, c = g.cur;
-  g.phase = "all"; c.ans = {}; c.pts = {}; c.waitEnd = false; c.startAt = Date.now(); g.endAt = Date.now() + ALL_MS;
-  setTimer(r, ALL_MS, () => leoAllEnd(r));
+  g.phase = "all"; c.stage = "own"; c.ans = {}; c.pts = {}; c.waitEnd = false; c.force = false; c.startAt = Date.now(); g.endAt = Date.now() + OWN_MS;
+  setTimer(r, OWN_MS, () => leoAllEnd(r));
+}
+function leoSteal(r){
+  const g = r.g, c = g.cur;
+  if (!activeTeams(r).some(t => t !== c.turn0)){ leoAllScore(r); leoResult(r); return; }
+  c.stage = "steal"; c.waitEnd = false; c.startAt = Date.now(); g.endAt = Date.now() + STEAL_MS;
+  setTimer(r, STEAL_MS, () => leoAllEnd(r));
 }
 function leoAllAnswer(r, p, text){
   const g = r.g, c = g.cur;
   if (g.phase !== "all" || c.waitEnd || c.ans[p.team] || !activeTeams(r).includes(p.team)) return;
+  if ((c.stage === "own") !== (p.team === c.turn0)) return;
   text = String(text || "").replace(/\s+/g, " ").trim().slice(0, 120); if (!text) return;
   const e = { text, by:p.id, at:Date.now() - c.startAt, ok:null, pend:false }; c.ans[p.team] = e;
   const [q, a] = leoEntry(r);
@@ -158,67 +166,33 @@ function leoAllAnswer(r, p, text){
 }
 function leoAllMaybeEnd(r){
   const g = r.g, c = g.cur; if (g.phase !== "all") return;
-  const ans = Object.values(c.ans);
-  if (ans.some(e => e.pend)) return;                                   // noch KI-Prüfung offen
-  if (c.waitEnd || activeTeams(r).every(t => c.ans[t])) leoAllEnd(r);
+  if (Object.values(c.ans).some(e => e.pend)) return;                  // noch KI-Prüfung offen
+  if (c.stage === "own"){ if (c.ans[c.turn0] || c.waitEnd) leoAllEnd(r, c.force); return; }
+  const others = activeTeams(r).filter(t => t !== c.turn0);
+  if (c.waitEnd || others.some(t => c.ans[t] && c.ans[t].ok) || others.every(t => c.ans[t])) leoAllEnd(r, true);
 }
-function leoAllEnd(r){
+// force: Host löst auf oder die Klau-Runde ist vorbei; sonst führt eine falsche eigene Antwort zum Klauen
+function leoAllEnd(r, force){
   const g = r.g, c = g.cur; if (g.phase !== "all") return;
   clearTimer(r);
-  if (Object.values(c.ans).some(e => e.pend)){ c.waitEnd = true; g.endAt = null; return; }   // auf die KI warten (höchstens 7 s)
+  if (Object.values(c.ans).some(e => e.pend)){ c.waitEnd = true; c.force = c.force || !!force; g.endAt = null; return; }   // auf die KI warten (höchstens 7 s)
+  if (!force && c.stage === "own" && !(c.ans[c.turn0] && c.ans[c.turn0].ok)){ leoSteal(r); return; }
   leoAllScore(r); leoResult(r);
 }
 // Punkte (neu) verteilen; vorher vergebene werden zurückgenommen, damit der Host Urteile umdrehen kann
 function leoAllScore(r){
-  const g = r.g, c = g.cur;
-  const right = Object.keys(c.ans).map(Number).filter(t => c.ans[t].ok).sort((x, y) => c.ans[x].at - c.ans[y].at);
-  const pts = {}; right.forEach((t, i) => pts[t] = i === 0 ? c.v : Math.round(c.v / 2));
+  const g = r.g, c = g.cur, own = c.ans[c.turn0];
+  const steal = Object.keys(c.ans).map(Number).filter(t => t !== c.turn0 && c.ans[t].ok).sort((x, y) => c.ans[x].at - c.ans[y].at);
+  const win = own && own.ok ? c.turn0 : steal.length ? steal[0] : -1;
+  const pts = {}; if (win >= 0) pts[win] = c.v;
   for (const t of new Set([...Object.keys(c.pts), ...Object.keys(pts)])) g.teamScores[t] += (pts[t] || 0) - (c.pts[t] || 0);
-  c.pts = pts; c.ok = right.length > 0; c.winner = right.length ? right[0] : -1;
-  g.turn = c.winner >= 0 ? c.winner : c.turn0;   // Urteil umgedreht: wieder wer vorher dran war
+  c.pts = pts; c.ok = win >= 0; c.winner = win;
 }
 function leoAllToggle(r, team){
   const g = r.g, c = g.cur; if (g.phase !== "result" || !c.ans || !c.ans[team]) return;
   c.ans[team].ok = !c.ans[team].ok; c.ans[team].byHost = true;
   leoAllScore(r); g.used[c.ci+"-"+c.lv] = c.winner;
   g.endAt = Date.now() + RESULT_MS; setTimer(r, RESULT_MS, () => leoContinue(r));
-}
-function leoBuzzOpen(r, ms){
-  const g = r.g; g.phase = "buzz"; g.cur.buzzTeam = null; g.cur.buzzPlayer = null; g.endAt = Date.now() + ms;
-  setTimer(r, ms, () => leoResult(r));
-}
-function leoBuzz(r, p){
-  const g = r.g, c = g.cur;
-  if (g.phase !== "buzz" || c.tried.includes(p.team)) return;
-  const ms = g.input === "rufen" ? 45000 : ANSWER_MS;
-  c.buzzTeam = p.team; c.buzzPlayer = p.id; g.phase = "answer"; g.endAt = Date.now() + ms; c.answerSec = ms / 1000;
-  setTimer(r, ms, () => leoAnswer(r, p, null));
-}
-function leoAnswer(r, p, text){
-  const g = r.g, c = g.cur;
-  if (g.phase !== "answer" || p.team !== c.buzzTeam) return;
-  if (c.checking && text != null) return;                    // läuft schon eine KI-Prüfung, zählt kein zweiter Versuch
-  if (g.input === "rufen" && text != null) return;          // beim Rausrufen entscheidet der Spielleiter
-  const [q, a] = leoEntry(r);
-  const ok = text != null && isCorrect(text, a, LEO.alt[a]);
-  if (ok || text == null || !aiOn(r)) return leoResolve(r, ok, text);
-  // Tippfehler-Check sagt nein: die KI darf noch auf Synonyme und Umschreibungen prüfen
-  clearTimer(r); c.checking = text;
-  const done = res => { if (r.g !== g || g.phase !== "answer" || c.checking !== text) return; c.checking = null; leoResolve(r, !!(res && res.ok), text); broadcast(r); };
-  setTimeout(() => done(null), 7000);
-  guessChecker.check("leo|" + hk(q) + "|" + slfNorm(text), { frage:q, loesung:a, eingabe:text }, done);
-}
-function leoResolve(r, ok, text){
-  const g = r.g, c = g.cur;
-  clearTimer(r);
-  if (ok){
-    g.teamScores[c.buzzTeam] += c.v; c.ok = true; c.winner = c.buzzTeam; c.lastText = text || "";
-    g.turn = c.buzzTeam; leoResult(r); return;
-  }
-  g.teamScores[c.buzzTeam] -= c.v;
-  c.tried.push(c.buzzTeam); c.wrongs.push({ team:c.buzzTeam, text: text == null ? "Zeit abgelaufen" : text, timeout: text == null && g.input !== "rufen" });
-  const rest = activeTeams(r).filter(t => !c.tried.includes(t));
-  if (rest.length) leoBuzzOpen(r, REBUZZ_MS); else leoResult(r);
 }
 function leoResult(r){
   const g = r.g; g.phase = "result"; g.endAt = Date.now() + RESULT_MS;
@@ -229,29 +203,16 @@ function leoContinue(r){
   const g = r.g; if (g.phase !== "result") return;
   clearTimer(r);
   if (Object.keys(g.used).length >= g.cats.length * g.rows.length){ finish(r); return; }
-  if (g.cur.winner < 0){ const at = activeTeams(r); g.turn = at[(at.indexOf(g.turn) + 1) % at.length] ?? at[0]; }
+  g.turn = leoNext(r, g.cur.turn0);
   g.phase = "board"; g.cur = null; g.endAt = null;
-}
-function leoOverride(r, ok){
-  const g = r.g, c = g.cur; if (g.phase !== "result") return;
-  const wi = c.wrongs.map(w => !w.timeout).lastIndexOf(true);        // letzte echte Antwort, nicht „Zeit abgelaufen“
-  if (ok && !c.ok && wi >= 0){
-    const w = c.wrongs[wi]; g.teamScores[w.team] += 2*c.v;
-    c.ok = true; c.winner = w.team; g.turn = w.team; c.lastText = w.text; c.wrongs.splice(wi, 1);
-  } else if (!ok && c.ok){
-    g.teamScores[c.winner] -= 2*c.v; c.wrongs.push({ team:c.winner, text:c.lastText });
-    c.ok = false; c.winner = -1; g.turn = c.turn0;
-  } else return;
-  g.used[c.ci+"-"+c.lv] = c.winner;
-  g.endAt = Date.now() + RESULT_MS; setTimer(r, RESULT_MS, () => leoContinue(r));
 }
 function leoSwap(r){
   const g = r.g, c = g.cur;
-  if (!(g.phase === "buzz" && !c.wrongs.length) && !(g.phase === "all" && !Object.keys(c.ans).length)) return;
+  if (!(g.phase === "all" && c.stage === "own" && !Object.keys(c.ans).length)) return;
   const n = leoCat(g, c.ci).lv[c.lv].length, k = c.ci+"-"+c.lv;
   const opts = [...Array(n).keys()].filter(i => i !== g.picks[k]);
   g.picks[k] = pickRand(opts);
-  if (g.phase === "all") leoAllOpen(r); else leoBuzzOpen(r, BUZZ_MS);
+  leoAllOpen(r);
 }
 
 /* ---------------- Activity: Erklären, Pantomime, Zeichnen ---------------- */
@@ -1239,21 +1200,19 @@ function view(r, me, host){
   }
   if (g.kind === "leo"){
     v.board = { cats:g.cats.map(i => LEO.pool[i].name), rows:g.rows.map(lv => ({ lv, value:LEO_VALUES[lv] })), used:g.used };
-    v.turn = g.turn; v.input = g.input;
+    v.turn = g.turn;
     if (g.cur){
-      const [q, a, note] = leoEntry(r), c = g.cur;
-      v.cur = { cat:leoCat(g, c.ci).name, value:c.v, checking:!!c.checking, q, tried:c.tried, wrongs:c.wrongs, buzzTeam:c.buzzTeam,
-                buzzName: c.buzzPlayer ? nameOf(c.buzzPlayer) : null, answerSec:c.answerSec || 30, ok:c.ok, winner:c.winner,
-                answer: g.phase === "result" ? a : null, note: g.phase === "result" ? (note || "") : null,
-                canSwap: (g.phase === "buzz" && !c.wrongs.length) || (g.phase === "all" && !Object.keys(c.ans).length),
-                waiting: !!c.waitEnd,
-                // Alle-antworten-Modus: wer schon geantwortet hat; Texte sieht nur das eigene Team, alle erst bei der Auflösung
-                ans: c.ans ? activeTeams(r).map(t => { const e = c.ans[t], res = g.phase === "result";
+      const [q, a, note] = leoEntry(r), c = g.cur, res = g.phase === "result";
+      v.cur = { cat:leoCat(g, c.ci).name, value:c.v, q, ok:c.ok, winner:c.winner, stage:c.stage, turn0:c.turn0, next:leoNext(r, c.turn0),
+                answer: res ? a : null, note: res ? (note || "") : null,
+                canSwap: g.phase === "all" && c.stage === "own" && !Object.keys(c.ans).length,
+                waiting: !!c.waitEnd, secs:(c.stage === "own" ? OWN_MS : STEAL_MS) / 1000,
+                // Texte sieht nur das eigene Team; die falsche Antwort des Teams am Zug sehen beim Klauen alle
+                ans: activeTeams(r).map(t => { const e = c.ans[t];
                   if (!e) return { team:t, done:false };
-                  const show = res || (me && me.team === t);
+                  const show = res || (me && me.team === t) || (c.stage === "steal" && t === c.turn0);
                   return { team:t, done:true, text:show ? e.text : null, by:show ? nameOf(e.by) : null, pend:e.pend,
-                           ok:res ? e.ok : null, sec:Math.round(e.at / 100) / 10, pts:res ? (c.pts[t] || 0) : 0, byHost:!!e.byHost }; }) : null,
-                peek: host && g.input === "rufen" && g.phase === "answer" ? a : null };
+                           ok:res || (c.stage === "steal" && t === c.turn0) ? e.ok : null, sec:Math.round(e.at / 100) / 10, pts:res ? (c.pts[t] || 0) : 0, byHost:!!e.byHost }; }) };
     }
   }
   if (g.kind === "slf"){
@@ -1636,7 +1595,7 @@ const server = http.createServer(async (req, res) => {
       case "reveal":  if (k === "bluff"){ if (g.phase === "write") blfVote(r); else blfReveal(r); } if (k === "who") whoReveal(r); if (k === "stn"){ if (g.phase === "write") stnPlay(r); else stnReveal(r); }
                       if (k === "mafia") mafAdvance(r);
                       if (k === "spy"){ if (g.phase === "talk") spyVote(r); else if (g.phase === "vote") spyTally(r); else if (g.phase === "last") spyReveal(r, "caught"); }
-                      if (k === "sch") schReveal(r); if (k === "leo" && (g.phase === "buzz" || g.phase === "answer")){ clearTimer(r); leoResult(r); } if (k === "leo" && g.phase === "all") leoAllEnd(r); break;
+                      if (k === "sch") schReveal(r); if (k === "leo") leoAllEnd(r, true); break;
       case "next":    if (k === "sch") schNext(r); if (k === "leo") leoContinue(r); if (k === "act") actNext(r); if (k === "slf") slfNext(r);
                       if (k === "bluff") blfNext(r); if (k === "who"){ if (g.phase === "hints") whoNextHint(r); else whoNext(r); } if (k === "spy") spyNext(r); if (k === "mafia") mafAdvance(r);
                       if (k === "stn"){ if (g.phase === "play") stnNo(r, b.n); else if (g.phase === "reveal") finish(r); } break;
@@ -1649,8 +1608,6 @@ const server = http.createServer(async (req, res) => {
       case "mod":       r.mod = !!b.on; if (!r.mod && g) g.comment = ""; break;
       case "pick":    if (k === "leo") leoPick(r, +b.ci, +b.lv); break;
       case "swap":    if (k === "leo") leoSwap(r); break;
-      case "judge":   if (k === "leo" && g.input === "rufen" && g.phase === "answer") leoResolve(r, !!b.ok, b.ok ? "laut gerufen" : "laut gerufen, falsch"); break;
-      case "override":if (k === "leo") leoOverride(r, !!b.ok); break;
       case "leoToggle": if (k === "leo") leoAllToggle(r, +b.team); break;
       case "skipExp": if (k === "act" && g.phase !== "result" && g.phase !== "run"){ g.explainer = null; g.level = null; g.word = null; g.phase = "who"; } break;
       case "actGot":  if (k === "act" && (b.team == null || (+b.team >= 0 && +b.team < r.teamCount))) actMark(r, b.team == null ? null : +b.team); break;
@@ -1687,8 +1644,7 @@ const server = http.createServer(async (req, res) => {
       case "stnNo":      if (k === "stn" && stnIn(g, p.id)) stnNo(r, b.n); break;
       case "stnGuess":   if (k === "stn") stnGuess(r, p, b.text); break;
       case "stnOk":      if (k === "stn") stnConfirm(r, p); break;
-      case "buzz":   if (k === "leo") leoBuzz(r, p); break;
-      case "answer": if (k === "leo"){ if (g.phase === "all") leoAllAnswer(r, p, b.text); else leoAnswer(r, p, String(b.text || "").slice(0, 120)); } break;
+      case "answer": if (k === "leo") leoAllAnswer(r, p, b.text); break;
       case "claim":  if (k === "act" && g.phase === "who" && p.team === g.turn){ g.explainer = p.id; g.phase = "choose"; } break;
       case "unclaim":if (k === "act" && (g.phase === "choose" || g.phase === "ready") && p.id === g.explainer){ g.explainer = null; g.level = null; g.word = null; g.phase = "who"; } break;
       case "diff":   if (k === "act" && g.phase === "choose" && p.id === g.explainer && [1,2,3].includes(+b.level)){ g.level = g.base = +b.level; actNewWord(r); g.phase = "ready"; } break;

@@ -291,7 +291,6 @@ header.top{flex-wrap:wrap;row-gap:10px}
 .tile:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 7px 0 #cfc4b0}
 .tile:disabled{opacity:1;background:transparent;color:transparent;box-shadow:inset 0 0 0 2px var(--panel)}
 .tile.won{color:var(--c);font:800 15px var(--body);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 45%,transparent)}
-.wrongs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 
 /* Schätz-Auflösung */
 .glist{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;width:100%;max-width:1120px}
@@ -478,8 +477,8 @@ header.top{flex-wrap:wrap;row-gap:10px}
 <script src="/avatars.js"></script>
 <script>
 let V = null, H = store.get("spieleabend-host"), sse = null, confirmEnd = false, lastPhase = "";
-const opts = store.get("spieleabend-opts") || { sch:{ mode:"solo", rounds:10, time:60, cats:[] }, leo:{ board:"kurz", input:"tippen" }, act:{ time:90, goal:50, input:"rufen" } };
-opts.leo.input = opts.leo.input || "tippen"; opts.act.input = opts.act.input || "rufen";
+const opts = store.get("spieleabend-opts") || { sch:{ mode:"solo", rounds:10, time:60, cats:[] }, leo:{ board:"kurz" }, act:{ time:90, goal:50, input:"rufen" } };
+opts.act.input = opts.act.input || "rufen";
 if (![20,30,40,50].includes(opts.act.goal)) opts.act.goal = 30;
 if (opts.act.all !== "aus") opts.act.all = "an";
 if (!opts.slf || ![3,5,8].includes(opts.slf.rounds)) opts.slf = { rounds:5 };
@@ -785,13 +784,12 @@ function lobbyGames(){
       const oc = opt("Kategorien", cats); oc.classList.add("wide"); box.appendChild(oc);
     } });
 
-  add("leo", { title:"Leopardy", tag:"Feld wählen, alle Teams antworten gleichzeitig. 6 von 18 Themen pro Spiel.", color:"var(--t2)", need:"2+ Teams",
-    summary:[opts.leo.input === "tippen" ? "Eintippen" : "Rausrufen", opts.leo.board === "kurz" ? "24 Felder" : "48 Felder"].join(" · "),
+  add("leo", { title:"Leopardy", tag:"Teams wählen reihum ein Feld, bei Fehlern wird geklaut. 6 von 18 Themen pro Spiel.", color:"var(--t2)", need:"2+ Teams",
+    summary:["Eintippen", opts.leo.board === "kurz" ? "24 Felder" : "48 Felder"].join(" · "),
     start:() => host("start", { game:"leo", opts:opts.leo }),
     settings:box => {
-      box.append(opt("Antworten", seg(["tippen","rufen"], opts.leo.input, m => m === "tippen" ? "Eintippen" : "Rausrufen", m => opts.leo.input = m)),
-                 opt("Brett", seg(["kurz","voll"], opts.leo.board, x => x === "kurz" ? "Kurz, 24 Felder" : "Voll, 48 Felder", x => opts.leo.board = x)));
-      note(box, opts.leo.input === "tippen" ? "Kein Buzzer: Alle Teams tippen gleichzeitig eine Antwort. Das schnellste richtige Team bekommt die vollen Punkte und wählt das nächste Feld, andere richtige Teams die Hälfte. Falsch kostet nichts. Tippfehler sind egal, die KI erkennt auch Umschreibungen." : "Mit Buzzer: Wer zuerst buzzert, ruft die Antwort laut, du entscheidest hier mit Richtig oder Falsch.");
+      box.append(opt("Brett", seg(["kurz","voll"], opts.leo.board, x => x === "kurz" ? "Kurz, 24 Felder" : "Voll, 48 Felder", x => opts.leo.board = x)));
+      note(box, "Kein Buzzer: Die Teams sind reihum dran, wählen ein Feld und tippen eine Antwort. Liegt das Team falsch, dürfen alle anderen klauen: das erste richtige bekommt die Punkte. Falsch kostet nichts. Tippfehler sind egal, die KI erkennt auch Umschreibungen.");
     } });
 
   add("act", { title:"Erklären, Pantomime & Zeichnen", tag:"Einer erklärt, spielt vor oder zeichnet, das eigene Team rät.", color:"var(--draw)", need:"2+ Teams",
@@ -1146,77 +1144,39 @@ function renderLeo(st){
   }
   const ey = el("p", "eyebrow"); ey.append(c.cat + " · "); ey.appendChild(el("b", null, c.value)); st.appendChild(ey);
   st.appendChild(el("p", "hq", c.q));
-  if (c.wrongs.length){
-    const w = el("div", "wrongs");
-    c.wrongs.forEach(x => { const s = el("span", "chip", tn(x.team) + ": „" + x.text + "“ ✗"); s.style.setProperty("--c", TC(x.team)); w.appendChild(s); });
-    st.appendChild(w);
-  }
   if (V.phase === "all"){
-    st.appendChild(el("p", "verdict", c.waiting ? "Zeit um, die KI prüft noch …" : "Alle Teams: Antwort eintippen!"));
-    if (V.endAt) st.append(countdown(V.endAt), timebar(V.endAt, 40));
-    const ch = el("div", "chips");
-    c.ans.forEach(x => { const s = el("span", "chip" + (x.done ? " done" : ""), V.teams[x.team].name + (x.done ? " ✓ nach " + String(x.sec).replace(".", ",") + " s" : " überlegt …")); s.style.setProperty("--c", TC(x.team)); ch.appendChild(s); });
-    st.appendChild(ch);
-    st.appendChild(el("p", "muted", "Schnellstes richtiges Team: " + c.value + " Punkte, alle anderen richtigen: " + Math.round(c.value / 2) + ". Falsch kostet nichts."));
+    const own = c.ans.find(x => x.team === c.turn0), v = el("p", "verdict"), b = el("span", null, tn(c.turn0)); b.style.color = TC(c.turn0);
+    if (c.waiting) v.append("Zeit um, die KI prüft noch …");
+    else if (c.stage === "own") v.append(b, own && own.done ? " hat geantwortet, die KI prüft …" : " antwortet");
+    else v.append(b, own && own.done ? " lag falsch: „" + own.text + "“. Jetzt klauen!" : " war zu langsam. Jetzt klauen!");
+    st.appendChild(v);
+    if (V.endAt) st.append(countdown(V.endAt), timebar(V.endAt, c.secs));
+    if (c.stage === "steal"){
+      const ch = el("div", "chips");
+      c.ans.filter(x => x.team !== c.turn0).forEach(x => { const s = el("span", "chip" + (x.done ? " done" : ""), V.teams[x.team].name + (x.done ? " ✓ nach " + String(x.sec).replace(".", ",") + " s" : " überlegt …")); s.style.setProperty("--c", TC(x.team)); ch.appendChild(s); });
+      st.appendChild(ch);
+    }
+    st.appendChild(el("p", "muted", c.stage === "own" ? "Liegt " + tn(c.turn0) + " falsch, dürfen alle anderen Teams klauen. Falsch kostet nichts." : "Das erste richtige Team bekommt die " + c.value + " Punkte."));
     const ct = el("div", "ctrl");
     if (c.canSwap){ const s = el("button", "btn", "Andere Frage"); s.onclick = () => host("swap"); ct.appendChild(s); }
     const r = el("button", "btn", "Jetzt auflösen"); r.onclick = () => host("reveal"); ct.appendChild(r);
     st.appendChild(ct);
+    return;
   }
-  if (V.phase === "result" && c.ans){
+  if (V.phase === "result"){
     const a = el("p", "ans", c.answer); if (c.note) a.appendChild(el("small", null, c.note)); st.appendChild(a);
     const list = el("div", "slf-cells"); list.style.justifyContent = "center";
-    c.ans.slice().sort((x, y) => (y.done - x.done) || (x.ok === y.ok ? x.sec - y.sec : x.ok ? -1 : 1)).forEach(x => {
+    c.ans.filter(x => x.done || x.team === c.turn0).sort((x, y) => (y.team === c.turn0) - (x.team === c.turn0) || x.sec - y.sec).forEach(x => {
       if (!x.done){ list.appendChild(el("span", "slf-ans empty", V.teams[x.team].name + ": keine Antwort")); return; }
       const b = el("button", "slf-ans " + (x.ok ? "ok" : "bad")); b.style.setProperty("--c", TC(x.team));
       b.title = x.ok ? "Klicken, um als falsch zu werten" : "Klicken, um als richtig zu werten";
-      b.append(el("b", null, V.teams[x.team].name + ": "), "„" + x.text + "“ ", el("span", "pts", x.ok ? " +" + x.pts : " ✗"), el("small", null, String(x.sec).replace(".", ",") + " s" + (x.byHost ? " · vom Host geändert" : "")));
+      b.append(el("b", null, V.teams[x.team].name + ": "), "„" + x.text + "“ ", el("span", "pts", x.pts ? " +" + x.pts : x.ok ? " ✓" : " ✗"), el("small", null, String(x.sec).replace(".", ",") + " s" + (x.byHost ? " · vom Host geändert" : "")));
       b.onclick = () => host("leoToggle", { team:x.team }); list.appendChild(b);
     });
     st.appendChild(list);
-    st.appendChild(el("p", "muted", c.ok ? V.teams[c.winner].name + " war am schnellsten und wählt das nächste Feld. Antwort anklicken, um ein Urteil umzudrehen." : "Keiner hatte recht. Antwort anklicken, um sie doch gelten zu lassen."));
+    st.appendChild(el("p", "muted", (c.ok ? tn(c.winner) + (c.winner === c.turn0 ? " wusste es." : " hat die Frage geklaut.") : "Keiner wusste es.") + " Als Nächstes wählt " + tn(c.next) + ". Antwort anklicken, um ein Urteil umzudrehen."));
     const ct = el("div", "ctrl");
     const nx = el("button", "big", "Weiter "); nx.appendChild(countdown(V.endAt)); nx.onclick = () => host("next"); ct.appendChild(nx);
-    st.appendChild(ct);
-    return;
-  }
-  if (V.phase === "buzz"){
-    st.appendChild(el("p", "verdict", c.wrongs.length ? "Andere Teams: jetzt buzzern!" : "Buzzer offen!"));
-    st.append(countdown(V.endAt), timebar(V.endAt, c.wrongs.length ? 20 : 35));
-    const ct = el("div", "ctrl");
-    if (c.canSwap){ const s = el("button", "btn", "Andere Frage"); s.onclick = () => host("swap"); ct.appendChild(s); }
-    const r = el("button", "btn", "Auflösen"); r.onclick = () => host("reveal"); ct.appendChild(r);
-    st.appendChild(ct);
-  }
-  if (V.phase === "answer" && V.cur.checking) st.appendChild(el("p", "notice", "KI prüft die Antwort …"));
-  if (V.phase === "answer"){
-    const v = el("p", "verdict"); const b = el("span", null, tn(c.buzzTeam)); b.style.color = TC(c.buzzTeam);
-    v.append(b, " hat gebuzzert"); st.appendChild(v);
-    if (V.input === "rufen"){
-      st.appendChild(el("p", "hq", "Antwort laut sagen!"));
-      st.append(countdown(V.endAt), timebar(V.endAt, c.answerSec));
-      const ct = el("div", "ctrl");
-      const y = el("button", "big", "Richtig"); y.style.setProperty("--c", "var(--ok)"); y.onclick = () => host("judge", { ok:true });
-      const n = el("button", "big", "Falsch"); n.style.setProperty("--c", "var(--bad)"); n.onclick = () => host("judge", { ok:false });
-      const pk = el("button", "btn", "Lösung gedrückt halten"); const sp = el("span", "muted"); sp.id = "peek"; sp.dataset.keep = "1";
-      const peek = c.peek;
-      pk.onpointerdown = e => { e.preventDefault(); const x = $("peek"); if (x) x.textContent = peek; };
-      pk.onpointerup = pk.onpointerleave = pk.onpointercancel = () => { const x = $("peek"); if (x) x.textContent = ""; };
-      pk.oncontextmenu = e => e.preventDefault();
-      ct.append(y, n, pk, sp); st.appendChild(ct);
-    } else {
-      st.appendChild(el("p", "muted", c.buzzName + " tippt die Antwort ein …"));
-      st.append(countdown(V.endAt), timebar(V.endAt, c.answerSec));
-    }
-  }
-  if (V.phase === "result"){
-    const v = el("p", "verdict", c.ok ? "Richtig! +" + c.value + " für " + tn(c.winner) : "Keiner wusste es");
-    v.style.color = c.ok ? TC(c.winner) : "var(--muted)"; st.appendChild(v);
-    const a = el("p", "ans", c.answer); if (c.note) a.appendChild(el("small", null, c.note)); st.appendChild(a);
-    const ct = el("div", "ctrl");
-    const nx = el("button", "big", "Weiter "); nx.appendChild(countdown(V.endAt)); nx.onclick = () => host("next"); ct.appendChild(nx);
-    if (c.ok){ const o = el("button", "btn", "Doch falsch werten"); o.onclick = () => host("override", { ok:false }); ct.appendChild(o); }
-    else if (c.wrongs.some(w => !w.timeout)){ const o = el("button", "btn", "Letzte Antwort doch richtig"); o.onclick = () => host("override", { ok:true }); ct.appendChild(o); }
     st.appendChild(ct);
   }
 }

@@ -82,11 +82,6 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .meav .eyebrow{display:block}
 .meav .avbtn{margin-top:8px;padding:6px 12px;font-size:14px}
 .head .avatar{width:32px;height:32px}
-/* Buzzer: das größte Ding auf dem Handy */
-.buzz{width:min(72vw,280px);aspect-ratio:1;border-radius:50%;border:6px solid var(--ink);background:radial-gradient(circle at 35% 28%,#ff9a8c,#ff4b3e 55%,#c42119);
-  color:#fff;font:900 40px var(--display);letter-spacing:-.03em;text-shadow:0 2px 0 rgb(0 0 0 / .25);
-  box-shadow:0 12px 0 #7d140e,0 22px 40px rgb(20 3 22 / .6),inset 0 6px 0 rgb(255 255 255 / .35);margin:8px auto 18px;transition:transform .08s,box-shadow .08s}
-.buzz:active{transform:translateY(10px);box-shadow:0 2px 0 #7d140e,0 6px 14px rgb(20 3 22 / .5),inset 0 6px 0 rgb(255 255 255 / .35)}
 .word{font:900 clamp(30px,10vw,52px)/1.08 var(--display);letter-spacing:-.04em;margin:0;text-align:center;text-wrap:balance;overflow-wrap:anywhere;hyphens:auto;color:var(--ink);
   background:var(--paper);border-radius:var(--r-panel);padding:26px 16px;box-shadow:0 6px 0 #cfc4b0}
 .mode{font:900 34px/1 var(--display);letter-spacing:-.04em;color:var(--mc);margin:0}
@@ -219,8 +214,8 @@ function start(){
   if (sse) sse.close();
   sse = connect({ room, token }, v => {
     if (token && !v.you){ store.del("spieleabend-token-" + room); token = ""; return start(); }
-    const key = [v.game, v.phase, v.cur && v.cur.q, v.isExplainer, v.round, v.hint].join("|");
-    if (key !== lastKey && V){ if ((v.phase === "buzz" && v.cur) || (v.game === "act" && v.isExplainer && v.phase === "choose") || (v.game === "leo" && v.phase === "board" && v.you && v.turn === v.you.team)) buzzFeel(); }
+    const key = [v.game, v.phase, v.cur && v.cur.q, v.cur && v.cur.stage, v.isExplainer, v.round, v.hint].join("|");
+    if (key !== lastKey && V){ if ((v.game === "leo" && v.phase === "all" && v.you && v.cur.stage === "steal" && v.you.team !== v.cur.turn0) || (v.game === "act" && v.isExplainer && v.phase === "choose") || (v.game === "leo" && v.phase === "board" && v.you && v.turn === v.you.team)) buzzFeel(); }
     const fresh = key !== lastKey; lastKey = key; V = v; render();
     if (fresh){ const cd = $("card"); cd.classList.add("enter"); setTimeout(() => cd.classList.remove("enter"), 700); }
   }, ok => { connOk = ok; const c = document.querySelector(".head .conn"); if (c) c.textContent = ok ? "" : "offline"; },
@@ -419,7 +414,7 @@ function renderSch(c){
 function renderLeo(c){
   const my = V.you.team, cur = V.cur, tn = i => V.teams[i].name;
   if (V.phase === "board"){
-    if (V.turn !== my){ c.appendChild(el("p", "q", tn(V.turn) + " wählt ein Feld …")); c.appendChild(el("p", "wait", V.input === "tippen" ? "Gleich kommt die Frage. Dann tippen alle Teams ihre Antwort, das schnellste richtige Team bekommt die vollen Punkte." : "Halte den Finger bereit. Sobald die Frage kommt, wird gebuzzert.")); return; }
+    if (V.turn !== my){ c.appendChild(el("p", "q", tn(V.turn) + " wählt ein Feld …")); c.appendChild(el("p", "wait", "Erst antwortet " + tn(V.turn) + ". Liegt das Team falsch, dürft ihr klauen: das erste richtige Team bekommt die Punkte.")); return; }
     c.appendChild(el("p", "q", "Ihr seid dran! Wählt ein Feld."));
     const bd = el("div", "board"); bd.style.gridTemplateColumns = `repeat(${V.board.cats.length}, minmax(0,1fr))`;
     V.board.cats.forEach(n => bd.appendChild(el("div", "cat", n)));
@@ -433,16 +428,20 @@ function renderLeo(c){
   c.appendChild(el("p", "eyebrow", cur.cat + " · " + cur.value));
   c.appendChild(el("p", "q", cur.q));
   if (V.phase === "all"){
-    const mine = (cur.ans || []).find(x => x.team === my);
+    const mine = cur.ans.find(x => x.team === my), own = cur.ans.find(x => x.team === cur.turn0), dran = cur.stage === "own" ? my === cur.turn0 : my !== cur.turn0;
+    if (cur.stage === "steal" && own && own.done) c.appendChild(el("p", "notice", tn(cur.turn0) + " lag falsch: „" + own.text + "“"));
+    else if (cur.stage === "steal") c.appendChild(el("p", "notice", tn(cur.turn0) + " hat nicht rechtzeitig geantwortet."));
     if (mine && mine.done){
       c.appendChild(el("p", "result", "Eure Antwort: „" + mine.text + "“"));
-      c.appendChild(el("p", "wait", (mine.by === V.you.name ? "Abgeschickt nach " : mine.by + " hat geantwortet, nach ") + String(mine.sec).replace(".", ",") + " s. Warte auf die anderen Teams …"));
+      c.appendChild(el("p", "wait", mine.pend ? "Die KI prüft eure Antwort …" : cur.stage === "steal" && my === cur.turn0 ? "Jetzt dürfen die anderen Teams klauen." : "Warte auf die anderen Teams …"));
     } else if (cur.waiting){
       c.appendChild(el("p", "wait", "Die Zeit ist um, die KI prüft noch die letzten Antworten …"));
+    } else if (!dran){
+      c.appendChild(el("p", "wait", cur.stage === "own" ? tn(cur.turn0) + " antwortet. Überlegt schon mal: liegen sie falsch, dürft ihr klauen!" : "Jetzt dürfen die anderen Teams klauen."));
     } else {
-      c.appendChild(el("p", "eyebrow", "Eine Antwort pro Team. Schnell sein lohnt sich: das schnellste richtige Team bekommt die vollen Punkte, alle anderen richtigen die Hälfte."));
+      c.appendChild(el("p", "eyebrow", cur.stage === "own" ? "Eure Frage! Eine Antwort für euer Team." : "Klauen! Das erste richtige Team bekommt die " + cur.value + " Punkte."));
       const f = el("form"); f.style.cssText = "display:flex;flex-direction:column;gap:10px";
-      const i = el("input", "text"); i.id = "leoall-" + cur.q.length + "-" + cur.value; i.autocomplete = "off"; i.autocapitalize = "off"; i.spellcheck = false; i.placeholder = "Antwort für dein Team";
+      const i = el("input", "text"); i.id = "leoall-" + cur.stage + "-" + cur.q.length + "-" + cur.value; i.autocomplete = "off"; i.autocapitalize = "off"; i.spellcheck = false; i.placeholder = "Antwort für dein Team";
       const b = el("button", "big full", "Antwort senden"); f.append(i, b);
       const aid = i.id;
       f.onsubmit = e => { e.preventDefault(); const v = $(aid).value; if (v.trim()) act("answer", { text:v }); };
@@ -450,47 +449,19 @@ function renderLeo(c){
       c.appendChild(el("p", "secret", "Wer im Team zuerst abschickt, antwortet für alle. Tippfehler sind kein Problem, falsche Antworten kosten nichts."));
       focusOnce(aid);
     }
-    const st = el("div", "mates");
-    (cur.ans || []).forEach(x => { const ch = el("span", "chip" + (x.done ? " done" : ""), tn(x.team) + (x.done ? " ✓" : " …")); ch.style.setProperty("--c", TC(x.team)); st.appendChild(ch); });
-    c.appendChild(st);
-    if (V.endAt){ const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, 40)); c.appendChild(l); }
-    return;
-  }
-  if (V.phase === "buzz"){
-    if (cur.tried.includes(my)){ c.appendChild(el("p", "wait", "Euer Team hat schon geantwortet. Jetzt sind die anderen dran.")); }
-    else { const b = el("button", "buzz", "BUZZ"); b.onclick = () => { buzzFeel(); act("buzz"); }; c.appendChild(b); }
-    const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, cur.wrongs.length ? 20 : 35)); c.appendChild(l);
-  }
-  if (V.phase === "answer" && V.cur.checking) c.appendChild(el("p", "notice", "KI prüft die Antwort …"));
-  if (V.phase === "answer"){
-    if (cur.buzzTeam === my && V.input === "rufen"){
-      c.appendChild(el("p", "result", (cur.buzzName === V.you.name ? "Du hast gebuzzert!" : cur.buzzName + " hat gebuzzert!") + " Sagt die Antwort laut."));
-      c.appendChild(el("p", "wait", "Der Spielleiter am Host-Bildschirm entscheidet, ob es stimmt."));
-    } else if (cur.buzzTeam === my){
-      c.appendChild(el("p", "result", cur.buzzName === V.you.name ? "Du hast gebuzzert! Antwort eintippen:" : cur.buzzName + " hat gebuzzert. Eure Antwort:"));
-      const f = el("form"); f.style.cssText = "display:flex;flex-direction:column;gap:10px";
-      const i = el("input", "text"); i.id = "answer-" + cur.q.length + "-" + cur.wrongs.length; i.autocomplete = "off"; i.autocapitalize = "off"; i.spellcheck = false; i.placeholder = "Antwort";
-      const b = el("button", "big full", "Antwort senden"); f.append(i, b);
-      const aid = i.id;
-      f.onsubmit = e => { e.preventDefault(); const v = $(aid).value; if (v.trim()) act("answer", { text:v }); };
-      c.appendChild(f);
-      c.appendChild(el("p", "secret", "Kleine Tippfehler sind kein Problem."));
-      focusOnce(aid);
-    } else c.appendChild(el("p", "wait", tn(cur.buzzTeam) + " war schneller und antwortet gerade …"));
-    const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, cur.answerSec)); c.appendChild(l);
-  }
-  if (V.phase === "result" && cur.ans){
-    const mine = cur.ans.find(x => x.team === my);
-    c.appendChild(el("p", "result", !mine || !mine.done ? "Ihr habt nicht geantwortet" : mine.ok ? "Richtig! +" + mine.pts + (cur.winner === my ? ", ihr wart am schnellsten!" : ", halbe Punkte") : "Leider falsch („" + mine.text + "“)"));
-    c.appendChild(el("p", "ans", cur.answer));
-    if (cur.ok && cur.winner !== my) c.appendChild(el("p", "wait", tn(cur.winner) + " war am schnellsten und wählt das nächste Feld."));
+    if (cur.stage === "steal"){
+      const st = el("div", "mates");
+      cur.ans.filter(x => x.team !== cur.turn0).forEach(x => { const ch = el("span", "chip" + (x.done ? " done" : ""), tn(x.team) + (x.done ? " ✓" : " …")); ch.style.setProperty("--c", TC(x.team)); st.appendChild(ch); });
+      c.appendChild(st);
+    }
+    if (V.endAt){ const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, cur.secs)); c.appendChild(l); }
     return;
   }
   if (V.phase === "result"){
-    c.appendChild(el("p", "result", cur.ok ? (cur.winner === my ? "Richtig! +" + cur.value + " für euch" : tn(cur.winner) + " hatte recht") : "Keiner wusste es"));
+    const mine = cur.ans.find(x => x.team === my);
+    c.appendChild(el("p", "result", cur.winner === my ? "Richtig! +" + cur.value + (my === cur.turn0 ? "" : ", geklaut!") : !mine || !mine.done ? (cur.ok ? tn(cur.winner) + " hatte recht" : "Keiner wusste es") : mine.ok ? "Richtig, aber " + tn(cur.winner) + " war schneller" : "Leider falsch („" + mine.text + "“)"));
     c.appendChild(el("p", "ans", cur.answer));
-    const mine = cur.wrongs.filter(w => w.team === my);
-    if (mine.length) c.appendChild(el("p", "wait", "Eure Antwort „" + mine[0].text + "“ war leider falsch (−" + cur.value + ")."));
+    c.appendChild(el("p", "wait", cur.next === my ? "Gleich seid ihr dran und wählt das nächste Feld." : "Als Nächstes wählt " + tn(cur.next) + "."));
   }
 }
 
