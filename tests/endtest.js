@@ -50,7 +50,9 @@ const done = code => { try { chrome.kill(); srv.kill(); bots && bots.kill(); } c
   await sleep(3000);
   await ev(`opts.mafia.rounds = 1; opts.mafia.time = 120; opts.mafia.night = "eyes"; render(); openGame = "mafia"; render(); document.querySelector(".gd-go .start").click()`);
   let playing = false;
-  for (let i = 0; i < 120; i++){ if (await ev(`V.phase === "night" && narrSrcs.length > 0`)){ playing = true; break; } await sleep(500); }
+  for (let i = 0; i < 120; i++){
+    if (await ev(`V.phase === "roles"`)){ await sleep(2000); await ev(`host("next")`); }   // Rollenerklärung des Erzählers dauert lang: überspringen
+    if (await ev(`V.phase === "night" && narrSrcs.length > 0`)){ playing = true; break; } await sleep(500); }
   check(playing, "Nacht-Ansage läuft (" + await ev(`V.phase + "/" + V.step`) + ")");
   const before = await ev(`PocketTTS && 1`);
   await ev(`[...document.querySelectorAll("button")].find(b => b.textContent === "Spiel beenden").click()`); await sleep(300);

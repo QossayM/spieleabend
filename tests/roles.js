@@ -1,4 +1,4 @@
-// Sonderrollen: Pate, Narr, Bürgermeister, Rächer (Server auf 3011)
+// Sonderrollen: Pate, Narr, Bürgermeister, Vigilante (Server auf 3011)
 const B = "http://localhost:3011";
 const post = async (p, d) => { const r = await fetch(B + "/api/" + p, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(d) }); return { status:r.status, ...(await r.json().catch(() => ({}))) }; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -30,14 +30,14 @@ const count = (g, n) => { const c = {}; g.P.forEach(p => { const r = g.role(p); 
   }
   { const g = await room(6, { rounds:1, time:120, extra:["jester"] }); ok(count(g) === '["cit:1","det:1","doc:1","jester:1","mafia:2"]', "nur Narr eingeschaltet: " + count(g)); g.stop(); }
 
-  console.log("Augen zu, 8 Personen: Pate, Detektiv, Rächer, Morgen in Stufen");
+  console.log("Augen zu, 8 Personen: Pate, Detektiv, Vigilante, Morgen in Stufen");
   const g = await room(8, { rounds:1, time:120 });
   const { P, act, V, me, id, host, by } = g, [M] = by("mafia"), [BOSS] = by("boss"), [DET] = by("det"), [DOC] = by("doc"), [J] = by("jester"), [MY] = by("mayor"), [VIG] = by("vig"), [CIT] = by("cit");
-  ok(V().setup.mafia === 2 && V().setup.boss === 1 && V().setup.vig === 1, "Host kennt die Aufstellung (2 Mafia, davon 1 Pate, 1 Rächer)");
+  ok(V().setup.mafia === 2 && V().setup.boss === 1 && V().setup.vig === 1, "Host kennt die Aufstellung (2 Mafia, davon 1 Pate, 1 Vigilante)");
   ok(me(BOSS).mine.mates.length === 1 && me(BOSS).mine.mates[0].name === M.name && me(M).mine.mates[0].boss, "Mafia und Pate kennen sich, der Pate ist markiert");
   for (const p of P) await act(p, "mafReady");
   await until(() => V().phase === "night");
-  ok(JSON.stringify(V().steps) === '["sleep","mafia","doc","det","vig"]', "Nacht: Mafia, Arzt, Detektiv, Rächer");
+  ok(JSON.stringify(V().steps) === '["sleep","mafia","doc","det","vig"]', "Nacht: Mafia, Arzt, Detektiv, Vigilante");
   await host("next"); await until(() => V().step === "mafia" && P.every(p => me(p).step === "mafia"));
   ok(me(BOSS).mine.myStep && me(M).mine.myStep && !me(J).mine.myStep && !me(MY).mine.myStep, "Pate wacht mit der Mafia auf, Narr und Bürgermeister nicht");
   ok(!me(BOSS).mine.targets.includes(id(M)) && me(BOSS).mine.targets.includes(id(CIT)), "Pate kann keine Mafia als Opfer wählen");
@@ -48,12 +48,12 @@ const count = (g, n) => { const c = {}; g.P.forEach(p => { const r = g.role(p); 
   await act(DET, "mafAct", { id:id(BOSS) }); await sleep(150);
   ok(me(DET).mine.checks.length === 1 && me(DET).mine.checks[0].mafia === false, "Detektiv hält den Paten für unschuldig");
   await host("next"); await until(() => V().step === "vig" && P.every(p => me(p).step === "vig"));
-  ok(me(VIG).mine.myStep && me(VIG).mine.bullet && me(VIG).mine.targets.length === 7, "Rächer ist dran und hat eine Kugel");
+  ok(me(VIG).mine.myStep && me(VIG).mine.bullet && me(VIG).mine.targets.length === 7, "Vigilante ist dran und hat eine Kugel");
   await act(VIG, "mafAct", { id:id(M) }); await sleep(100);
   ok(V().preview && V().preview.news[0].victim === CIT.name && V().preview.news[0].shot === M.name, "Erzähler-Vorschau kennt Opfer und Schuss");
   g.ctl.auto = false;
   await host("next"); await until(() => V().phase === "morning");
-  ok(V().news.victim === CIT.name && V().news.shot === M.name && V().news.shotRole === "Mafia", "Morgen: Mafia-Opfer " + CIT.name + ", Rächer trifft " + M.name);
+  ok(V().news.victim === CIT.name && V().news.shot === M.name && V().news.shotRole === "Mafia", "Morgen: Mafia-Opfer " + CIT.name + ", Vigilante trifft " + M.name);
   await until(() => P.every(p => me(p).phase === "morning"));
   const Bea = DOC;
   ok(me(Bea).hold === 1 && !me(Bea).news && me(Bea).prog.find(p => p.id === id(CIT)).alive && me(Bea).prog.find(p => p.id === id(M)).alive, "Handy: noch nichts verraten, beide gelten als lebendig");
@@ -70,7 +70,7 @@ const count = (g, n) => { const c = {}; g.P.forEach(p => { const r = g.role(p); 
   ok(V().mayor === MY.name && me(J).mayor === MY.name && me(J).prog.find(p => p.id === id(MY)).role === "Bürgermeister", "alle sehen den Bürgermeister");
   ok(!me(MY).mine.canShow, "zeigen geht nur einmal");
   await host("next"); await until(() => V().phase === "vote");
-  // Narr: Bürgermeister (2) + Detektiv = 3; Rächer: Pate + Arzt = 2; Pate: Narr + Rächer = 2  → ohne doppelte Stimme wäre es Gleichstand
+  // Narr: Bürgermeister (2) + Detektiv = 3; Vigilante: Pate + Arzt = 2; Pate: Narr + Vigilante = 2  → ohne doppelte Stimme wäre es Gleichstand
   await act(MY, "mafVote", { id:id(J) }); await act(DET, "mafVote", { id:id(J) });
   await act(BOSS, "mafVote", { id:id(VIG) }); await act(DOC, "mafVote", { id:id(VIG) });
   g.ctl.auto = false;
@@ -100,9 +100,9 @@ const count = (g, n) => { const c = {}; g.P.forEach(p => { const r = g.role(p); 
     for (let i = 0; i < 4 && V().phase !== "night"; i++){ await host("next"); await sleep(300); }
     ok(V().phase === "night", "zweite Nacht");
     await until(() => me(VIG).phase === "night" && me(VIG).night === 2);
-    ok(me(VIG).mine.targets.length === 0, "Rächer hat keine Ziele mehr");
+    ok(me(VIG).mine.targets.length === 0, "Vigilante hat keine Ziele mehr");
     for (const p of P) if (p !== VIG && me(p).mine.alive) await act(p, "mafAct", { id:me(p).mine.targets.find(t => t !== id(J)) || me(p).mine.targets[0] });
-    ok(await until(() => V().phase === "morning" || V().phase === "over", 9000), "ohne Kugel muss der Rächer nicht tippen, die Nacht endet trotzdem");
+    ok(await until(() => V().phase === "morning" || V().phase === "over", 9000), "ohne Kugel muss der Vigilante nicht tippen, die Nacht endet trotzdem");
     g.stop(); }
   console.log("\n" + pass + " bestanden, " + fail + " fehlgeschlagen"); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error("ABBRUCH", e); process.exit(2); });

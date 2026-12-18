@@ -1,4 +1,4 @@
-// Neue Mafia-Rollen (Server auf 3011): Hexe, Jäger, Amor, Leibwächter, Gauklerin, Dorfdepp, Alter Mann, Serienmörder,
+// Neue Mafia-Rollen (Server auf 3011): Hexe, Mujahid, Amor, Bodyguard, Clown, Dorfdepp, Alter Mann, Serienmörder,
 // Seher, Spurenleser, Richter, Saboteur, Bombenleger, Erpresser, Totenbeschwörer, Zwillinge, Henker, Wolfskind, Überlebender
 const B = "http://localhost:3011";
 const post = async (p, d) => { const r = await fetch(B + "/api/" + p, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(d) }); return { status:r.status, ...(await r.json().catch(() => ({}))) }; };
@@ -26,7 +26,7 @@ async function room(n, extra){
   return { host, P, act, V, me, id, role, by, one, rest, night, count, stop:() => clearInterval(iv) };
 }
 (async () => {
-  console.log("Hexe, Jäger, Amor");
+  console.log("Hexe, Mujahid, Amor");
   { const g = await room(8, ["witch","hunter","cupid"]), { act, V, me, id, one, by, host } = g;
     ok(g.count() === '["cit:1","cupid:1","det:1","doc:1","hunter:1","mafia:2","witch:1"]', "8 Personen: " + g.count());
     const [M0, M1] = by("mafia"), H = one("hunter"), C = one("cit"), W = one("witch"), DOC = one("doc"), CU = one("cupid");
@@ -43,27 +43,32 @@ async function room(n, extra){
     const n = V().news, hows = n.more.map(m => m.how + ":" + m.name).sort().join(",");
     ok(n.victim === H.name && hows === ["love:" + C.name, "poison:" + M0.name].sort().join(","), "Opfer " + H.name + ", Gift trifft " + M0.name + ", " + C.name + " stirbt vor Liebeskummer (" + hows + ")");
     ok(me(C).mine.lover === H.name && me(H).mine.lover === C.name, "die Verliebten kennen sich");
-    await host("next"); ok(await until(() => V().phase === "hunt" && me(H).mine.hunting), "der tote Jäger darf noch schießen");
-    ok(me(H).mine.hunting.includes(id(M1)) && !me(H).mine.hunting.includes(id(H)), "Jäger zielt auf Lebende");
+    await host("next"); ok(await until(() => V().phase === "hunt" && me(H).mine.hunting), "der tote Mujahid darf noch schießen");
+    ok(me(H).mine.hunting.includes(id(M1)) && !me(H).mine.hunting.includes(id(H)), "Mujahid zielt auf Lebende");
     await act(H, "mafShoot", { id:id(M1) });
-    ok(await until(() => V().phase === "over", 12000) && V().winner === "town", "Jäger trifft die letzte Mafia: Die Stadt gewinnt");
+    ok(await until(() => V().phase === "over", 12000) && V().winner === "town", "Mujahid trifft die letzte Mafia: Die Stadt gewinnt");
     ok(V().hunt.target === M1.name && !me(W).mine.potions.poison && me(W).mine.potions.heal, "Hexe hat nur das Gift verbraucht");
     g.stop(); }
 
-  console.log("Leibwächter, Gauklerin, Dorfdepp");
-  { const g = await room(8, ["guard","escort","fool"]), { act, V, me, id, one, by, host } = g;
-    ok(g.count() === '["cit:1","det:1","doc:1","escort:1","fool:1","guard:1","mafia:2"]', "8 Personen: " + g.count());
-    const M = by("mafia"), GU = one("guard"), C = one("cit"), E = one("escort"), DET = one("det"), F = one("fool"), DOC = one("doc");
+  console.log("Bodyguard, Clown, Dorfdepp");
+  { const g = await room(8, ["guard","clown","fool"]), { act, V, me, id, one, by, host } = g;
+    ok(g.count() === '["cit:1","clown:1","det:1","doc:1","fool:1","guard:1","mafia:2"]', "8 Personen: " + g.count());
+    const M = by("mafia"), GU = one("guard"), C = one("cit"), E = one("clown"), DET = one("det"), F = one("fool"), DOC = one("doc");
     await g.night();
-    await act(E, "mafAct", { id:id(DET) });
     for (const m of M) await act(m, "mafAct", { id:id(C) });
     await act(GU, "mafAct", { id:id(C) }); await act(DOC, "mafAct", { id:id(DOC) });
     await act(DET, "mafAct", { id:id(M[0]) }); await sleep(150);
-    ok(me(DET).mine.checks[0].blocked && !me(DET).mine.checks[0].mafia, "Gauklerin sperrt den Detektiv: kein Ergebnis");
+    ok(me(DET).mine.checks[0].mafia, "Detektiv findet die Mafia (kein Ablenken mehr)");
     await g.rest();
     ok(await until(() => V().phase === "morning"), "Morgen");
-    ok(V().news.saved && V().news.savedBy === "guard" && !V().news.victim && V().news.more.some(m => m.how === "guard" && m.name === GU.name), "der Leibwächter stirbt statt " + C.name);
-    await host("next"); await until(() => V().phase === "day"); await host("next"); await until(() => V().phase === "vote");
+    ok(V().news.saved && V().news.savedBy === "guard" && !V().news.victim && V().news.more.some(m => m.how === "guard" && m.name === GU.name), "der Bodyguard stirbt statt " + C.name);
+    await host("next"); await until(() => V().phase === "day");
+    ok(me(E).mine.canClown && !me(E).mine.dayTargets.includes(id(E)), "Clown darf am Tag aufdecken");
+    ok(V().prog.find(p => p.id === id(DET)).role === null, "Detektiv ist noch geheim");
+    await act(E, "mafClown", { id:id(DET) });
+    ok(await until(() => V().prog.find(p => p.id === id(DET)).role === "Detektiv") && me(C).prog.find(p => p.id === id(DET)).role === "Detektiv" && V().clown.name === DET.name, "Clown deckt den Detektiv vor allen auf");
+    ok(!me(E).mine.canClown && me(E).mine.clownUsed, "nur einmal pro Partie");
+    await host("next"); await until(() => V().phase === "vote");
     for (const p of g.P) if (me(p).mine.alive && p !== F) await act(p, "mafVote", { id:id(F) });
     await act(F, "mafVote", { id:id(C) });
     ok(await until(() => V().phase === "verdict"), "Urteil");
@@ -99,6 +104,22 @@ async function room(n, extra){
     await act(J, "mafJudge");
     ok(await until(() => V().phase === "verdict") && V().verdict.cancel && !V().verdict.out, "Abstimmung abgebrochen, niemand fliegt");
     ok(!me(J).mine.canJudge && me(J).mine.judgeUsed, "nur einmal pro Partie");
+    g.stop(); }
+
+  console.log("Richter urteilt allein");
+  { const g = await room(8, ["judge"]), { act, V, me, id, one, by, host } = g;
+    const J = one("judge"), C = by("cit")[0], DOC = one("doc"), M = by("mafia");
+    ok(J, "8 Personen: " + g.count());
+    await g.night();
+    for (const m of M) await act(m, "mafAct", { id:id(C) });
+    await act(DOC, "mafAct", { id:id(C) });
+    await g.rest();
+    ok(await until(() => V().phase === "morning"), "Morgen");
+    await host("next"); await until(() => V().phase === "day");
+    ok(me(J).mine.canDecree && !me(J).mine.dayTargets.includes(id(J)), "Richter darf schon in der Diskussion urteilen");
+    await act(J, "mafDecree", { id:id(M[0]) });
+    ok(await until(() => V().phase === "verdict") && V().verdict.decree && V().verdict.out === M[0].name, "Richter wirft " + M[0].name + " allein raus, ohne Abstimmung");
+    ok(!me(J).mine.canDecree && me(J).mine.decreeUsed, "nur einmal pro Partie");
     g.stop(); }
 
   console.log("Saboteur, Bombenleger");

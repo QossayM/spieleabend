@@ -18,7 +18,7 @@ const COLLECT = () => {
   const NAMES = ["Xenia", "Quirin", "Yusuf", "Zoltan", "Wanda", "Ilvy"];
   const prog = NAMES.map((n, i) => ({ id:"p" + i, name:n, inGame:true, alive:true, online:true }));
   V.prog = prog;   // chunks() erkennt Namen an V.prog
-  const ROLES = [...new Set(["Mafia", "Pate", "Detektiv", "Arzt", "Bürger", "Bürgermeister", "Narr", "Rächer",
+  const ROLES = [...new Set(["Mafia", "Pate", "Detektiv", "Arzt", "Bürger", "Bürgermeister", "Narr", "Vigilante",
     ...Object.values(MAF_ROLE), ...MAF_BAD_NAMES])];   // inkl. der neuen Rollen
   const base = { game:"mafia", code:"ABCD", round:0, prog };
   const say = S => { try { mafNarration({ ...base, ...S }); } catch(e){ console.warn(e); } };
@@ -33,7 +33,7 @@ const COLLECT = () => {
   const verdicts = [{ tie:true }, { tie:false }, ...ROLES.map(r => ({ out:"Quirin", outRole:r }))];
   const allSteps = [...new Set(["sleep", "mafia", "doc", "det", "vig", ...Object.keys(MAF_OPEN)])];
   for (const mafia of [1, 2]) for (const nightMode of ["eyes", "phone"]) for (const night of [1, 2, 3]) for (let seed = 0; seed < 3; seed++){
-    const setup = { mafia }, S0 = { setup, nightMode, night, round:seed, steps:allSteps };
+    const setup = { ...Object.fromEntries(Object.keys(MAF_EXPLAIN).map(k => [k, 1])), mafia }, S0 = { setup, nightMode, night, round:seed, steps:allSteps };
     say({ ...S0, phase:"roles" });
     allSteps.forEach(step => { say({ ...S0, phase:"night", step }); say({ ...S0, phase:"night", step, ghost:["doc", "det", "vig"] }); });
     news.forEach(n => { say({ ...S0, phase:"morning", news:n, step:null }); say({ ...S0, phase:"morning", news:n, step:null, ghost:["vig"] }); });
@@ -45,6 +45,7 @@ const COLLECT = () => {
   // feste Listen sicherheitshalber ganz
   [MAF_CLOSE, MAF_GHOST, MAF_SAVED, MAF_WIN, MAF_OPEN].forEach(o => Object.values(o).forEach(l => Array.isArray(l) && lists.push(l)));
   Object.values(MAF_REACT).forEach(m => Object.values(m).forEach(l => lists.push(l)));
+  Object.values(MAF_EXPLAIN).forEach(t => lists.push([t])); [MAF_EXPLAIN_INTRO, MAF_EXPLAIN_OUTRO].forEach(l => lists.push(l));   // Rollenerklärung am Anfang
   window.pickV = orig;
   const out = new Map();
   for (const l of lists) for (const el of l) if (typeof el === "string" && el.trim())
