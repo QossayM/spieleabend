@@ -221,19 +221,11 @@ header.top{flex-wrap:wrap;row-gap:10px}
 .narr-setup{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px 18px 18px;border-top:2px dashed var(--line)}
 .narr-setup p{margin:0}
 .narr-setup .small{font-size:.8em}
-/* Mafia: vier gleich große Karten und eine gemeinsame Aktionsleiste. */
-.gd.mafia-setup{width:min(100%,910px);--space:clamp(12px,1.9vh,20px)}
-.mafia-setup .gd-hero{gap:clamp(6px,1vh,12px)}
 .mafia-setup .narr-setup{display:grid;grid-template-columns:1fr auto;gap:4px 12px;text-align:left;background:#1a082066;border:1px solid var(--line);padding:12px 18px;font-weight:600}
 .mafia-setup .narr-setup button{grid-area:1/2/3/3}
 .mafia-setup .narr-setup .muted{margin:0}
 .mafia-setup .narr-setup .narr-bar{grid-row:2}
-@media(min-width:845px){
-  .gd.mafia-setup .gt-body{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .gd.mafia-setup .opt:nth-child(n){grid-column:auto;padding:clamp(10px,1.6vh,18px);gap:clamp(6px,1vh,12px);border-radius:20px}
-}
 @media(max-height:740px){
-  .gd.mafia-setup{--space:10px}
   .mafia-setup .narr-setup{padding:8px 14px;margin-bottom:8px}
 }
 @media(max-width:680px){
@@ -416,16 +408,14 @@ if (!opts.who || ![5,8,10].includes(opts.who.rounds)) opts.who = { rounds:8, tem
 if (![12,20,0].includes(opts.who.tempo)) opts.who.tempo = 20;
 if (!opts.mafia || ![1,3,5].includes(opts.mafia.rounds) || ![120,180,300].includes(opts.mafia.time)) opts.mafia = { rounds:3, time:180 };
 if (!["eyes","phone"].includes(opts.mafia.night)) opts.mafia.night = "eyes";
-// Sonderrollen zum Einschalten, nach Seite. Neue Rollen sind zunächst aus; manche erst ab einer Mindestzahl an Personen.
+// Pro Seite die wählbaren Sonderrollen und ggf. die Grundrollen für die Aufstellung.
 const MAF_GROUPS = [
   ["Stadt", { mayor:"Bürgermeister", vig:"Vigilante", witch:"Hexe", hunter:"Mujahid", cupid:"Amor", guard:"Bodyguard", clown:"Clown", seer:"Seher",
-              tracker:"Spurenleser", fool:"Dorfdepp", judge:"Richter", medium:"Totenbeschwörer", twin:"Zwillinge", elder:"Alter Mann", wild:"Wolfskind" }],
-  ["Mafia", { boss:"Pate", spy:"Spion", sab:"Saboteur", bomber:"Bombenleger", blackmail:"Erpresser" }],
+              tracker:"Spurenleser", fool:"Dorfdepp", judge:"Richter", medium:"Totenbeschwörer", twin:"Zwillinge", elder:"Alter Mann", wild:"Wolfskind" }, {cit:"Bürger", det:"Detektiv", doc:"Arzt"}],
+  ["Mafia", { boss:"Pate", spy:"Spion", sab:"Saboteur", bomber:"Bombenleger", blackmail:"Erpresser" }, {mafia:"Mafioso"}],
   ["Für sich allein", { jester:"Narr", killer:"Serienmörder", exe:"Henker", survivor:"Überlebender" }]];
 const MAF_EXTRA = Object.assign({}, ...MAF_GROUPS.map(x => x[1]));
 const MAF_MIN = { witch:6, hunter:6, cupid:6, guard:7, clown:7, elder:7, fool:7, seer:8, tracker:8, judge:8, medium:8, twin:8, killer:8, exe:8, survivor:8, wild:8 };
-// Rollennamen wie am Server (für die Anzeige der Aufstellung)
-const MAF_ROLE = { det:"Detektiv", doc:"Arzt", ...MAF_EXTRA, twin:"Zwilling" };
 const MAF_BAD_NAMES = ["Mafia", "Pate", "Spion", "Saboteur", "Bombenleger", "Erpresser"];
 if (!Array.isArray(opts.mafia.extra)) opts.mafia.extra = ["boss","mayor","jester","vig"];
 if (!opts.spy || ![3,5,8].includes(opts.spy.rounds) || ![180,300,420].includes(opts.spy.time)) opts.spy = { rounds:5, time:300 };
@@ -565,9 +555,11 @@ function render(){
     if (inGame) renderScores(liste);
     else if (openGame) for (const p of lobbyPlayers()){
       const sc = el("div","sc");
+      sc.title = p.name;
       sc.append(avatarEl(p.av,"sc-av"),el("span","n",p.name));
       liste.append(sc);
     }
+    if (inGame ? V.game === "mafia" && V.phase === "roles" : openGame === "mafia") liste.classList.add("maf-liste");
     if (liste.childElementCount) foot.append(liste);
     if (aktionen.childElementCount) foot.append(aktionen);
   });
@@ -585,7 +577,7 @@ function sternenbuehne(st, aktionen){
   const links = el("div","spielname"), titel = el("div");
   const namen = {sch:"Schätz-Duell",leo:"Leopardy",act:"Teamduell",slf:"Stadt-Land-Fluss",bluff:"Bluff-Runde",who:"Wer bin ich?",spy:"Der Spion",mafia:"Mafia",stn:"Stirnraten"};
   const name = namen[key];
-  titel.append(el("strong",null,setup ? "Spieleabend" : name));
+  titel.append(el("strong",null,setup && key !== "mafia" ? "Spieleabend" : name));
   const info = inhalt.querySelector(":scope > .eyebrow, .gd-who");
   if (info){
     if (info.firstChild?.nodeType === 3) info.firstChild.data = info.firstChild.data.replace(name + " · ","").replace(name + ", ","");
@@ -611,7 +603,7 @@ function sternenbuehne(st, aktionen){
   if (punkte) tafel.append(punkte);
   // Knöpfe mit ihren bestehenden Aktionen verschieben. Interaktive Felder bleiben in der Tafel.
   for (const e of inhalt.querySelectorAll(":scope > button,:scope > .ctrl,:scope > .row,.gd-go")) aktionen.append(e);
-  if (inhalt.querySelector(".board,.board-wrap,.slf-table,.bopts,.stn-grid,.places,.glist,.podium,.dense,.slf-top")) st.classList.add("breit");
+  if (inhalt.querySelector(".board,.board-wrap,.slf-table,.bopts,.stn-grid,.places,.glist,.podium,.dense,.slf-top,.maf-rollen")) st.classList.add("breit");
 }
 
 function fitStage(){
@@ -708,6 +700,18 @@ function spielstatus(p){
 
 function renderScores(s){
   if (!V.game || V.phase === "end") return;
+  if (V.game === "mafia" && V.phase === "roles"){
+    for (const p of V.prog.filter(p => p.inGame)){
+      const sc = el("div", "sc" + (p.ready ? " bereit" : "") + (p.online ? "" : " offline"));
+      sc.title = p.name + " · " + (!p.online ? "Offline" : p.ready ? "Bereit" : "Wartet");
+      const figur = el("span","maf-figur");
+      figur.append(...avs(p,"sc-av"));
+      if (p.ready) figur.append(el("span","maf-status","✓"));
+      sc.append(figur, el("span","n",p.name));
+      s.append(sc);
+    }
+    return;
+  }
   if (isSolo(V) || V.game === "stn"){
     const spieler = V.game === "sch" ? V.guesses : V.prog;
     const list = spieler.map(p => ({...p, score:(V.scores[p.id] || 0) + (V.game === "slf" ? V.roundPts?.[p.id] || 0 : 0)}));
@@ -874,12 +878,13 @@ function lobbyGames(){
       box.append(opt("Nacht", seg(["eyes","phone"], opts.mafia.night, m => m === "eyes" ? "Augen zu (Erzähler)" : "Alles am Handy", m => opts.mafia.night = m)),
                  opt("Partien", seg([1,3,5], opts.mafia.rounds, n => n + (n === 1 ? " Partie" : " Partien"), n => opts.mafia.rounds = n)),
                  opt("Diskussion pro Tag", seg([120,180,300], opts.mafia.time, n => n / 60 + " Min.", n => opts.mafia.time = n)));
+      box.append(el("div", "tafel-titel", "Sonderrollen"));
       MAF_GROUPS.forEach(([label, roles]) => {
         const xs = el("div", "seg");
         Object.keys(roles).forEach(k => { const on = opts.mafia.extra.includes(k), bt = el("button", null, roles[k] + (MAF_MIN[k] ? " " + MAF_MIN[k] + "+" : "")); bt.setAttribute("aria-pressed", on);
           bt.title = MAF_MIN[k] ? "erst ab " + MAF_MIN[k] + " Personen" : "";
           bt.onclick = () => { const s2 = new Set(opts.mafia.extra); on ? s2.delete(k) : s2.add(k); opts.mafia.extra = Object.keys(MAF_EXTRA).filter(x => s2.has(x)); saveOpts(); render(); }; xs.appendChild(bt); });
-        const o = opt("Sonderrollen " + label, xs); o.classList.add("wide"); box.append(o);
+        const o = opt(label, xs); o.classList.add("wide","maf-gruppe"); box.append(o);
       });
       note(box, (opts.mafia.night === "eyes" ? "Augen zu: Der Fernseher spricht als Erzähler. Nachts schließen alle die Augen, aufgerufen werden nacheinander Mafia, Arzt und Detektiv, nur sie schauen dann kurz aufs Handy. Ton am Fernseher anlassen! " + (V.voice ? "Die KI-Stimme vom Mac ist verbunden. " : pocket.state === "ready" ? "Der Erzähler läuft hier im Browser. " : "") : "Alles am Handy: Nachts machen alle gleichzeitig heimlich ihre Aufgabe am Handy, gut auch für Videoanrufe. ") + "Rollen geheim am Handy: Mafia (1 bis 4, je nach Anzahl), Detektiv (ab 5 Personen) prüft nachts eine Person, Arzt beschützt nachts eine, alle anderen sind Bürger. Sonderrollen, wenn eingeschaltet: Pate (Mafia-Boss ab 6 Personen, der Detektiv hält ihn für unschuldig), Narr (gewinnt allein, wenn die Stadt ihn rauswählt), Bürgermeister (kann sich tagsüber zeigen, dann zählt seine Stimme doppelt), Vigilante (ab 8 Personen, eine Kugel pro Partie). Ab 7 Personen bleibt immer mindestens ein normaler Bürger. Tagsüber wird diskutiert und abgestimmt. Die Stadt gewinnt, wenn alle Mafiosi raus sind, die Mafia, sobald sie gleich viele sind wie der Rest. Gewinnerseite +2, wer dabei noch lebt +1.");
     } });
@@ -1051,7 +1056,8 @@ function renderGamePage(st, g){
   d.style.setProperty("--gc",GAME_MEDALS[g.key].color);
   const hero = el("div","gd-hero"), all = lobbyPlayers();
   const count = all.length ? all.length + (all.length===1 ? " Person dabei" : " Personen dabei") : "Noch niemand da";
-  hero.append(el("h1",g.title.length>18?"long":"",g.title), el("div","gd-who",count+" · "+g.need));
+  if (g.key !== "mafia") hero.append(el("h1",g.title.length>18?"long":"",g.title));
+  hero.append(el("div","gd-who",count+" · "+g.need));
   const side = el("div","gd-side");
   if (g.locked) side.appendChild(g.locked);
   const box = el("div", "gt-body"); g.settings(box); side.appendChild(box);
@@ -2141,6 +2147,32 @@ function mafMoreList(st, list){
     st.appendChild(el("p", "spyname", m.name)); st.appendChild(el("p", "verdict", MAF_HOW[m.how] + ". " + m.name + " war " + m.role + "."));
   });
 }
+// Nur die öffentliche Verteilung zeigen. Die Mafia-Zahl enthält bereits alle Sonderrollen der Mafia.
+function mafAufstellung(setup){
+  const liste = el("div","maf-rollen");
+  const anzahl = {...setup};
+  for (const [seite, extras, basis] of MAF_GROUPS){
+    const rollen = {...basis, ...extras};
+    if (rollen.mafia){
+      anzahl.mafia -= Object.keys(extras).reduce((sum,k) => sum + (setup[k] || 0), 0);
+      if (anzahl.mafia > 1) rollen.mafia = "Mafiosi";
+    }
+    const namen = el("div","maf-namen");
+    let gesamt = 0;
+    for (const [k,name] of Object.entries(rollen)){
+      if (!anzahl[k]) continue;
+      gesamt += anzahl[k];
+      namen.append(el("span",null,(anzahl[k] > 1 ? anzahl[k] + " " : "") + name));
+    }
+    if (!gesamt) continue;
+    const gruppe = el("div","maf-gruppe"), titel = el("strong",null,seite);
+    titel.prepend(el("b",null,gesamt));
+    gruppe.append(titel, namen);
+    liste.append(gruppe);
+  }
+  return liste;
+}
+
 function renderMafia(st){
   const ey = el("p", "eyebrow"); ey.append("Mafia · Partie "); ey.appendChild(el("b", null, (V.round + 1) + " / " + V.total));
   if (V.night && V.phase !== "roles") ey.append(" · " + (V.phase === "night" ? "Nacht " : "Tag ") + V.night);
@@ -2151,17 +2183,11 @@ function renderMafia(st){
     inGame.forEach(p => { const t = label(p); const c = withAv(el("span", "chip" + (t.done ? " done" : "") + (p.alive && p.online ? "" : " off"), (p.mayor && p.alive ? "👑 " : "") + (p.muted ? "🤐 " : "") + p.name + (p.noVote && p.alive ? " (ohne Stimme)" : "") + (p.exposed && p.alive ? " 🤡 " + p.role : "") + t.text), p); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
     return ch; };
   const deadText = p => p.alive ? null : { text:" ✝ " + (p.role || ""), done:false };
-  const S = V.setup, bad = ["boss","spy","sab","bomber","blackmail"].filter(k => S[k]).map(k => S[k] + " " + MAF_ROLE[k]);
-  const setupLine = S.mafia + " Mafia" + (bad.length ? " (davon " + bad.join(", ") + ")" : "") +
-    ["det","doc","mayor","vig","witch","hunter","cupid","guard","clown","seer","tracker","fool","judge","medium","twin","elder","wild","jester","killer","exe","survivor"]
-      .filter(k => S[k]).map(k => ", " + (k === "twin" ? "2 Zwillinge" : S[k] + " " + MAF_ROLE[k])).join("") + (S.cit ? ", " + S.cit + " Bürger" : "");
   const btn = (label, cls) => { const b = el("button", cls || "btn", label); b.onclick = () => host("next"); st.appendChild(b); };
   if (V.phase === "roles"){
-    st.appendChild(el("p", "huge", "Mafia"));
-    st.appendChild(el("p", "hq", "Schaut euch heimlich eure Rolle am Handy an. Niemand darf mitschauen!"));
-    st.appendChild(el("p", "verdict tally", "In dieser Stadt: " + setupLine));
-    st.append(countdown(V.endAt), timebar(V.endAt, 45));
-    st.appendChild(chips(p => ({ text:p.ready ? " ✓" : " …", done:p.ready })));
+    st.append(el("p", "hq", "Lest eure Rolle heimlich am Handy."),
+      mafAufstellung(V.setup), el("p", "maf-bereit", inGame.filter(p => p.ready).length + " von " + inGame.length + " bereit"),
+      countdown(V.endAt), timebar(V.endAt, 45));
     btn("Die Nacht beginnt"); return;
   }
   if (V.phase === "night" && V.nightMode === "eyes"){

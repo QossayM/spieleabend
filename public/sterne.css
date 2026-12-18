@@ -181,3 +181,39 @@ body.show{
 .vorstart h2{margin:0;font:900 min(3.5vw,5.6vh)/1.2 var(--display)}
 .vorstart strong{color:var(--beere);font:900 min(12vw,18vh)/1 var(--display)}
 .vorstart .btn{margin-top:5vh}
+
+/* Mafia – die Rollen nutzen die ganze Tafel, in beiden Ansichten nach Seite geordnet. */
+.inhalt .gd.mafia-setup{width:100%;--space:min(.65vw,1.15vh)}
+.mafia-setup .gd-hero:empty{display:none}
+.mafia-setup .gt-body{grid-template-columns:1.15fr 1fr 1fr}
+.mafia-setup .gt-body .opt{padding:.5vw;gap:.32vw}
+.mafia-setup .gt-body .lbl{font-size:1.35vw}
+.mafia-setup .seg{gap:.38vw;padding:.24vw;border-radius:.9vw}
+.mafia-setup .seg button{font-size:1.18vw;line-height:1.15;padding:.53vw .65vw;border-radius:.72vw}
+.mafia-setup .tafel-titel{grid-column:1/-1;font-size:1.22vw}
+.maf-gruppe{display:grid;grid-template-columns:14vw 1fr;align-items:center;text-align:left}
+.mafia-setup .maf-gruppe .lbl{padding-left:1vw;color:var(--beere)}
+.mafia-setup .maf-gruppe .seg{justify-content:flex-start;background:none;padding:0}
+.mafia-setup .maf-gruppe button{flex:none;padding-inline:.83vw}
+.mafia-setup .maf-gruppe button[aria-pressed=false]{background:#fffc;box-shadow:0 .12vw #37163338}
+.mafia-setup .maf-gruppe button:hover{outline:.13vw solid var(--beere)}
+.maf-rollen{width:100%;font-size:min(1.48vw,2.7vh);line-height:1.3}
+.maf-rollen .maf-gruppe{gap:1vw;padding:.7vw 1vw;background:#48203e0e;border-radius:1vw}
+.maf-rollen .maf-gruppe + .maf-gruppe{margin-top:.55vw}
+.maf-gruppe strong{display:flex;align-items:center;gap:.65vw;color:var(--beere);font-weight:850}
+.maf-gruppe strong b{display:grid;place-items:center;min-width:2.6vw;aspect-ratio:1;border-radius:50%;background:var(--beere);color:white}
+.maf-namen{display:flex;flex-wrap:wrap;column-gap:1.25vw;font-weight:700;overflow:hidden}
+.maf-namen span{white-space:nowrap;position:relative}
+.maf-namen span + span::before{content:"·";position:absolute;left:-.87vw;color:var(--beere)}
+.maf-bereit{font-size:1.55vw;font-weight:800;color:var(--beere)}
+
+/* Bei großen Runden lassen die gestapelten Aktionen Platz für vier Spielerzeilen. */
+.maf-liste:has(.sc:nth-child(16)){grid-template-columns:repeat(8,minmax(0,1fr));gap:.6vh .55vw}
+.maf-liste:has(.sc:nth-child(16)) .sc{padding:.22vw;gap:.48vw}
+.maf-liste:has(.sc:nth-child(16)) + .aktionen .gd-go{display:grid;grid-template-columns:auto auto}
+.maf-liste:has(.sc:nth-child(16)) + .aktionen .gd-go .btn{font-size:1.3vw;padding:.8vw 1vw}
+.maf-liste:has(.sc:nth-child(16)) + .aktionen .start{grid-column:1/-1}
+.maf-figur{display:flex;position:relative}
+.maf-status{position:absolute;bottom:-.2vw;right:-.28vw;background:var(--ok);color:var(--ink);border-radius:50%;width:1.3vw;text-align:center;font:900 1vw/1.3vw var(--body);box-shadow:0 0 0 .11vw var(--ink)}
+.maf-liste .bereit .n{color:var(--ok)}
+.maf-liste .offline{opacity:.65}

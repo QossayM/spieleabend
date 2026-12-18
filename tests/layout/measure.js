@@ -173,6 +173,28 @@ async function tab(url, w, h, mobile){
       throw Error("Zeichenfläche oder Uhr fehlt: " + n);
   }
   await lobby();
+  // Volle Mafia-Runde mit sämtlichen Sonderrollen, wie am TV mit eingerichtetem Erzähler.
+  for (let i=names.length + ps.length; i<30; i++) await post("join", {name:"Bot " + (i+1)});
+  await sleep(500);
+  const extra = await h.ev("Object.keys(MAF_EXTRA)");
+  for (const [x] of hs) await x.ev('openGame = "mafia"; V.voice = true; opts.mafia.extra = Object.keys(MAF_EXTRA); render(); 1');
+  await all("11-mafia-optionen");
+  for (const [x,n] of hs){
+    if (!await x.ev(`document.querySelectorAll(".maf-gruppe button[aria-pressed=true]").length === MAF_GROUPS.reduce((n,[,r]) => n + Object.keys(r).length,0)
+      && document.querySelector(".maf-gruppe button").getBoundingClientRect().height >= innerHeight * .034`))
+      throw Error("Mafia-Rollen fehlen oder zu klein: " + n);
+  }
+  await start("mafia", {extra});
+  await sleep(600);
+  await ps[0][0].ev('act("mafReady").then(() => 1)');
+  await shotAll("11-mafia-rollen");
+  for (const [x,n] of hs){
+    if (!await x.ev(`document.querySelectorAll(".maf-liste .sc").length === 30 && !document.querySelector(".inhalt .chips")
+      && document.querySelector(".maf-liste .bereit .n")?.textContent === "Test-390"
+      && document.querySelector(".maf-bereit")?.textContent === "1 von 30 bereit"
+      && [...document.querySelectorAll(".maf-gruppe b")].reduce((n,b) => n + Number(b.textContent),0) === 30`))
+      throw Error("Mafia-Aufstellung fehlerhaft: " + n);
+  }
   for (const [x, n] of hs) console.log("Fehler Host " + n + ":", x.errs.length ? x.errs : "keine");
   for (const [p, n] of ps) console.log("Fehler Handy " + n + ":", p.errs.length ? p.errs : "keine");
   done(failed || [...hs,...ps].some(([x]) => x.errs.length) ? 1 : 0);
