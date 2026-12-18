@@ -11,7 +11,10 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe. Älte
 - **Mac-Stimme:** Kennung `cb5`, das Paket `public/pack/` passt dazu.
 
 ## Verlauf (neueste oben, Details im Archiv)
-- 17.12. Claude – server.js, host.html, player.html, common.js, tests/full.js: Leopardy ohne Buzzer und ohne Rausrufen, Teams reihum, bei falsch klauen die anderen (erstes richtiges volle Punkte). Volle Testreihe und measure.js grün. Lokal, ohne Commit.
+- 18.12. Codex – Sternenbühne A für alle 9 TV-Spiele inkl. Start und Ende, Menü über •••. public/host.html, sterne.css, img/{sternenbuehne,punktestern}.svg, server.js, tests/layout/measure.js. 232 Messungen inkl. Zeichnen, Klicktest und alle 12 Testgruppen grün. Lokal, unveröffentlicht.
+- 18.12. Codex – Designideen/TV-Spiel/Vergleich.html lokal, Sternenbühne und Spielkarten für Stirnraten und Wer bin ich? mit Beispieldaten. Klicks und Layout bei 390–1920 px geprüft, Fensteransicht als Vollbild-Ersatz getestet. measure.js und alle 12 Spieltests grün. Auswahl offen, Spiel unverändert.
+- 18.12. Claude – public/host.html: Fanūs am TV groß im freien linken Rand (fanusSeite in fitStage misst den Platz), Inhalt bleibt zentriert; zu wenig Rand → wie bisher darüber. Spielende nutzt jetzt auch die Figur. measure.js und volle Testreihe grün. Lokal.
+- 17.12. Claude – server.js, host.html, player.html, common.js, tests/full.js: Leopardy ohne Buzzer und ohne Rausrufen, Teams reihum, bei falsch klauen die anderen (erstes richtiges volle Punkte). Volle Testreihe und measure.js grün. Commit 084cddf auf fork und origin, live auf Render geprüft.
 - 17.12. Claude – public/host.html, player.html: Fanūs in Spielen und am Spielende etwa ein Drittel größer. measure.js fehlerfrei, fanus 58 und endtest 12/12 grün. Lokal, ohne Commit.
 - 16.12. Codex – public/host.html, public/fonts/OFL.txt: Raumcode in eingebetteter Fredoka Bold, cremefarben wie die JZRV-Vorlage. Lokal bei 1280×720 visuell geprüft, unveröffentlicht.
 - 16.12. Codex – public/host.html: dynamischer Raumcode mit Goldverlauf und Kontur am Fanūs-Sockel. WWWW sichtbar, QR aus 720p dekodiert, node tests/layout/measure.js fehlerfrei, bash tests/run.sh alle 12 Gruppen grün. Lokal, Handyscan offen.

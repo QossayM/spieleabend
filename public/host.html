@@ -42,14 +42,10 @@ header.top{flex-wrap:wrap;row-gap:10px}
 #topBtns .confirm{display:flex;gap:8px;align-items:center}
 .btn.music[aria-pressed="false"]{color:var(--muted);border-style:dashed}
 
-.stage{flex:1;display:flex;flex-direction:column;gap:clamp(10px,2vh,22px);align-items:center;justify-content:center;text-align:center;min-height:0}
+.stage{position:relative;flex:1;display:flex;flex-direction:column;gap:clamp(10px,2vh,22px);align-items:center;justify-content:center;text-align:center;min-height:0}
 .stage.top{justify-content:flex-start}
 .stage > p{margin-block:0}
 .stage > :is(p,h1,h2,.ctrl,.chips,.slf-top,.stn-grid),.stage :is(.bopt,.g,.podium,.hints,.places,.slf-row,.drawhead){overflow-wrap:anywhere;min-width:0}
-.stage > :is(.ctrl,.chips,.slf-top,.stn-grid){width:fit-content}
-.stage > .ctrl,.stage > button:last-child{margin-top:clamp(3px,.6vh,8px)}
-.zeitbereich{display:grid;justify-items:center;gap:clamp(6px,1vh,12px);width:min(100%,680px)}
-.zeitbereich .clock{line-height:1.04}
 .eyebrow{font:700 clamp(15px,1.4vw,20px) var(--body);color:var(--muted);margin:0}
 .eyebrow b{color:var(--gold)}
 .hq{font:700 clamp(28px,min(3.4vw,5.6vh),52px)/1.2 var(--body);margin:0;max-width:30ch;text-wrap:balance}
@@ -184,16 +180,6 @@ header.top{flex-wrap:wrap;row-gap:10px}
 /* Showbühne – Kopf und Start bleiben sichtbar, auch bei vielen Optionen. */
 .gd{--space:clamp(12px,2.3vh,24px);width:min(100%,910px);max-height:var(--platz,calc(100dvh - 130px));margin-block:auto;display:flex;flex-direction:column;align-items:center;gap:var(--space);min-height:0}
 .gd-hero{width:100%;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:clamp(8px,1.6vh,18px)}
-.gd-cast{--size:min(14vh,10vw,138px);display:flex;justify-content:center;align-items:center;gap:1.3vw}
-.gd-wing{display:flex;align-items:center;gap:1vw;width:34vw}
-.gd-wing:first-child{justify-content:flex-end}
-.gd-wing .avatar{width:min(calc(var(--size)*.73),var(--cap));height:auto;aspect-ratio:1;border:clamp(2px,.3vw,5px) solid #fff5da;box-shadow:0 6px var(--ink);rotate:-9deg}
-.gd-wing .avatar:nth-child(even){rotate:9deg}
-.gd-wing:first-child .avatar:first-child,.gd-wing:last-child .avatar:last-child{translate:0 10%}
-.gd-cast .medal{width:var(--size);height:var(--size);position:relative;display:grid;place-items:center;rotate:7deg;border:5px solid var(--ink);border-radius:50%;background:var(--gc);box-shadow:inset 0 0 0 6px #fff8,0 6px var(--ink)}
-.gd-cast .medal svg{width:74%;filter:drop-shadow(2px 0 white) drop-shadow(-2px 0 white) drop-shadow(0 2px white) drop-shadow(0 -3px white) drop-shadow(0 4px var(--ink))}
-.gd-cast .medal::before,.gd-cast .medal::after{content:"✦";position:absolute;top:-8%;left:-24%;font-size:calc(var(--size)*.35);color:var(--gold);text-shadow:0 3px var(--ink)}
-.gd-cast .medal::after{inset:auto -25% 0 auto;color:white}
 .gd-hero h1{font:900 min(5.2vw,8vh,78px)/1.08 var(--display);letter-spacing:-.05em;color:#fff5da;text-shadow:0 6px var(--ink);rotate:-2deg;margin:0;text-wrap:balance}
 .gd-hero h1.long{font-size:min(4vw,6.6vh,54px);rotate:-1deg}
 .gd-who{color:var(--muted);font:700 clamp(16px,1.9vh,20px) var(--body)}
@@ -218,7 +204,6 @@ header.top{flex-wrap:wrap;row-gap:10px}
 .gd-side .narr-setup{border:2px dashed var(--line);border-radius:18px;align-items:center;margin-bottom:12px}
 .gd-side .muted{margin:10px 0 0}
 .gd.dense{--space:14px;width:min(100%,1040px)}
-.dense .gd-cast{--size:min(10vh,9vw,100px)}
 .dense .gd-hero{gap:7px}
 .dense .gd-hero h1{font-size:min(3.6vw,5.6vh,56px);rotate:-1deg}
 .dense .gt-body{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -249,7 +234,6 @@ header.top{flex-wrap:wrap;row-gap:10px}
 }
 @media(max-height:740px){
   .gd.mafia-setup{--space:10px}
-  .mafia-setup .gd-cast{--size:9vh}
   .mafia-setup .narr-setup{padding:8px 14px;margin-bottom:8px}
 }
 @media(max-width:680px){
@@ -263,17 +247,6 @@ header.top{flex-wrap:wrap;row-gap:10px}
 /* Punktestand: Anzeigetafel am unteren Rand */
 .scores{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
 .sc{flex:1 1 190px;max-width:340px}
-/* Viele Spieler: kompaktere Kärtchen, damit die Namen lesbar bleiben */
-.scores:has(.sc:nth-child(7)){gap:8px;max-width:1320px}
-.scores:has(.sc:nth-child(7)):not(:has(.sc:nth-child(9))){max-width:1000px;--spalten:4}
-.scores:has(.sc:nth-child(9)):not(:has(.sc:nth-child(11))){max-width:1160px;--spalten:5}
-.scores:has(.sc:nth-child(7)) .sc{
-  flex:0 1 max(148px,calc((100% + 8px)/var(--spalten,6) - 8px));
-  padding:5px 10px;gap:8px
-}
-.scores:has(.sc:nth-child(7)) .sc .p{font-size:24px}
-.scores:has(.sc:nth-child(7)) .avatar.sc-av{width:26px;height:26px}
-.scores:has(.sc:nth-child(7)) .sc .n{font-size:15px}
 .sc{background:var(--ink);border-radius:var(--r-panel);padding:12px 16px;display:flex;align-items:center;gap:12px;min-width:0;border:2px solid transparent;transition:border-color .2s,transform .2s var(--press)}
 .sc .n{font-weight:800;color:var(--c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:18px}
 .sc .p{font:900 40px/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
@@ -365,10 +338,6 @@ header.top{flex-wrap:wrap;row-gap:10px}
 .bopt.truth .let{background:var(--ok)}
 .bopt .tag{align-self:flex-start;font:800 13px var(--display);color:var(--ink);background:var(--ok);padding:3px 8px;border-radius:7px}
 /* Wer bin ich: Hinweise */
-.hints{display:flex;flex-direction:column;gap:10px;width:100%;max-width:980px;text-align:left;margin:0;padding:0;list-style:none}
-.hints li{display:flex;gap:14px;align-items:baseline;background:var(--ink);border-radius:var(--r-ctl);padding:12px 16px;font:600 clamp(18px,1.8vw,28px)/1.3 var(--body);opacity:.7}
-.hints li b{font:900 clamp(16px,1.4vw,22px) var(--display);color:var(--gold);flex:none}
-.hints li.new{opacity:1;border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--ink))}
 /* Der Spion */
 .places{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;max-width:1200px}
 .places span{flex:1 1 190px;max-width:235px;background:var(--ink);border:2px solid var(--line);border-radius:var(--r-ctl);padding:9px 12px;font:700 clamp(15px,1.3vw,20px) var(--body);text-align:center}
@@ -387,7 +356,6 @@ header.top{flex-wrap:wrap;row-gap:10px}
 .stn-turn{font-size:clamp(44px,min(6.5vw,10vh),110px)}
 .stn-last{font-size:clamp(24px,2.8vw,44px);color:var(--muted)}
 .stn-last.ok{color:var(--ok)}
-.whocat{font:900 clamp(30px,4vw,60px)/1 var(--display);letter-spacing:-.03em;margin:0}
 @media (max-width:900px){ .slf-row{grid-template-columns:1fr} }
 @media (max-width:900px){ body{padding:14px 16px 20px} }
 
@@ -404,36 +372,10 @@ header.top{flex-wrap:wrap;row-gap:10px}
   .lob .crowd{width:100%}
 }
 
-/* Figur und Rundenzeile teilen sich die Mittelachse mit Frage, Zeit und Aktionen. */
-.rundenkopf{
-  --fanus:min(32vh,320px);display:flex;flex-direction:column;align-items:center;
-  max-width:100%;isolation:isolate;gap:clamp(6px,1vh,12px);
-}
-.rundenkopf .eyebrow{
-  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.32em;
-  padding:6px 18px;border-radius:20px;background:#491b4e;
-  border:1px solid #995178;box-shadow:0 4px #1d0923;color:#fbe2f9;
-  font-size:clamp(15px,1.3vw,21px);line-height:1.15;
-}
-.rundenkopf .eyebrow b{white-space:nowrap}
-.stage:has(.rundenkopf){gap:clamp(12px,2vh,24px)}
-.stage:has(.rundenkopf) > .bluff-auftrag{max-width:50ch}
-
-.stage:has(.rundenkopf) .huge{font-size:clamp(40px,min(6vw,9vh),94px)}
-.stage:has(.rundenkopf) .verdict{font-size:clamp(28px,3vw,52px);max-width:36ch}
-.stage:has(.rundenkopf) .hq{font-size:clamp(25px,min(3vw,4.8vh),50px)}
 .stage .bluff-frage{font:900 clamp(28px,min(3.35vw,5.25vh),58px)/1.14 var(--display);letter-spacing:-.03em;max-width:min(100%,32ch);margin:0;text-wrap:balance;overflow-wrap:anywhere}
 .stage .bluff-auftrag{font:700 clamp(20px,min(2vw,3.3vh),32px)/1.2 var(--body);color:var(--muted);margin:0;text-wrap:balance}
-.stage:has(.rundenkopf) .zeitbereich .clock{font-size:clamp(44px,8vh,84px)}
-.stage:has(.board,.board-wrap,.slf-table,.bopts,.stn-grid,.places,.hints) .rundenkopf{
-  --fanus:min(21vh,210px);
-}
-.stage:has(.board-wrap,.slf-table) .rundenkopf{--fanus:min(15vh,165px)}
-.stage:has(.bopt.truth:only-child):not(.kompakt) .rundenkopf{--fanus:min(27vh,270px)}
 /* Bei knapper Höhe zuerst Abstände und Schmuck reduzieren, dann erst Schrift skalieren. */
 .stage.kompakt{gap:9px}
-.stage.kompakt .rundenkopf{--fanus:min(16vh,175px);gap:5px}
-.stage.kompakt .zeitbereich .clock{font-size:clamp(36px,6vh,64px)}
 .stage.kompakt :is(.bopt,.stn-card,.hints li){padding-block:8px}
 @media(min-width:981px){
   .stage.kompakt .bopts:has(> :nth-child(7)){width:min(100%,1600px);gap:8px 12px}
@@ -441,27 +383,13 @@ header.top{flex-wrap:wrap;row-gap:10px}
   .stage.kompakt .bopts:has(> :nth-child(7)) .t{font-size:clamp(18px,1.35vw,22px)}
 }
 .stage.kompakt .chips .chip{padding-block:4px;font-size:15px}
-.rundenkopf .fanus-figur,.gd-cast .fanus-figur{position:relative;isolation:isolate}
-.rundenkopf .fanus-figur::after,.gd-cast .fanus-figur::after{
-  content:"";position:absolute;inset:-10% -30%;z-index:-1;
-  background:radial-gradient(ellipse,#ffac4029,transparent 68%);
-}
-.gd-cast .fanus-figur{--fanus:calc(var(--size)*1.25)}
-.gd-cast .fanus-figur .medal{
-  position:absolute;right:-4%;bottom:0;width:38%;height:38%;border-width:3px;
-  box-shadow:inset 0 0 0 3px #fff8,0 3px var(--ink)
-}
-.gd-cast .fanus-figur .medal::before,.gd-cast .fanus-figur .medal::after{display:none}
-.stage .fanus-sieg{--fanus:min(30vw,30vh,320px);flex-direction:column;gap:10px;font-size:clamp(36px,min(5vw,7.5vh),84px);line-height:1.08}
-.vorstart{border:0;background:transparent;color:var(--paper);text-align:center;padding:12px}
-.vorstart::backdrop{background:radial-gradient(ellipse at center,var(--bg-hi),var(--bg) 75%)}
-.vorstart .paar{display:flex;align-items:center;justify-content:center;gap:4vw;--fanus:min(35vw,52vh,440px)}
-.vorstart h2{margin:0;font:900 min(4vw,6vh)/1.2 var(--display)}
-.vorstart strong{display:block;color:var(--gold);font:900 min(19vw,30vh)/1 var(--display);text-shadow:0 8px #ad4156}
+.stage .huge.sieger{font-size:clamp(36px,min(5vw,7.5vh),84px);line-height:1.08}
 </style>
+<link rel="stylesheet" href="/sterne.css">
 </head>
 <body>
-<header class="top">
+<button id="menue" aria-controls="werkzeuge" aria-expanded="false" aria-label="Raum und Spielsteuerung" title="Raum und Spielsteuerung">•••</button>
+<header class="top" id="werkzeuge">
   <img class="logo" src="/img/logo.png?v=3" alt="Spieleabend">
   <div class="code" id="code">····</div>
   <div class="miniqr" id="miniqr" hidden></div>
@@ -560,10 +488,6 @@ function renderSlf(st){
     const cats = el("div", "slf-cats"); V.cats.forEach(c => cats.appendChild(el("span", "slf-cat", c))); top.appendChild(cats);
     st.appendChild(top);
     st.append(countdown(V.endAt), timebar(V.endAt, 120));
-    const pr = el("div", "chips");
-    V.prog.forEach((p, i) => { const c = withAv(el("span", "chip" + (p.ok === V.cats.length ? " done" : "") + (p.online ? "" : " off"), p.name + " " + p.ok + "/" + V.cats.length), p);
-      c.style.setProperty("--c", PC[i % PC.length]); pr.appendChild(c); });
-    st.appendChild(pr);
     st.appendChild(el("p", "muted", "Wer als Erstes alle " + V.cats.length + " Kategorien richtig hat, stoppt die Runde für alle." + (V.ai && V.ai.enabled && V.ai.on ? " Die KI prüft jede Antwort." : "")));
     const b = el("button", "btn", "Runde jetzt stoppen"); b.onclick = () => host("slfStop"); st.appendChild(b);
     return;
@@ -603,6 +527,13 @@ function updateSeen(d){
 
 /* ---------- Render ---------- */
 // Nur Unterschiede übernehmen, damit Klicks und Eingaben bei häufigen Updates nicht verloren gehen
+function menue(offen){
+  $("menue").setAttribute("aria-expanded",offen);
+  document.body.classList.toggle("offen",offen);
+}
+$("menue").onclick = () => menue(!document.body.classList.contains("offen"));
+document.addEventListener("pointerdown", e => { if (!e.target.closest("#werkzeuge,#menue")) menue(false); });
+document.addEventListener("keydown", e => { if (e.key==="Escape" && document.body.classList.contains("offen")){ menue(false); e.stopImmediatePropagation(); } });
 function render(){
   $("code").textContent = V.code;
   const inGame = !!V.game;
@@ -610,43 +541,101 @@ function render(){
     if (inGame){ const d = el("div", "q"); d.appendChild(qrImg(joinUrl(), 3)); mq.append(d, el("span", null, "Später dazukommen? Scannen.")); } });
   patchInto($("topBtns"), tb => renderTop(tb, inGame));
   const live = $("stage"), pk = [V.game, V.phase, V.round, V.cur && [V.cur.q, V.cur.ci, V.cur.lv].join("/"), V.explainer, V.turn, V.hint].join("|");
+  const aktionen = el("div","aktionen");
   patchInto(live, st => {
     st.className = "stage";
     renderStage(st, inGame);
-    const bar = st.querySelector(":scope > .clock + .bar");
-    if (bar){
-      const zeit = el("div", "zeitbereich"), uhr = bar.previousElementSibling;
-      st.insertBefore(zeit, uhr);
-      zeit.append(uhr, bar);
-    }
-    const pose = fanusReaktion(V, null, V.game === "mafia" ? mafiaFreigabe() : 9);
-    if (pose){
-      const kopf = el("div","rundenkopf");
-      kopf.appendChild(fanusFigur(pose, st.querySelector(".zeitbereich .clock,.dh-clock .clock")));
-      if (st.firstElementChild?.matches(".eyebrow")) kopf.appendChild(st.firstElementChild);
-      st.prepend(kopf);
-    }
+    if (inGame || openGame) sternenbuehne(st, aktionen);
   });
+  document.body.classList.toggle("show", !!(inGame || openGame));
+  if (!document.body.classList.contains("show") || (pk !== lastPhase && V.phase === "end")) menue(false);
   if (pk !== lastPhase){ lastPhase = pk; live.classList.remove("enter"); void live.offsetWidth; live.classList.add("enter"); clearTimeout(render.t); render.t = setTimeout(() => live.classList.remove("enter"), 700); }
-  patchInto($("scores"), renderScores);
+  patchInto($("scores"), foot => {
+    const liste = el("div","rang");
+    if (inGame) renderScores(liste);
+    else if (openGame) for (const p of lobbyPlayers()){
+      const sc = el("div","sc");
+      sc.append(avatarEl(p.av,"sc-av"),el("span","n",p.name));
+      liste.append(sc);
+    }
+    if (liste.childElementCount) foot.append(liste);
+    if (aktionen.childElementCount) foot.append(aktionen);
+  });
   mountCanvas("board-wrap", board);
   fitStage();
   narrate();
 }
-// Der Fernseher scrollt nicht: Passt die Bühne nicht ganz ins Bild (viele Spieler, kleiner Laptop), wird sie verkleinert.
+// Die Bühne behält ihre Achse. Nur der Platz über der Tafel gehört der Figur.
+function sternenbuehne(st, aktionen){
+  const key = V.game || openGame, setup = !V.game;
+  st.className = "stage stern";
+  const tafel = el("div", "tafel"), inhalt = el("div", "inhalt");
+  inhalt.append(...st.childNodes);
+  tafel.append(inhalt);
+  const links = el("div","spielname"), titel = el("div");
+  const namen = {sch:"Schätz-Duell",leo:"Leopardy",act:"Teamduell",slf:"Stadt-Land-Fluss",bluff:"Bluff-Runde",who:"Wer bin ich?",spy:"Der Spion",mafia:"Mafia",stn:"Stirnraten"};
+  const name = namen[key];
+  titel.append(el("strong",null,setup ? "Spieleabend" : name));
+  const info = inhalt.querySelector(":scope > .eyebrow, .gd-who");
+  if (info){
+    if (info.firstChild?.nodeType === 3) info.firstChild.data = info.firstChild.data.replace(name + " · ","").replace(name + ", ","");
+    if (info.textContent === name) info.remove();
+    else titel.append(info);
+  }
+  if (V.phase === "end") titel.append(el("p","eyebrow","Endstand"));
+  links.style.setProperty("--gc",GAME_MEDALS[key].color);
+  links.append(gameMedal(key), titel);
+  const uhr = inhalt.querySelector(":scope > .clock, .dh-clock .clock");
+  const balken = uhr?.nextElementSibling?.matches(".bar") ? uhr.nextElementSibling : null;
+  const pose = V.phase === "end" ? "sieg" : fanusReaktion(V, setup ? key : null, key === "mafia" ? mafiaFreigabe() : 9);
+  const kopf = el("div","rundenkopf");
+  kopf.append(fanusFigur(pose, balken ? uhr : null));
+  st.append(links, kopf, tafel);
+  if (uhr){
+    const zeit = el("div","spielzeit");
+    if (balken) zeit.append(balken);
+    zeit.append(uhr);
+    st.append(zeit);
+  }
+  const punkte = inhalt.querySelector(".punktestern");
+  if (punkte) tafel.append(punkte);
+  // Knöpfe mit ihren bestehenden Aktionen verschieben. Interaktive Felder bleiben in der Tafel.
+  for (const e of inhalt.querySelectorAll(":scope > button,:scope > .ctrl,:scope > .row,.gd-go")) aktionen.append(e);
+  if (inhalt.querySelector(".board,.board-wrap,.slf-table,.bopts,.stn-grid,.places,.glist,.podium,.dense,.slf-top")) st.classList.add("breit");
+}
+
 function fitStage(){
-  const st = $("stage"); st.style.zoom = "";
-  st.classList.remove("kompakt");
-  const gd = st.querySelector(".gd");
-  const avail = innerHeight - (document.body.getBoundingClientRect().height - st.getBoundingClientRect().height);
-  if (gd){
-    gd.style.setProperty("--platz", Math.max(360, Math.floor(avail)) + "px");
+  const st = $("stage");
+  if (!st.classList.contains("stern")){
+    // Vor allem auf kleinen Laptops kann die Lobby mit vielen Personen zu hoch sein.
+    st.style.zoom = "";
+    const platz = innerHeight - document.body.offsetHeight + st.offsetHeight;
+    for (let i=0, z=1; i<4; i++){
+      const h = st.getBoundingClientRect().height;
+      if (h <= platz + .4 || z <= .5) break;
+      z = Math.max(.5, Math.floor(z * (platz - 1) / h * 1000) / 1000);
+      st.style.zoom = z;
+    }
     return;
   }
-  if (st.querySelector(".rundenkopf") && st.getBoundingClientRect().height > avail + 1) st.classList.add("kompakt");
-  // Breitenabhängiger Inhalt (Spielbrett) wird beim Verkleinern höher, darum ein paar Mal nachmessen
-  for (let i = 0, z = 1; i < 4; i++){ const h = st.getBoundingClientRect().height; if (h <= avail + .4 || z <= .5) break;
-    z = Math.max(.5, Math.floor(z * (avail - 1) / h * 1000) / 1000); st.style.zoom = z; }
+  st.style.zoom = "";
+  const tafel = st.querySelector(".tafel"), inhalt = st.querySelector(".inhalt");
+  const kopf = st.querySelector(".rundenkopf"), links = st.querySelector(".spielname");
+  st.classList.remove("kompakt");
+  inhalt.style.zoom = "";
+  const rand = Math.max(12, innerWidth * .013);
+  const frei = st.clientHeight - rand * 2;
+  const min = Math.max(links.offsetTop + links.offsetHeight, innerHeight * .18);
+  if (tafel.offsetHeight + min > frei) st.classList.add("kompakt");
+  // Nur bei sehr vollen Tafeln nach den Abständen den Inhalt einpassen.
+  for (let i=0, z=1; i<5 && tafel.offsetHeight + min > frei; i++){
+    const h = inhalt.getBoundingClientRect().height;
+    const platz = frei - min - (tafel.offsetHeight - h);
+    z = Math.max(.25, Math.floor(z * platz / Math.max(1,h) * 1000)/1000);
+    inhalt.style.zoom = z;
+  }
+  const hoehe = Math.min(frei - tafel.offsetHeight, innerWidth * .213, innerHeight * .38);
+  kopf.style.setProperty("--platz", Math.max(0,hoehe) + "px");
 }
 addEventListener("resize", () => V && fitStage());
 document.fonts && document.fonts.ready.then(() => V && fitStage());
@@ -690,22 +679,36 @@ function renderStage(st, inGame){
   else if (V.game === "stn") renderStirn(st);
 }
 
+// Den Fortschritt direkt beim Namen zeigen, damit auf der Tafel Platz für die Frage bleibt.
+function spielstatus(p){
+  const {game,phase} = V;
+  if (game === "who"){
+    if (p.solved) return "+" + p.pts + (phase === "hints" ? " Punkte" : " beim " + p.at + ". Hinweis");
+    if (phase !== "hints") return p.guesses.length ? "Nicht erraten" : "Kein Tipp";
+    return !p.online ? "Offline" : p.locked ? "Daneben" : "Überlegt …";
+  }
+  if (game === "sch" && phase === "guess") return p.submitted ? "✓ Abgegeben" : "Schätzt …";
+  if (game === "slf" && phase === "write") return p.ok + "/" + V.cats.length + (p.online ? "" : " · offline");
+  if (game === "stn" && phase === "write") return p.wrote ? "✓ Person bereit" : "Person fehlt";
+  if (game === "bluff" && phase === "write") return p.wrote ? "✓ Fertig" : "Schreibt …";
+  if (game === "spy" && phase === "talk") return p.ready ? "Will abstimmen" : "";
+  if ((game === "bluff" || game === "spy") && phase === "vote") return p.voted ? "✓ Abgestimmt" : "Wählt …";
+  return "";
+}
+
 function renderScores(s){
   if (!V.game || V.phase === "end") return;
-  if (V.game === "bluff" || V.game === "who" || V.game === "spy" || V.game === "mafia" || V.game === "stn"){
-    const list = V.prog.map((p, i) => ({ ...p, c:PC[i % PC.length], score:V.scores[p.id] || 0 })).sort((a, b) => b.score - a.score);
-    list.forEach((p, i) => { const d = el("div", "sc"); d.style.setProperty("--c", p.c); d.append(...avs(p, "sc-av"), el("span", "n", (i + 1) + ". " + p.name), el("span", "p", p.score)); s.appendChild(d); });
-    return;
-  }
-  if (V.game === "slf"){
-    const list = V.prog.map((p, i) => ({ ...p, c:PC[i % PC.length], score:(V.scores[p.id] || 0) + (V.roundPts ? V.roundPts[p.id] || 0 : 0) })).sort((a, b) => b.score - a.score);
-    list.forEach((p, i) => { const d = el("div", "sc"); d.style.setProperty("--c", p.c); d.append(...avs(p, "sc-av"), el("span", "n", (i + 1) + ". " + p.name), el("span", "p", p.score)); s.appendChild(d); });
-    return;
-  }
-  if (V.game === "sch" && V.mode === "solo"){
-    const list = V.guesses.map(p => ({ ...p, score:V.scores[p.id] || 0 })).sort((a,b) => b.score - a.score);
-    list.forEach((p, i) => { const d = el("div", "sc"); d.style.setProperty("--c", PC[V.guesses.findIndex(x => x.id === p.id) % PC.length]);
-      d.append(...avs(p, "sc-av"), el("span", "n", (i+1) + ". " + p.name), el("span", "p", p.score)); s.appendChild(d); });
+  if (isSolo(V) || V.game === "stn"){
+    const spieler = V.game === "sch" ? V.guesses : V.prog;
+    const list = spieler.map(p => ({...p, score:(V.scores[p.id] || 0) + (V.game === "slf" ? V.roundPts?.[p.id] || 0 : 0)}));
+    list.sort((a,b) => b.score - a.score);
+    for (const p of list){
+      const sc = el("div","sc"), name = el("span","n",p.name), status = spielstatus(p);
+      if (status) name.append(el("small",p.solved || status.startsWith("✓") ? "treffer" : "",status));
+      sc.title = [p.name,status,p.score + " Punkte"].filter(Boolean).join(" · ");
+      sc.append(...avs(p,"sc-av"),name,el("span","p",p.score));
+      s.append(sc);
+    }
     return;
   }
   V.teams.forEach((t, i) => {
@@ -1001,12 +1004,12 @@ function showGameRules(title,text){
 function vorstart(g){
   if (document.querySelector(".vorstart") || V.game) return;
   if (!gamePlayable(g.key)) return g.start(); // Server meldet die fehlenden Personen.
-  const dialog = el("dialog","vorstart"), paar = el("div","paar"), text = el("div");
+  const dialog = el("dialog","vorstart"), kopf = el("div","rundenkopf"), text = el("div","tafel");
   const zahl = el("strong",null,"3"), abbrechen = el("button","btn","Abbrechen");
   dialog.setAttribute("aria-label",g.title+" startet in drei Sekunden");
   text.append(el("p","eyebrow",g.title), el("h2",null,"Los geht’s in"), zahl);
-  paar.append(text,el("span","fanus-start"));
-  dialog.append(paar,abbrechen);
+  kopf.append(fanusFigur("start"));
+  dialog.append(kopf,text,abbrechen);
   document.body.appendChild(dialog);
   dialog.showModal();
   const ende = performance.now() + 3000;
@@ -1033,19 +1036,9 @@ function vorstart(g){
 function renderGamePage(st, g){
   const d = el("div","gd");
   d.style.setProperty("--gc",GAME_MEDALS[g.key].color);
-  const hero = el("div","gd-hero"), cast = el("div","gd-cast");
-  const all = lobbyPlayers(), half = Math.ceil(all.length/2);
-  function wing(players){
-    const row = el("div","gd-wing");
-    row.style.setProperty("--cap", (35/Math.max(1,half)-1)+"vw");
-    players.forEach(p=>{ const a=avatarEl(p.av); a.title=p.name; row.appendChild(a); });
-    return row;
-  }
-  const figur = fanusFigur(fanusReaktion(V,g.key));
-  figur.appendChild(gameMedal(g.key));
-  cast.append(wing(all.slice(0,half)),figur,wing(all.slice(half)));
+  const hero = el("div","gd-hero"), all = lobbyPlayers();
   const count = all.length ? all.length + (all.length===1 ? " Person dabei" : " Personen dabei") : "Noch niemand da";
-  hero.append(cast, el("h1",g.title.length>18?"long":"",g.title), el("div","gd-who",count+" · "+g.need));
+  hero.append(el("h1",g.title.length>18?"long":"",g.title), el("div","gd-who",count+" · "+g.need));
   const side = el("div","gd-side");
   if (g.locked) side.appendChild(g.locked);
   const box = el("div", "gt-body"); g.settings(box); side.appendChild(box);
@@ -1095,11 +1088,13 @@ function renderSch(st){
   st.appendChild(el("p", "hq", Q.text));
   if (V.phase === "guess"){
     if (V.endAt) st.append(countdown(V.endAt), timebar(V.endAt, V.time));
-    const chips = el("div", "chips");
-    V.guesses.forEach(p => { const c = withAv(el("span", "chip " + (p.submitted ? "done" : ""), p.name + (p.submitted ? " ✓" : " …")), p); c.style.setProperty("--c", schColor(p)); chips.appendChild(c); });
-    st.appendChild(chips);
+    if (V.mode === "team"){
+      const chips = el("div", "chips");
+      V.guesses.forEach(p => { const c = withAv(el("span", "chip " + (p.submitted ? "done" : ""), p.name + (p.submitted ? " ✓" : " …")), p); c.style.setProperty("--c", schColor(p)); chips.appendChild(c); });
+      st.appendChild(chips);
+    }
     const n = V.guesses.filter(p => !p.submitted).length;
-    const b = el("button", "btn", n ? "Jetzt auflösen (" + n + " fehlen)" : "Auflösen"); b.onclick = () => host("reveal");
+    const b = el("button", "btn", n ? "Jetzt auflösen (" + n + (n===1 ? " fehlt)" : " fehlen)") : "Auflösen"); b.onclick = () => host("reveal");
     st.appendChild(b);
     return;
   }
@@ -1245,13 +1240,9 @@ function renderAct(st){
 function renderBluff(st){
   const ey = el("p", "eyebrow"); ey.append((V.cat ? V.cat + " · " : "") + "Bluff-Runde · Frage "); ey.appendChild(el("b", null, (V.round + 1) + " / " + V.total)); st.appendChild(ey);
   st.appendChild(el("p", "bluff-frage", V.q));
-  const pc = id => PC[V.prog.findIndex(p => p.id === id) % PC.length];
   if (V.phase === "write"){
     st.appendChild(el("p", "bluff-auftrag", "Denkt euch eine glaubwürdige falsche Antwort aus!"));
     st.append(countdown(V.endAt), timebar(V.endAt, 75));
-    const ch = el("div", "chips");
-    V.prog.forEach(p => { const c = withAv(el("span", "chip" + (p.wrote ? " done" : "") + (p.online ? "" : " off"), p.name + (p.wrote ? " ✓" : " schreibt …")), p); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
-    st.appendChild(ch);
     const n = V.prog.filter(p => p.wrote).length;
     const b = el("button", "btn", "Jetzt abstimmen (" + n + (n === 1 ? " Lüge)" : " Lügen)")); b.onclick = () => host("reveal"); st.appendChild(b);
     return;
@@ -1267,9 +1258,6 @@ function renderBluff(st){
     });
     st.appendChild(g);
     st.append(countdown(V.endAt), timebar(V.endAt, 45));
-    const ch = el("div", "chips");
-    V.prog.forEach(p => { const c = withAv(el("span", "chip" + (p.voted ? " done" : "") + (p.online ? "" : " off"), p.name + (p.voted ? " ✓" : " …")), p); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
-    st.appendChild(ch);
     const b = el("button", "btn", "Auflösen"); b.onclick = () => host("reveal"); st.appendChild(b);
     return;
   }
@@ -1295,34 +1283,35 @@ function renderBluff(st){
 
 /* ---------- Wer bin ich? ---------- */
 function renderWho(st){
-  const ey = el("p", "eyebrow"); ey.append("Wer bin ich? · Rätsel "); ey.appendChild(el("b", null, (V.round + 1) + " / " + V.total)); st.appendChild(ey);
-  const pc = id => PC[V.prog.findIndex(p => p.id === id) % PC.length];
-  if (V.phase === "hints") st.appendChild(el("p", "whocat", "Ich bin " + (WHO_CAT[V.cat] || "…")));
-  else { const a = el("p", "ans", V.answer); a.appendChild(el("small", null, WHO_CAT[V.cat] ? "war " + WHO_CAT[V.cat] : "")); st.appendChild(a); }
-  const ol = el("ol", "hints");
-  V.hints.forEach((h, i) => { const li = el("li", V.phase === "hints" && i === V.hints.length - 1 ? "new" : ""); li.append(el("b", null, (i + 1) + "."), h); ol.appendChild(li); });
-  st.appendChild(ol);
-  if (V.phase === "hints"){
-    st.appendChild(el("p", "verdict tally", "Jetzt erraten: " + V.pts + (V.pts === 1 ? " Punkt" : " Punkte")));
+  st.append(el("p", "eyebrow", "Rätsel " + (V.round + 1) + " von " + V.total));
+  const aktiv = V.phase === "hints", kategorie = WHO_CAT[V.cat] || "…";
+  const label = aktiv ? "Hinweis " + (V.hint + 1) + " von 5 · " + kategorie : "Die Lösung · " + kategorie;
+  st.append(el("p","tafel-titel",label));
+  const text = aktiv ? V.hints[V.hints.length-1] : V.answer;
+  st.append(el("p", "raetsel" + (text.length > 25 ? " lang" : ""), text));
+  const alt = aktiv ? V.hints.slice(0,-1) : V.hints;
+  if (alt.length){
+    const ol = el("ol", "hints");
+    alt.forEach((h,i) => { const li = el("li"); li.append(el("b",null,i+1), h); ol.append(li); });
+    st.append(ol);
+  }
+  if (aktiv){
+    const stern = el("div","punktestern");
+    stern.append(el("strong",null,V.pts), V.pts === 1 ? "Punkt" : "Punkte");
+    st.append(stern);
     if (V.endAt) st.append(countdown(V.endAt), timebar(V.endAt, V.tempo));
-    const ch = el("div", "chips");
-    V.prog.forEach(p => { const c = withAv(el("span", "chip" + (p.solved ? " done" : "") + (p.online ? "" : " off"), p.name + (p.solved ? " ✓ +" + p.pts : p.locked ? " ✗" : " …")), p); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
-    st.appendChild(ch);
     const ct = el("div", "ctrl");
-    if (V.hint < 4){ const nx = el("button", V.tempo ? "btn" : "big", "Nächster Hinweis"); nx.onclick = () => host("next"); ct.appendChild(nx); }
-    const rv = el("button", "btn", "Auflösen"); rv.onclick = () => host("reveal"); ct.appendChild(rv);
-    st.appendChild(ct);
+    const rv = el("button", V.hint < 4 ? "btn" : "big", "Auflösen"); rv.onclick = () => host("reveal"); ct.append(rv);
+    if (V.hint < 4){ const nx = el("button", "big", "Nächster Hinweis →"); nx.onclick = () => host("next"); ct.append(nx); }
+    st.append(ct);
     return;
   }
-  const list = el("div", "slf-cells"); list.style.justifyContent = "center";
-  V.prog.slice().sort((a, b) => b.pts - a.pts).forEach(p => {
-    const c = el("span", "slf-ans " + (p.solved ? "ok" : p.guesses.length ? "bad" : "empty")); c.style.setProperty("--c", pc(p.id));
-    c.append(...avs(p), el("b", null, p.name + ": "), p.solved ? "beim " + p.at + ". Hinweis" : p.guesses.length ? "nicht erraten" : "kein Tipp", el("span", "pts", p.solved ? " +" + p.pts : ""));
-    const wrong = p.guesses.filter(x => x.ok === false).map(x => x.text);
-    if (wrong.length) c.appendChild(el("small", null, "Tipps: " + wrong.join(", ")));
-    list.appendChild(c);
-  });
-  st.appendChild(list);
+  const fehler = V.prog.filter(p=>p.guesses.some(x=>x.ok===false));
+  if (fehler.length){
+    const list = el("div", "chips");
+    for (const p of fehler) list.append(el("span","chip",p.name + ": " + p.guesses.filter(x=>x.ok===false).map(x=>x.text).join(", ")));
+    st.append(list);
+  }
   if (V.comment) st.appendChild(aiLine(V.comment));
   const n = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächstes Rätsel"); n.onclick = () => host("next"); st.appendChild(n);
 }
@@ -1347,9 +1336,6 @@ function renderStirn(st){
   if (V.phase === "write"){
     st.appendChild(el("p", "huge", "Denkt euch Personen aus!"));
     st.appendChild(el("p", "hq", "Jeder sieht am Handy einen Namen und denkt sich für diese Person jemanden aus. Nicht spicken!"));
-    const ch = el("div", "chips");
-    V.prog.forEach(p => { const c = withAv(el("span", "chip" + (p.wrote ? " done" : "") + (p.online ? "" : " off"), "für " + p.name + (p.wrote ? " ✓" : " …")), p); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
-    st.appendChild(ch);
     const n = el("button", "btn", "Fehlende zufällig füllen und los"); n.onclick = () => host("reveal"); st.appendChild(n);
     return;
   }
@@ -1384,9 +1370,6 @@ function renderSpy(st){
     st.appendChild(el("p", "muted", "Einer dieser Orte ist es:"));
     st.appendChild(places());
     const want = V.prog.filter(p => p.ready).length, on = V.prog.filter(p => p.online).length;
-    const ch = el("div", "chips");
-    V.prog.forEach(p => { const c = withAv(el("span", "chip" + (p.ready ? " done" : "") + (p.online ? "" : " off"), p.name + (p.ready ? " will abstimmen" : "")), p); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
-    st.appendChild(ch);
     st.appendChild(el("p", "muted", "Wer einen Verdacht hat, tippt am Handy auf „Abstimmen!“. Ab " + (Math.floor(on / 2) + 1) + " Stimmen geht es los (bisher " + want + ")."));
     const n = el("button", "btn", "Jetzt abstimmen"); n.onclick = () => host("reveal"); st.appendChild(n);
     return;
@@ -1395,9 +1378,6 @@ function renderSpy(st){
     st.appendChild(el("p", "huge", "Abstimmung!"));
     st.appendChild(el("p", "verdict", "Wer ist der Spion? Tippt am Handy auf euren Verdacht."));
     st.append(countdown(V.endAt), timebar(V.endAt, 60));
-    const ch = el("div", "chips");
-    V.prog.forEach(p => { const c = withAv(el("span", "chip" + (p.voted ? " done" : "") + (p.online ? "" : " off"), p.name + (p.voted ? " ✓" : " …")), p); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
-    st.appendChild(ch);
     const n = el("button", "btn", "Auswerten"); n.onclick = () => host("reveal"); st.appendChild(n);
     return;
   }
@@ -2120,7 +2100,7 @@ function renderEnd(st){
   const r = V.ranking || [];
   st.appendChild(el("p", "eyebrow", "Spielende"));
   const top = r.filter(x => x.score === r[0]?.score);
-  st.appendChild(el("p", "huge mit-fanus fanus-sieg", top.length > 1 ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
+  st.appendChild(el("p", "huge sieger", top.length > 1 ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
   const p = el("div", "podium");
   r.forEach((x, i) => { const d = el("div"); d.style.setProperty("--c", isSolo(V) ? PC[i % PC.length] : TC(x.team));
     d.append(isSolo(V) ? withAv(el("span", null, (i+1) + ". " + x.name), x, "pod-av") : el("span", null, (i+1) + ". " + x.name), el("span", "num", x.score + " P")); p.appendChild(d); });

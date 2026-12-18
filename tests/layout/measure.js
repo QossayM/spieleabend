@@ -42,7 +42,7 @@ async function tab(url, w, h, mobile){
   const stage = document.querySelector("#stage");
   if (stage){
     if (de.scrollHeight > innerHeight) bad.push("Seitenhöhe");
-    for (const e of document.querySelectorAll(".rundenkopf,.zeitbereich,.bopt.truth:only-child,.bluff-frage")){
+    for (const e of document.querySelectorAll(".rundenkopf,.tafel,.bopt.truth:only-child,.bluff-frage")){
       const r = e.getBoundingClientRect();
       if (Math.abs(r.left + r.width/2 - W/2) > 2) bad.push("Mitte:" + e.className);
       if (e.matches(".bopt") && r.width > 500) bad.push("Einzelantwort zu breit");
@@ -57,17 +57,38 @@ async function tab(url, w, h, mobile){
           karte.top < figur.top + figur.height * .14 || karte.bottom > figur.top + figur.height * .52)
         bad.push("QR außerhalb der Stirnkarte");
       const code = lobby.querySelector(".codebig text"), feld = code.getBoundingClientRect();
+      // Der SVG-Zeilenkasten enthält auch den Leerraum über und unter den Buchstaben.
+      // Für die Höhe zählt die tatsächliche Schrift auf dem Sockel.
+      const font = getComputedStyle(code), matrix = code.getScreenCTM();
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.font = font.fontWeight + " 100px " + font.fontFamily;
+      const text = ctx.measureText(code.textContent), faktor = parseFloat(font.fontSize) * matrix.d / 100;
+      const basis = code.getStartPositionOfChar(0).matrixTransform(matrix).y;
+      const oben = basis - text.actualBoundingBoxAscent * faktor, unten = basis + text.actualBoundingBoxDescent * faktor;
       if (code.textContent !== V.code || code.textContent.length !== 4 || !feld.width ||
           feld.left < figur.left + figur.width * .25 || feld.right > figur.left + figur.width * .73 ||
-          feld.top < figur.top + figur.height * .81 || feld.bottom > figur.top + figur.height * .96)
+          oben < figur.top + figur.height * .81 || unten > figur.top + figur.height * .96)
         bad.push("Raumcode außerhalb des Sockels");
       const qr = lobby.querySelector(".q img"), r = qr.getBoundingClientRect();
       if (!qr.naturalWidth || !r.width || r.width !== r.height ||
           [r.left+1,r.right-1].some(x => [r.top+1,r.bottom-1].some(y => document.elementFromPoint(x,y) !== qr)))
         bad.push("QR-Code verdeckt oder verzerrt");
     }
-    const kopf = stage.querySelector(".rundenkopf");
-    if (kopf?.children.length > 1 && kopf.firstElementChild.getBoundingClientRect().bottom > kopf.lastElementChild.getBoundingClientRect().top) bad.push("Fanus überlappt");
+    if (!lobby && (V.game || openGame)){
+      const rect = sel => document.querySelector(sel)?.getBoundingClientRect();
+      const figur = rect(".rundenkopf .fanus-figur"), tafel = rect(".tafel"), name = rect(".spielname");
+      if (!figur || !tafel || !name) bad.push("Bühne fehlt");
+      else {
+        if (figur.top < -1 || figur.bottom < tafel.top || figur.left < name.right - 1) bad.push("Fanūs");
+        if (name.bottom > tafel.top || tafel.bottom > rect("#scores").top + 1) bad.push("Tafel");
+        const zeit = rect(".spielzeit"), stern = rect(".punktestern");
+        if (zeit && (zeit.right > rect("#menue").left || zeit.bottom > (stern || tafel).top)) bad.push("Uhr");
+        for (const e of stage.querySelectorAll(".inhalt > *")){
+          const r=e.getBoundingClientRect();
+          if (r.width && (r.left < tafel.left || r.right > tafel.right || r.bottom > tafel.bottom || r.top < tafel.top)) bad.push("Außerhalb:" + e.className);
+        }
+      }
+    }
   }
   return de.scrollHeight + "/" + innerHeight + " scrollY=" + scrollY + (bad.length ? " " + [...new Set(bad)].slice(0, 6).join(",") : ""); })()`;
   async function measure(x){
@@ -78,7 +99,13 @@ async function tab(url, w, h, mobile){
   const all = async name => { for (const [x, n] of hs){ console.log(name.padEnd(18), n.padEnd(4), await measure(x)); } };
   await all("01-lobby-leer");
   const names = ["Maximilian-Alexander","Bot Ali","Bot Bea","Bot Cem","Bot Lena","Bot Murat","Bot Jonas","Bot Elif","Bot Tim"];
-  for (let i = 0; i < names.length; i++) await fetch(B + "/api/join", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ room:code, name:names[i] }) });
+  const tokens = new Map();
+  const post = async (path, data) => {
+    const r = await fetch(B + "/api/" + path, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ room:code, ...data }) });
+    if (!r.ok) throw Error(path + " fehlgeschlagen: " + r.status);
+    return r.json();
+  };
+  for (const name of names) tokens.set(name, (await post("join", {name})).token);
   // Zweiter Hostname für Handys wegen Chromes Limit von sechs SSE-Verbindungen pro Origin.
   const mobileBase = "http://127.0.0.1:" + SP;
   const phones = [[390,844,"390"],[360,640,"360"],[320,640,"320"]];
@@ -133,6 +160,19 @@ async function tab(url, w, h, mobile){
     else if (g !== "mafia"){ await next(); await shotAll("10-" + g + "-b"); await next(); await shotAll("10-" + g + "-c"); }
     await lobby();
   }
+  // Die Zeichenfläche entsteht erst nach der Wahl am Handy.
+  await start("act", {modes:["draw"], all:"aus"});
+  await sleep(600);
+  const team = await h.ev("V.teams[V.turn].members.map(p => p.name)");
+  const token = tokens.get(team.find(name => tokens.has(name)));
+  if (!token) throw Error("Keine Testperson im aktiven Team");
+  for (const action of ["claim","diff","go"]) await post("act", {token, do:action, level:2});
+  await shotAll("10-act-zeichnen");
+  for (const [x,n] of hs){
+    if (!await x.ev('!!document.querySelector(".spielzeit .clock") && document.querySelector(".board-canvas")?.getBoundingClientRect().width > innerWidth * .25'))
+      throw Error("Zeichenfläche oder Uhr fehlt: " + n);
+  }
+  await lobby();
   for (const [x, n] of hs) console.log("Fehler Host " + n + ":", x.errs.length ? x.errs : "keine");
   for (const [p, n] of ps) console.log("Fehler Handy " + n + ":", p.errs.length ? p.errs : "keine");
   done(failed || [...hs,...ps].some(([x]) => x.errs.length) ? 1 : 0);

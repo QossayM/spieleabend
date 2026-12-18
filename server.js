@@ -1458,7 +1458,7 @@ function body(req){
     req.on("end", () => { try { res(JSON.parse(s || "{}")); } catch { res({}); } }); });
 }
 function json(res, code, obj){ res.writeHead(code, { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store" }); res.end(JSON.stringify(obj)); }
-const FILES = { "/":"player.html", "/host":"host.html", "/style.css":"style.css", "/common.js":"common.js", "/qrcode.js":"qrcode.js", "/avatars.js":"avatars.js" };
+const FILES = { "/":"player.html", "/host":"host.html", "/style.css":"style.css", "/sterne.css":"sterne.css", "/common.js":"common.js", "/qrcode.js":"qrcode.js", "/avatars.js":"avatars.js" };
 const TYPES = { ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"text/javascript; charset=utf-8" };
 // Hintergrundmusik für den Host-Bildschirm: mit Range-Anfragen, damit der Browser streamen und loopen kann
 const MUSIC = path.join(ROOT, "public", "music.mp3");
@@ -1492,7 +1492,7 @@ const server = http.createServer(async (req, res) => {
   const sd = req.method === "GET" && /^\/(pocket|pack|img)\/([\w.-]+)$/.exec(url.pathname);
   if (sd){
     const f = path.join(ROOT, "public", sd[1], sd[2]), ext = path.extname(f);
-    const type = { ".js":"text/javascript; charset=utf-8", ".json":"application/json; charset=utf-8", ".f32":"application/octet-stream", ".mp3":"audio/mpeg", ".png":"image/png" }[ext];
+    const type = { ".js":"text/javascript; charset=utf-8", ".json":"application/json; charset=utf-8", ".f32":"application/octet-stream", ".mp3":"audio/mpeg", ".png":"image/png", ".svg":"image/svg+xml" }[ext];
     return fs.stat(f, (err, s) => {
       if (err || !s.isFile() || !type){ res.writeHead(404); return res.end(); }
       res.writeHead(200, { "Content-Type":type, "Content-Length":s.size, "Cache-Control":ext === ".mp3" || ext === ".f32" || ext === ".png" ? "public, max-age=86400" : "no-cache" });
