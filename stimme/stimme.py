@@ -11,9 +11,12 @@ Start:   App „Spieleabend“ (einmal mit ./App-einrichten.command anlegen): st
 Nach 20 Minuten ohne Sätze beendet sich die Stimme aus der App ganz (im Terminal: Modell wird nur freigegeben).
 Es läuft immer höchstens eine Stimme. Solange sie arbeitet, schläft der Mac nicht ein.
 Probe:   python stimme.py --probe "Ein Satz zum Anhören"   -> legt WAV-Dateien in ~/.spieleabend-stimme/proben/
-Einstellungen: ~/.spieleabend-stimme/config.json  {"server": "...", "key": "...", "stimme": "h"}
-  optional: "modell": "chatterbox" (Standard) oder "qwen", "sprache": "ar" (Akzent), "lebhaft": 0.1 (0–1, wie betont er spricht)
-Stimme: Chatterbox Multilingual klont „h“ und spricht Deutsch mit arabischer Spracheinstellung, das gibt den leichten Akzent.
+Einstellungen: ~/.spieleabend-stimme/config.json  {"server": "...", "key": "...", "stimme": "bruder"}
+  optional: "modell": "qwen" (Standard) oder "chatterbox", bei Chatterbox "sprache": "ar"/"de", "lebhaft": 0.1 (0–1)
+Stimme „bruder“: Qwen3-TTS (deutsch) klont stimmen/bruder.wav. Die Vorlage hat Qwen3 VoiceDesign aus einer Beschreibung
+erzeugt (Mann, Ende 20, libanesisch-syrische Wurzeln, deutlicher arabischer Akzent, tief, entspannt wie ein großer Bruder).
+Der Akzent steckt in der Vorlage, das Modell spricht Deutsch: darum keine Umschreib-Tricks mehr nötig (nur slang()).
+Früher: Chatterbox mit arabischer Einstellung und Stimme „h“ (aussprache() unten), das gab viele Aussprachefehler.
 """
 import fcntl, gc, hashlib, io, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, wave
 
@@ -44,7 +47,7 @@ def log(*a):
 
 
 def load_config():
-    c = {"server": "https://spieleabend-ynoa.onrender.com", "key": "", "stimme": "h", "modell": "chatterbox", "sprache": "ar", "lebhaft": 0.1}
+    c = {"server": "https://spieleabend-ynoa.onrender.com", "key": "", "stimme": "bruder", "modell": "qwen", "sprache": "ar", "lebhaft": 0.1}
     if os.path.exists(CONFIG):
         with open(CONFIG, encoding="utf-8") as f:
             c.update(json.load(f))
@@ -136,6 +139,19 @@ def _zahlen_trenn(t):
     return _re.sub(r"(?<=[^\W\d_])(?=\d)|(?<=\d)(?=[^\W\d_])", " ", t)
 
 
+# Slang für das deutsche Modell: Wörter, die es nach deutscher Schreibung falsch läse (y = ü, ç/ş fehlen).
+SLANG = [(r"\b([Yy])allah\b", lambda m: "Jalla" if m.group(1) == "Y" else "jalla"), (r"\b([Yy])a salam\b", lambda m: ("J" if m.group(1) == "Y" else "j") + "a salam"),
+         (r"\b([Yy])ani\b", lambda m: ("J" if m.group(1) == "Y" else "j") + "ani"), (r"[Çç]üş", lambda m: "Tschüsch" if m.group(0)[0] == "Ç" else "tschüsch"),
+         (r"\b([Hh])abibi\b", lambda m: m.group(1) + "abiebi"), (r"\bcringe\b", lambda m: "krinsch"), (r"\bCringe\b", lambda m: "Krinsch"),
+         (r"\b([Hh])aqq\b", lambda m: m.group(1) + "akk"), (r"\b([Bb])ro\b", lambda m: m.group(1) + "roh"),
+         (r"\b([Cc])ashout\b", lambda m: ("K" if m.group(1) == "C" else "k") + "äschaut"),
+         (r"\bsafe\b", lambda m: "seif"), (r"\bSafe\b", lambda m: "Seif"), (r"\b([Ss])heesh\b", lambda m: ("Sch" if m.group(1) == "S" else "sch") + "iesch")]
+def slang(text):
+    for pat, f in SLANG:
+        text = _re.sub(pat, f, text)
+    return text
+
+
 class Sprecher:
     def __init__(self, cfg):
         stimme = cfg["stimme"]
@@ -150,7 +166,7 @@ class Sprecher:
         self.ref_wav = ref + ".wav"
         # „ende3“: leise Wortenden bleiben, sanftes Ausblenden (der Host hängt dem Schlusssatz ein „…“ an,
         # damit er ausklingt). Ändert die Kennung, damit alte Aufnahmen neu erzeugt werden.
-        self.tag = hashlib.sha1((MODEL + "|" + stimme + "|" + self.ref_text + "|ende3").encode()).hexdigest()[:10]
+        self.tag = hashlib.sha1((MODEL + "|" + stimme + "|" + self.ref_text + "|ende3|q3").encode()).hexdigest()[:10]   # q3: erste Bruder-Vorlage, slang()
         if self.cb:   # eigene Kennung: der Host merkt den Wechsel, alte Aufnahmen werden nicht verwendet
             self.tag = hashlib.sha1(f"{CB_MODEL}|{stimme}|{self.lang}|{self.ex}|cb5".encode()).hexdigest()[:10]   # cb5: Aussprache-Regeln, Zahlen deutsch, auw/hch
         self.stimme, self.model, self.awake, self.used = stimme, None, None, time.time()
@@ -224,21 +240,26 @@ class Sprecher:
         return int(60 + max(len(t) for t in texts) * 2.2)
 
     def wav(self, text):
-        text = aussprache(text) if self.cb and self.lang == "ar" else text   # nur für die Stimme, angezeigt wird das Original
+        text = aussprache(text) if self.cb and self.lang == "ar" else slang(text)   # nur für die Stimme, angezeigt wird das Original
         text = text.replace(NAME, "")
         if self.cb:
             # Chatterbox erzeugt 25 Töne pro Sekunde: Grenze großzügig nach Textlänge (gegen Weiterplappern)
             rs = list(self.model.generate(text=text, conds=self.conds, exaggeration=self.ex, lang_code=self.lang,
                                           max_new_tokens=int(100 + len(text) * 4), verbose=False))
             return self._pack(self.np.concatenate([self.np.array(r.audio, dtype=self.np.float32).reshape(-1) for r in rs]), rs[0].sample_rate)
+        a, sr = self._qwen(text)
+        return self._pack(a, sr)
+
+    def _qwen(self, text):
         rs = list(self.model.generate(text=text, ref_audio=self.ref_wav, ref_text=self.ref_text,
                                       lang_code="german", max_tokens=self._max_tokens([text])))
-        return self._pack(self.np.concatenate([self.np.array(r.audio, dtype=self.np.float32).reshape(-1) for r in rs]), rs[0].sample_rate)
+        return self.np.concatenate([self.np.array(r.audio, dtype=self.np.float32).reshape(-1) for r in rs]), rs[0].sample_rate
 
     def wavs(self, texts):
         """Mehrere Sätze in einem Durchgang (schneller als einzeln)."""
         if len(texts) == 1 or self.cb:   # Chatterbox kann keine Stapel: der Reihe nach
             return [self.wav(t) for t in texts]
+        texts = [slang(t).replace(NAME, "") for t in texts]
         out = [None] * len(texts)
         for r in self.model.batch_generate(texts=texts, ref_audio=self.ref_wav, ref_text=self.ref_text,
                                            lang_code="german", max_tokens=self._max_tokens(texts)):

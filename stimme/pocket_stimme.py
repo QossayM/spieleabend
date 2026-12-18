@@ -6,7 +6,7 @@ Braucht onnxruntime, numpy, scipy, soundfile und aus https://huggingface.co/Kevi
 die Dateien mimi_encoder.onnx und bos_before_voice.npy in einem Ordner.
     python stimme/pocket_stimme.py ORDNER stimme/pocket-referenz.wav public/pocket/voice_h.f32
 Danach in public/pocket/pocket.js die Kennung ?v= bei voice_h.f32 ändern (Browser speichern die Datei sonst einen Tag).
-pocket-referenz.wav: gut 12 s der Mac-Stimme (Chatterbox, h, arabische Einstellung), erzeugt mit stimme.Sprecher.wav().
+pocket-referenz.wav: die Vorlage der Mac-Stimme (stimmen/bruder.wav, gut 15 s).
 """
 import sys
 import numpy as np, onnxruntime as ort, soundfile as sf, scipy.signal

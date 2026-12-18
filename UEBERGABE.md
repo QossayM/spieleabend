@@ -3,15 +3,15 @@
 Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe. Ältere Einträge kommen nach `UEBERGABE-ARCHIV.md`; das wird nur bei Bedarf gelesen.
 
 ## In Arbeit
-- Claude – Erzähler: Aussprache aller Sätze prüfen, weniger robotisch (Chatterbox-Parameter). stimme/stimme.py, ggf. Paket public/pack/.
 
 ## Stand und offene Punkte
 - **Remote/live:** `origin/main` und `fork/main` stehen auf `0ea5de5`. Enthalten sind Stirnraten, Teamduell, kompakte Spielseiten und der Figurenbaukasten mit 300.000 Kombinationen. Render liefert das aus, live geprüft von Codex und Claude.
 - **Lokal unveröffentlicht (Codex):** Fanūs als Logo, Icons und Maskottchen mit Reaktionen in allen 9 Spielen, dazu Seitenstruktur und Abstände. Betroffen sind `public/host.html`, `player.html`, `common.js`, `style.css`, `public/img/` (logo, icon, favicon, fanus*), `tests/layout/measure.js`, `tests/run.sh` und `tests/fanus.js`. Vorschau auf Port 3017. Noch kein Commit.
 - **Entwürfe:** `Designideen/` (Logos, Teams, Spielseiten, Neun Karten) ist lokal und gehört nicht ins Repo. Die Auswahl dort ist teilweise offen.
-- **Mac-Stimme:** Kennung `cb5`, das Paket `public/pack/` passt dazu.
+- **Mac-Stimme:** Qwen3 + Vorlage `bruder` (erste VoiceDesign-Version, Kennung ea12aa184a, `q3`), Paket `public/pack/` (440) passt dazu. Mac-App braucht einmal Doppelklick auf `stimme/App-einrichten.command`.
 
 ## Verlauf (neueste oben, Details im Archiv)
+- 18.12. Claude – Erzähler neu: Qwen3 deutsch + VoiceDesign-Stimme „bruder“ (arab. Akzent, tief) statt Chatterbox-ar; Mafia-Texte + KI-Moderator im Ton der echten Clique (Bro, digga, bei Allah, Haqq halal …); slang(), paket.js deckt neue Rollen ab, Paket 440 neu, Pocket-Stimme neu. stimme/, host.html, server.js, pocket/, CLAUDE.md. Volle Testreihe grün (roles einmal wackelig). Committet + gepusht; Mac-App: App-einrichten.command ausführen.
 - 18.12. Claude – Mafia: 20 neue Rollen (standardmäßig aus, in Einstellungen nach Stadt/Mafia/Allein gruppiert); server.js, host.html, player.html, neu tests/rollen.js. Volle Testreihe + measure grün (mafia/waketest einmal wackelig, beim zweiten Lauf grün). Offen: neue Erzählersätze nicht im Stimmpaket (neu aufnehmen), nicht committet.
 - 18.12. Codex – Sternenbühne A für alle 9 TV-Spiele inkl. Start und Ende, Menü über •••. public/host.html, sterne.css, img/{sternenbuehne,punktestern}.svg, server.js, tests/layout/measure.js. 232 Messungen inkl. Zeichnen, Klicktest und alle 12 Testgruppen grün. Lokal, unveröffentlicht.
 - 18.12. Codex – Designideen/TV-Spiel/Vergleich.html lokal, Sternenbühne und Spielkarten für Stirnraten und Wer bin ich? mit Beispieldaten. Klicks und Layout bei 390–1920 px geprüft, Fensteransicht als Vollbild-Ersatz getestet. measure.js und alle 12 Spieltests grün. Auswahl offen, Spiel unverändert.

@@ -18,14 +18,20 @@ const COLLECT = () => {
   const NAMES = ["Xenia", "Quirin", "Yusuf", "Zoltan", "Wanda", "Ilvy"];
   const prog = NAMES.map((n, i) => ({ id:"p" + i, name:n, inGame:true, alive:true, online:true }));
   V.prog = prog;   // chunks() erkennt Namen an V.prog
-  const ROLES = ["Mafia", "Pate", "Detektiv", "Arzt", "Bürger", "Bürgermeister", "Narr", "Rächer"];
+  const ROLES = [...new Set(["Mafia", "Pate", "Detektiv", "Arzt", "Bürger", "Bürgermeister", "Narr", "Rächer",
+    ...Object.values(MAF_ROLE), ...MAF_BAD_NAMES])];   // inkl. der neuen Rollen
   const base = { game:"mafia", code:"ABCD", round:0, prog };
   const say = S => { try { mafNarration({ ...base, ...S }); } catch(e){ console.warn(e); } };
   const news = [{}, { saved:true }, { saved:true, shot:"Wanda", shotRole:"Bürger" }, { saved:true, shotSaved:true }, { shotSaved:true }];
   ROLES.forEach(r => { news.push({ victim:"Xenia", victimRole:r }); news.push({ shot:"Wanda", shotRole:r });
-    news.push({ victim:"Xenia", victimRole:"Bürger", shot:"Wanda", shotRole:r }); news.push({ victim:"Xenia", victimRole:r, shotSaved:true }); });
+    news.push({ victim:"Xenia", victimRole:"Bürger", shot:"Wanda", shotRole:r }); news.push({ victim:"Xenia", victimRole:r, shotSaved:true });
+    news.push({ victim:"Xenia", victimRole:"Bürger", more:[{ how:"killer", name:"Ilvy", role:r }] }); });
+  Object.keys(MAF_SAVED).forEach(by => { news.push({ saved:true, savedBy:by }); news.push({ saved:true, savedBy:by, shot:"Wanda", shotRole:"Bürger" }); });
+  Object.keys(MAF_MORE).forEach(how => { news.push({ more:[{ how, name:"Ilvy", role:"Bürger" }] }); news.push({ victim:"Xenia", victimRole:"Bürger", more:[{ how, name:"Ilvy", role:"Mafia" }] }); });
+  news.push({ victim:"Xenia", victimRole:"Bürger", muted:"Zoltan" }); news.push({ muted:"Zoltan" });
+  const hunts = [{ step:"aim", name:"Yusuf" }, { step:"shot", name:"Yusuf" }, ...ROLES.map(r => ({ step:"shot", name:"Yusuf", target:"Wanda", targetRole:r }))];
   const verdicts = [{ tie:true }, { tie:false }, ...ROLES.map(r => ({ out:"Quirin", outRole:r }))];
-  const allSteps = ["sleep", "mafia", "doc", "det", "vig"];
+  const allSteps = [...new Set(["sleep", "mafia", "doc", "det", "vig", ...Object.keys(MAF_OPEN)])];
   for (const mafia of [1, 2]) for (const nightMode of ["eyes", "phone"]) for (const night of [1, 2, 3]) for (let seed = 0; seed < 3; seed++){
     const setup = { mafia }, S0 = { setup, nightMode, night, round:seed, steps:allSteps };
     say({ ...S0, phase:"roles" });
@@ -33,10 +39,11 @@ const COLLECT = () => {
     news.forEach(n => { say({ ...S0, phase:"morning", news:n, step:null }); say({ ...S0, phase:"morning", news:n, step:null, ghost:["vig"] }); });
     say({ ...S0, phase:"day" }); say({ ...S0, phase:"vote" });
     verdicts.forEach(v => say({ ...S0, phase:"verdict", verdict:v }));
-    ["town", "mafia", "jester"].forEach(winner => { say({ ...S0, phase:"over", winner, verdict:verdicts[3] }); say({ ...S0, phase:"over", winner, news:news[5] }); });
+    hunts.forEach(hunt => { say({ ...S0, phase:"hunt", hunt }); say({ ...S0, phase:"over", winner:"town", ann:"hunt", hunt }); });
+    [...new Set(["town", "mafia", "jester", ...Object.keys(MAF_WIN)])].forEach(winner => { say({ ...S0, phase:"over", winner, verdict:verdicts[3] }); say({ ...S0, phase:"over", winner, news:news[5] }); });
   }
   // feste Listen sicherheitshalber ganz
-  [MAF_CLOSE, MAF_GHOST].forEach(o => Object.values(o).forEach(l => lists.push(l)));
+  [MAF_CLOSE, MAF_GHOST, MAF_SAVED, MAF_WIN, MAF_OPEN].forEach(o => Object.values(o).forEach(l => Array.isArray(l) && lists.push(l)));
   Object.values(MAF_REACT).forEach(m => Object.values(m).forEach(l => lists.push(l)));
   window.pickV = orig;
   const out = new Map();

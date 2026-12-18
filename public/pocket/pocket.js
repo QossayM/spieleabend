@@ -29,7 +29,7 @@ const PocketTTS = (() => {
     const total = Object.values(SIZES).reduce((a, b) => a + b, 0); let done = 0;
     const tick = (n, fresh) => { done += n; onProgress && onProgress(Math.min(0.99, done / total), fresh); };
     const [bundle, vocab, vh] = await Promise.all([fetch(base.local + "bundle.json").then(r => r.json()), fetch(base.local + "vocab.json").then(r => r.json()),
-                                                   fetch(base.local + "voice_h.f32?v=c09d3c82").then(r => r.arrayBuffer())]);
+                                                   fetch(base.local + "voice_h.f32?v=bruder2").then(r => r.arrayBuffer())]);
     B = bundle; encode = makeTokenizer(vocab);
     const bufs = {};
     for (const [k, f] of Object.entries(MODELS)) bufs[k] = await fetchCached(base.hf + f, tick);   // nacheinander: gleichmäßiger Fortschritt
