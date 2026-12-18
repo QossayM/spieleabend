@@ -3,6 +3,7 @@
 Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe. Ältere Einträge kommen nach `UEBERGABE-ARCHIV.md`; das wird nur bei Bedarf gelesen.
 
 ## In Arbeit
+- Claude – Erzähler: Aussprache aller Sätze prüfen, weniger robotisch (Chatterbox-Parameter). stimme/stimme.py, ggf. Paket public/pack/.
 
 ## Stand und offene Punkte
 - **Remote/live:** `origin/main` und `fork/main` stehen auf `0ea5de5`. Enthalten sind Stirnraten, Teamduell, kompakte Spielseiten und der Figurenbaukasten mit 300.000 Kombinationen. Render liefert das aus, live geprüft von Codex und Claude.
@@ -11,6 +12,7 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe. Älte
 - **Mac-Stimme:** Kennung `cb5`, das Paket `public/pack/` passt dazu.
 
 ## Verlauf (neueste oben, Details im Archiv)
+- 18.12. Claude – Mafia: 20 neue Rollen (standardmäßig aus, in Einstellungen nach Stadt/Mafia/Allein gruppiert); server.js, host.html, player.html, neu tests/rollen.js. Volle Testreihe + measure grün (mafia/waketest einmal wackelig, beim zweiten Lauf grün). Offen: neue Erzählersätze nicht im Stimmpaket (neu aufnehmen), nicht committet.
 - 18.12. Codex – Sternenbühne A für alle 9 TV-Spiele inkl. Start und Ende, Menü über •••. public/host.html, sterne.css, img/{sternenbuehne,punktestern}.svg, server.js, tests/layout/measure.js. 232 Messungen inkl. Zeichnen, Klicktest und alle 12 Testgruppen grün. Lokal, unveröffentlicht.
 - 18.12. Codex – Designideen/TV-Spiel/Vergleich.html lokal, Sternenbühne und Spielkarten für Stirnraten und Wer bin ich? mit Beispieldaten. Klicks und Layout bei 390–1920 px geprüft, Fensteransicht als Vollbild-Ersatz getestet. measure.js und alle 12 Spieltests grün. Auswahl offen, Spiel unverändert.
 - 18.12. Claude – public/host.html: Fanūs am TV groß im freien linken Rand (fanusSeite in fitStage misst den Platz), Inhalt bleibt zentriert; zu wenig Rand → wie bisher darüber. Spielende nutzt jetzt auch die Figur. measure.js und volle Testreihe grün. Lokal.

@@ -416,8 +416,18 @@ if (!opts.who || ![5,8,10].includes(opts.who.rounds)) opts.who = { rounds:8, tem
 if (![12,20,0].includes(opts.who.tempo)) opts.who.tempo = 20;
 if (!opts.mafia || ![1,3,5].includes(opts.mafia.rounds) || ![120,180,300].includes(opts.mafia.time)) opts.mafia = { rounds:3, time:180 };
 if (!["eyes","phone"].includes(opts.mafia.night)) opts.mafia.night = "eyes";
-const MAF_EXTRA = { boss:"Pate", mayor:"Bürgermeister", jester:"Narr", vig:"Rächer" };
-if (!Array.isArray(opts.mafia.extra)) opts.mafia.extra = Object.keys(MAF_EXTRA);
+// Sonderrollen zum Einschalten, nach Seite. Neue Rollen sind zunächst aus; manche erst ab einer Mindestzahl an Personen.
+const MAF_GROUPS = [
+  ["Stadt", { mayor:"Bürgermeister", vig:"Rächer", witch:"Hexe", hunter:"Jäger", cupid:"Amor", guard:"Leibwächter", escort:"Gauklerin", seer:"Seher",
+              tracker:"Spurenleser", fool:"Dorfdepp", judge:"Richter", medium:"Totenbeschwörer", twin:"Zwillinge", elder:"Alter Mann", wild:"Wolfskind" }],
+  ["Mafia", { boss:"Pate", spy:"Spion", sab:"Saboteur", bomber:"Bombenleger", blackmail:"Erpresser" }],
+  ["Für sich allein", { jester:"Narr", killer:"Serienmörder", exe:"Henker", survivor:"Überlebender" }]];
+const MAF_EXTRA = Object.assign({}, ...MAF_GROUPS.map(x => x[1]));
+const MAF_MIN = { witch:6, hunter:6, cupid:6, guard:7, escort:7, elder:7, fool:7, seer:8, tracker:8, judge:8, medium:8, twin:8, killer:8, exe:8, survivor:8, wild:8 };
+// Rollennamen wie am Server (für die Anzeige der Aufstellung)
+const MAF_ROLE = { det:"Detektiv", doc:"Arzt", ...MAF_EXTRA, twin:"Zwilling" };
+const MAF_BAD_NAMES = ["Mafia", "Pate", "Spion", "Saboteur", "Bombenleger", "Erpresser"];
+if (!Array.isArray(opts.mafia.extra)) opts.mafia.extra = ["boss","mayor","jester","vig"];
 if (!opts.spy || ![3,5,8].includes(opts.spy.rounds) || ![180,300,420].includes(opts.spy.time)) opts.spy = { rounds:5, time:300 };
 if (!opts.stn || ![0,60,90].includes(opts.stn.tempo)) opts.stn = { tempo:0 };
 const MODE_N = { say:"Erklären", mime:"Pantomime", draw:"Zeichnen" }, MODE_C = { say:"var(--say)", mime:"var(--mime)", draw:"var(--draw)" };
@@ -858,16 +868,19 @@ function lobbyGames(){
     } });
   add("mafia", { title:"Mafia", tag:"Geheime Rollen: Die Mafia schlägt nachts zu, tagsüber sucht die Stadt die Täter.", color:"var(--mime)", need:"ab 4 Personen",
     locked:narratorReady() ? null : narratorSetup(),
-    summary:[opts.mafia.night === "eyes" ? "Augen zu mit Erzähler" : "Alles am Handy", opts.mafia.extra.length ? "mit " + opts.mafia.extra.map(k => MAF_EXTRA[k]).join(", ") : "ohne Sonderrollen", opts.mafia.rounds + (opts.mafia.rounds === 1 ? " Partie" : " Partien"), opts.mafia.time / 60 + " Min. Diskussion"].join(" · "),
+    summary:[opts.mafia.night === "eyes" ? "Augen zu mit Erzähler" : "Alles am Handy", opts.mafia.extra.length > 5 ? "mit " + opts.mafia.extra.length + " Sonderrollen" : opts.mafia.extra.length ? "mit " + opts.mafia.extra.map(k => MAF_EXTRA[k]).join(", ") : "ohne Sonderrollen", opts.mafia.rounds + (opts.mafia.rounds === 1 ? " Partie" : " Partien"), opts.mafia.time / 60 + " Min. Diskussion"].join(" · "),
     start:() => host("start", { game:"mafia", opts:opts.mafia }),
     settings:box => {
       box.append(opt("Nacht", seg(["eyes","phone"], opts.mafia.night, m => m === "eyes" ? "Augen zu (Erzähler)" : "Alles am Handy", m => opts.mafia.night = m)),
                  opt("Partien", seg([1,3,5], opts.mafia.rounds, n => n + (n === 1 ? " Partie" : " Partien"), n => opts.mafia.rounds = n)),
                  opt("Diskussion pro Tag", seg([120,180,300], opts.mafia.time, n => n / 60 + " Min.", n => opts.mafia.time = n)));
-      const xs = el("div", "seg");
-      Object.keys(MAF_EXTRA).forEach(k => { const on = opts.mafia.extra.includes(k), bt = el("button", null, MAF_EXTRA[k]); bt.setAttribute("aria-pressed", on);
-        bt.onclick = () => { const s2 = new Set(opts.mafia.extra); on ? s2.delete(k) : s2.add(k); opts.mafia.extra = Object.keys(MAF_EXTRA).filter(x => s2.has(x)); saveOpts(); render(); }; xs.appendChild(bt); });
-      box.append(opt("Sonderrollen", xs));
+      MAF_GROUPS.forEach(([label, roles]) => {
+        const xs = el("div", "seg");
+        Object.keys(roles).forEach(k => { const on = opts.mafia.extra.includes(k), bt = el("button", null, roles[k] + (MAF_MIN[k] ? " " + MAF_MIN[k] + "+" : "")); bt.setAttribute("aria-pressed", on);
+          bt.title = MAF_MIN[k] ? "erst ab " + MAF_MIN[k] + " Personen" : "";
+          bt.onclick = () => { const s2 = new Set(opts.mafia.extra); on ? s2.delete(k) : s2.add(k); opts.mafia.extra = Object.keys(MAF_EXTRA).filter(x => s2.has(x)); saveOpts(); render(); }; xs.appendChild(bt); });
+        const o = opt("Sonderrollen " + label, xs); o.classList.add("wide"); box.append(o);
+      });
       note(box, (opts.mafia.night === "eyes" ? "Augen zu: Der Fernseher spricht als Erzähler. Nachts schließen alle die Augen, aufgerufen werden nacheinander Mafia, Arzt und Detektiv, nur sie schauen dann kurz aufs Handy. Ton am Fernseher anlassen! " + (V.voice ? "Die KI-Stimme vom Mac ist verbunden. " : pocket.state === "ready" ? "Der Erzähler läuft hier im Browser. " : "") : "Alles am Handy: Nachts machen alle gleichzeitig heimlich ihre Aufgabe am Handy, gut auch für Videoanrufe. ") + "Rollen geheim am Handy: Mafia (1 bis 4, je nach Anzahl), Detektiv (ab 5 Personen) prüft nachts eine Person, Arzt beschützt nachts eine, alle anderen sind Bürger. Sonderrollen, wenn eingeschaltet: Pate (Mafia-Boss ab 6 Personen, der Detektiv hält ihn für unschuldig), Narr (gewinnt allein, wenn die Stadt ihn rauswählt), Bürgermeister (kann sich tagsüber zeigen, dann zählt seine Stimme doppelt), Rächer (ab 8 Personen, eine Kugel pro Partie). Ab 7 Personen bleibt immer mindestens ein normaler Bürger. Tagsüber wird diskutiert und abgestimmt. Die Stadt gewinnt, wenn alle Mafiosi raus sind, die Mafia, sobald sie gleich viele sind wie der Rest. Gewinnerseite +2, wer dabei noch lebt +1.");
     } });
   return G;
@@ -1650,7 +1663,15 @@ const MAF_CLOSE = {
   det:["Detektiv, Augen zu. ", "Detektiv, Lupe weg und Augen zu. ", "Detektiv, Augen zu. Und morgen nicht gleich alles ausplaudern. ",
        "Detektiv, Augen zu. Behalt's erstmal für dich, Bruder. ", "Danke, Sherlock. Augen zu. "],
   vig:["Rächer, Augen zu. ", "Rächer, Waffe weg und Augen zu. ", "Rächer, Augen zu. Und schön unauffällig bleiben. ",
-       "Rächer, Augen zu. Morgen hören wir, ob's geknallt hat. ", "Okay Rächer, Augen zu, yallah. "] };
+       "Rächer, Augen zu. Morgen hören wir, ob's geknallt hat. ", "Okay Rächer, Augen zu, yallah. "],
+  cupid:["Amor, Augen zu. Die Liebe ist verteilt. ", "Danke, Amor. Augen zu, und keinem was verraten. ", "Amor, Pfeil weg und Augen zu. "],
+  escort:["Gauklerin, Augen zu. ", "Danke, Gauklerin. Augen wieder zu. ", "Gauklerin, Augen zu. Die Show ist vorbei. "],
+  killer:["Serienmörder, Augen zu. ", "Serienmörder, Messer weg und Augen zu. ", "Okay, Serienmörder. Augen zu. Und morgen schön unschuldig schauen. "],
+  witch:["Hexe, Augen zu. ", "Hexe, Kessel zu und Augen zu. ", "Danke, Hexe. Augen wieder zu. "],
+  guard:["Leibwächter, Augen zu. ", "Leibwächter, Augen zu. Inschallah überlebst du's. ", "Danke, Bodyguard. Augen zu. "],
+  seer:["Seher, Augen zu. ", "Seher, Kristallkugel weg und Augen zu. ", "Danke, Seher. Augen zu, und nix ausplaudern. "],
+  tracker:["Spurenleser, Augen zu. ", "Spurenleser, Augen zu. Morgen weißt du mehr. ", "Danke, Spurenleser. Augen wieder zu. "],
+  medium:["Totenbeschwörer, Augen zu. ", "Totenbeschwörer, Augen zu. Die Geister gehen wieder schlafen. ", "Danke, Totenbeschwörer. Augen zu. "] };
 // Tote Rolle wird nachts trotzdem aufgerufen, zum Spaß (ohne Namen, damit der Mac sie vorab sprechen kann)
 const MAF_GHOST = {
   doc:["Doktor, Augen auf! <short pause> Ah, warte. Der Doc ist ja tot. Konnte sich nicht mal selber retten, ya salam.",
@@ -1669,7 +1690,21 @@ const MAF_GHOST = {
        "Rächer, aufwachen! <short pause> Hallo? <short pause> Stimmt, der rächt jetzt nur noch im Jenseits.",
        "Rächer, Augen auf! <short pause> Moment. Der ist raus. Wer zu lang zielt, den bestraft das Leben.",
        "Rächer, aufwachen! <short pause> Ah. Selbstjustiz ist vorbei. Der Rächer liegt selber flach.",
-       "Rächer, Augen auf! <short pause> Nix. Die Waffe liegt im Schrank, und der Rächer ist weg. Schade drum."] };
+       "Rächer, Augen auf! <short pause> Nix. Die Waffe liegt im Schrank, und der Rächer ist weg. Schade drum."],
+  escort:["Gauklerin, Augen auf! <short pause> Ach nein. Die Gauklerin ist tot. Die Show ist abgesagt.", "Gauklerin, aufwachen! <short pause> Hallo? <short pause> Stimmt, die tanzt jetzt im Himmel.",
+          "Gauklerin, Augen auf! <short pause> Nix. Vorhang zu, für immer."],
+  killer:["Serienmörder, Augen auf! <short pause> Ah nein. Der ist ja selber tot. Ironie des Schicksals, Leute.", "Serienmörder, aufwachen! <short pause> Moment. Der ist raus. Gott sei Dank, wallah.",
+          "Serienmörder, Augen auf! <short pause> Nix. Das Messer bleibt heute in der Schublade."],
+  witch:["Hexe, Augen auf! <short pause> Ach nein. Die Hexe ist tot. Hat wohl den falschen Trank erwischt.", "Hexe, aufwachen! <short pause> Hallo? <short pause> Der Kessel ist kalt, Leute.",
+         "Hexe, Augen auf! <short pause> Nix. Keine Zaubertränke mehr in dieser Stadt."],
+  guard:["Leibwächter, Augen auf! <short pause> Ah nein. Der Leibwächter ist tot. Wer schützt jetzt den Beschützer?", "Leibwächter, aufwachen! <short pause> Stimmt, der hat Feierabend. Für immer.",
+         "Leibwächter, Augen auf! <short pause> Nix. Kein Bodyguard mehr. Jeder passt selber auf."],
+  seer:["Seher, Augen auf! <short pause> Ah nein. Der Seher ist tot. Das hat er wohl nicht kommen sehen.", "Seher, aufwachen! <short pause> Hallo? <short pause> Die Kristallkugel bleibt heute dunkel.",
+        "Seher, Augen auf! <short pause> Nix. Ausgesehen hat er, wallah."],
+  tracker:["Spurenleser, Augen auf! <short pause> Ah nein. Der ist tot. Seine Spur endet hier.", "Spurenleser, aufwachen! <short pause> Hallo? <short pause> Keine Spuren mehr, Leute.",
+           "Spurenleser, Augen auf! <short pause> Nix. Den hat wohl wer verfolgt."],
+  medium:["Totenbeschwörer, Augen auf! <short pause> Ah. Der ist jetzt selber bei den Geistern. Praktisch, eigentlich.", "Totenbeschwörer, aufwachen! <short pause> Hallo? <short pause> Der redet jetzt direkt mit den Toten. Von drüben.",
+          "Totenbeschwörer, Augen auf! <short pause> Nix. Wer ruft jetzt die Geister? Keiner."] };
 // Bissiger Kommentar nach der Enthüllung, je nach Rolle (ohne Namen, damit der Mac sie vorab sprechen kann)
 const MAF_REACT = {
   victim:{
@@ -1714,7 +1749,9 @@ const MAF_REACT = {
               "Wow. Detektivarbeit auf höchstem Niveau. <short pause> Nicht.", "Ups. Falsche Person. Aber hey, Hauptsache abgestimmt, oder?",
               "Die Mafia muss heute gar nix mehr machen. Das habt ihr eh schon erledigt.", "Unschuldig. Wallah, ihr seid die beste Hilfe, die sich die Mafia wünschen kann.",
               "Ein Bürger. Haram, Leute. Der hat euch nix getan."] } };
-const mafReact = (kind, role, seed) => { const m = MAF_REACT[kind]; return role ? " <br> " + pickV(m[role] || m["Bürger"], seed + "|r") : ""; };
+MAF_REACT.verdict["Serienmörder"] = ["Den Serienmörder erwischt! Ab heute schlaft die Stadt wieder ruhig. Also, fast.", "Der Serienmörder ist raus. Wallah, das war knapp, Leute."];
+MAF_REACT.shot["Serienmörder"] = ["Der Rächer hat den Serienmörder erwischt! Ein Messer gegen eine Kugel. Die Kugel gewinnt."];
+const mafReact = (kind, role, seed) => { const m = MAF_REACT[kind]; return role ? " <br> " + pickV(m[role] || m[MAF_BAD_NAMES.includes(role) ? "Mafia" : "Bürger"] || m["Bürger"], seed + "|r") : ""; };
 // Persönliche Sticheleien mit Namen. "" in einer Liste = diesmal keine Stichelei
 const MAF_ROAST = {
   victim: v => [v + ", ehrlich gesagt hast du's auch drauf angelegt.", "Mach's gut, " + v + ". Deine Witze vermissen wir nicht.",
@@ -1743,8 +1780,35 @@ const MAF_ROAST = {
 const mafRoast = (key, name, seed) => { if (!name) return ""; const t = pickV(MAF_ROAST[key](name), seed + "|" + key); return t ? " <br> " + t : ""; };
 const mafSomeone = (S, seed) => { const al = (S.prog || []).filter(p => p.inGame && p.alive).map(p => p.name).sort();   // sortiert: Lobby und Spiel wählen gleich
   return al.length ? pickV(al, seed + "|wer") : ""; };
+// Weitere Ereignisse der Nacht und des Tages (eigene Marke wie der Schuss des Rächers: erst zeigen, wenn der Erzähler den Namen sagt)
+const MAF_MORE = {
+  guard: x => ["Aber " + x + " hat sich dazwischengeworfen und dafür mit dem Leben bezahlt. " + x + " war <long pause> Leibwächter. Ehrenmann.",
+               x + " hat den Schlag abgefangen. Und ist dabei gestorben. " + x + " war <long pause> Leibwächter. Respekt."],
+  killer: (x, r) => ["Und dann war da noch der Serienmörder. Erwischt hat's " + x + ". Und " + x + " war <long pause> " + r + "!",
+                     "Leute, es gibt noch einen Toten. Der Serienmörder war unterwegs, und " + x + " hat's nicht überlebt. " + x + " war <long pause> " + r + "!"],
+  killSaved: () => ["Der Serienmörder war auch unterwegs. Aber der Doc war schneller. Doppelschicht, wallah.", "Und der Serienmörder? Hat's versucht. Der Doc hat's verhindert."],
+  poison: (x, r) => ["Und dann hat die Hexe ihr Gift ausgepackt. Getroffen hat's " + x + ". Und " + x + " war <long pause> " + r + "!",
+                     "Die Hexe war fleißig. Ein bissl Gift im Tee, und schon ist " + x + " weg. " + x + " war <long pause> " + r + "!"],
+  love: (x, r) => [x + " hält das nicht aus und stirbt vor Liebeskummer. Amor, was hast du angerichtet? " + x + " war <long pause> " + r + ".",
+                   "Und weil die Liebe so stark war, geht " + x + " gleich mit. Romeo und Julia, Leute. " + x + " war <long pause> " + r + "."],
+  bomb: (x, r) => ["Bumm! Die Bombe vom Bombenleger ist hochgegangen. Erwischt hat's " + x + ". Und " + x + " war <long pause> " + r + "!",
+                   "Und dann hat's gekracht. Der Bombenleger hat " + x + " mitgenommen. " + x + " war <long pause> " + r + "!"] };
+function mafMoreText(list, seed){
+  return (list || []).map((m, i) => { const t = pickV(MAF_MORE[m.how](m.name, m.role), seed + "|m" + i);
+    return " <br> " + (m.name && t.includes(m.name) ? t.replace(m.name, () => "<reveal2>" + m.name) : "<reveal2>" + t); }).join("");
+}
+const mafMuted = (n, seed) => n && n.muted ? " <br> <reveal2>" + pickV(["Ach ja, und " + n.muted + " wurde heute Nacht erpresst. " + n.muted + ", du hältst heute die Klappe und stimmst nicht ab.",
+  "Und " + n.muted + " hat heute Nacht Besuch vom Erpresser gekriegt. Heißt: Mund zu, keine Stimme. Pech, Habibi."], seed + "|e") : "";
+const mafDeaths = list => (list || []).some(m => !/Saved$/.test(m.how));
+const MAF_SAVED = {
+  guard:["Die Mafia hat zugeschlagen. Aber einer hat sich dazwischengeworfen!", "Die Mafia wollte zuschlagen. Und dann ist ein Leibwächter aufgetaucht."],
+  witch:["Die Mafia hat zugeschlagen. Aber die Hexe hat ihren Heiltrank ausgepackt! Keiner ist raus. Abrakadabra, Leute.", "Fast hätt's wen erwischt. Aber ein Schluck vom Heiltrank der Hexe, und alles ist wieder gut."],
+  elder:["Die Mafia hat zugeschlagen. Aber das Opfer ist zäh wie Leder und lebt noch! Einmal steckt der Alte Mann das weg.", "Die Mafia hat's versucht. Aber der Alte Mann hat schon Schlimmeres überlebt. Diesmal noch, Habibi."] };
 function mafNewsText(n, seed){
   if (!n) return "";
+  return mafNewsBase(n, seed) + mafMoreText(n.more, seed) + mafMuted(n, seed);
+}
+function mafNewsBase(n, seed){
   if (n.victim){ const v = n.victim, r = n.victimRole;
     return pickV([
     "Ohhh, Leute. Heute Nacht hat's " + v + " erwischt. Und " + v + " war <long pause> " + r + ".",
@@ -1757,13 +1821,14 @@ function mafNewsText(n, seed){
     "Leute, setzt euch hin. " + v + " hat die Nacht nicht überlebt. Und " + v + " war <long pause> " + r + ".",
     "Heute Nacht war's laut in der Stadt. Und jetzt ist " + v + " weg. " + v + " war <long pause> " + r + "."], seed).replace(v, () => "<reveal>" + v) + mafReact("victim", r, seed) +
     (n.shot || n.shotSaved ? mafShotText(n, seed) : mafRoast("victim", v, seed)); }
+  if (n.saved && n.savedBy && n.savedBy !== "doc") return "<reveal>" + pickV(MAF_SAVED[n.savedBy], seed) + mafShotText(n, seed);
   if (n.saved) return "<reveal>" + pickV([n.shot || n.shotSaved ? "Die Mafia hat zugeschlagen, aber der Doc war schneller! Ehrenmann, der Doktor!" : "Die Mafia hat zugeschlagen, aber der Doc war schneller! Keiner ist raus. Ehrenmann, der Doktor!",
     "Fast hätt's wen erwischt. Aber der Doc hat gerettet! Mafia, was war das denn? Peinlich.",
     "Die Mafia kam, sah und hat versagt. Der Doc hat gerettet.",
     "Von der Mafia heute kein Opfer. Der Doc hat geliefert. Mafia, ihr müsst noch üben.",
     "Maschallah, Doktor! Die Mafia wollte zuschlagen, aber du warst da.",
     "Die Mafia hat's versucht. Wallah, sie hat's wirklich versucht. Aber der Doc hat einfach Nein gesagt."], seed) + mafShotText(n, seed);
-  if (n.shot || n.shotSaved) return "<reveal>" + pickV(["Die Mafia hat heute Nacht keinen erwischt.", "Von der Mafia gab's heute Nacht nix. Aber wartets.",
+  if (n.shot || n.shotSaved || mafDeaths(n.more)) return "<reveal>" + pickV(["Die Mafia hat heute Nacht keinen erwischt.", "Von der Mafia gab's heute Nacht nix. Aber wartets.",
     "Die Mafia hat heute Nacht gepennt. Ruhig war's trotzdem nicht."], seed) + mafShotText(n, seed);
   return "<reveal>" + pickV(["Was für eine chillige Nacht. Keiner ist raus. <short pause> Bissl zu chillig, oder?", "Keiner wurde erwischt. Hat die Mafia gepennt, oder was?",
     "Keiner tot. Die Mafia hat wohl Urlaub. Oder plant was Größeres. Hmm.", "Ruhige Nacht. Zu ruhig, wenn ihr mich fragt.",
@@ -1782,6 +1847,14 @@ function mafShotText(n, seed){
 }
 function mafVerdictText(d, seed){
   if (!d) return "";
+  if (d.cancel) return "<reveal>" + pickV(["Halt, stopp! Der Richter hat die Abstimmung abgebrochen. Heute fliegt keiner. Ordnung muss sein.",
+    "Einspruch! Der Richter hat gesprochen, die Abstimmung zählt nicht. Alle bleiben. Wallah, so ist das Gesetz."], seed);
+  if (d.fool) return pickV(["Die Stadt hat gesprochen. " + d.out + " fliegt raus. <short pause> Moment. " + d.out + " ist der Dorfdepp! Der bleibt einfach da. Aber abstimmen darf er nicht mehr.",
+    "Tschüss, " + d.out + "! <short pause> Ah nein, warte. " + d.out + " ist der Dorfdepp. Den schmeißt man nicht raus, den nimmt man nur nicht mehr ernst. Keine Stimme mehr."], seed).replace(d.out, () => "<reveal>" + d.out);
+  if (d.out) return mafVerdictBase(d, seed) + mafMoreText(d.more, seed);
+  return mafVerdictBase(d, seed);
+}
+function mafVerdictBase(d, seed){
   if (d.out){ const o = d.out, r = d.outRole;
     return pickV(["Die Stadt hat gesprochen. " + o + ", pack deine Sachen. " + o + " war <long pause> " + r + "!",
     "Baba, " + o + ". Yallah, raus. Mal schauen, ob das eine gute Idee war. " + o + " war <long pause> " + r + "!",
@@ -1789,7 +1862,7 @@ function mafVerdictText(d, seed){
     "Tschüss, " + o + ". Nimm's nicht persönlich. Und " + o + " war <long pause> " + r + "!",
     "Das Urteil steht. " + o + " muss gehen. Und jetzt die große Frage: " + o + " war <long pause> " + r + "!",
     "Okay, Leute. Die Mehrheit will " + o + " loswerden. Tamam. " + o + " war <long pause> " + r + "!",
-    "Yallah, " + o + ", ab nach Hause. Und " + o + " war <long pause> " + r + "!"], seed).replace(o, () => "<reveal>" + o) + mafReact("verdict", r, seed) + (r === "Narr" ? "" : mafRoast(r === "Mafia" || r === "Pate" ? "caught" : "innocent", o, seed)); }
+    "Yallah, " + o + ", ab nach Hause. Und " + o + " war <long pause> " + r + "!"], seed).replace(o, () => "<reveal>" + o) + mafReact("verdict", r, seed) + (r === "Narr" || r === "Henker" ? "" : mafRoast(MAF_BAD_NAMES.includes(r) ? "caught" : "innocent", o, seed)); }
   return "<reveal>" + (d.tie ? pickV(["Gleichstand. Ihr könnt euch nicht mal beim Rauswerfen einigen. Respekt.", "Unentschieden, Oida! Alle bleiben. Die Mafia freut sich.",
                         "Patt. Keiner fliegt. Demokratie, Leute. Schön langsam und völlig nutzlos.", "Gleichstand! Glück gehabt, ihr Verdächtigen. <short pause> Noch.",
                         "Unentschieden. Wallah, ihr seid euch nicht mal da einig."], seed)
@@ -1797,6 +1870,40 @@ function mafVerdictText(d, seed){
                         "Keiner fliegt raus. Super Plan. Was soll schon schiefgehen?", "Keine Mehrheit, kein Urteil. Die Mafia klatscht grad heimlich Beifall.",
                         "Heute fliegt niemand. Ya salam, Leute, das wird sich noch rächen."], seed));
 }
+// Jäger: zielen und abdrücken
+function mafHuntText(h, seed){
+  if (!h) return "";
+  if (h.step === "aim") return pickV(["Moment, Leute! " + h.name + " war Jäger. Und ein Jäger geht nicht allein. " + h.name + ", wen nimmst du mit?",
+    "Halt! " + h.name + " war der Jäger. Und der hat noch eine Kugel im Lauf. Zeig am Handy, wen du mitnimmst.",
+    "Wartets kurz. " + h.name + " war Jäger. Letzter Schuss, Habibi. Wen erwischt's?"], seed);
+  if (!h.target) return "<reveal>" + pickV(["Der Jäger hat nicht abgedrückt. Gnade? Oder hat er einfach gezittert? Egal.", "Kein Schuss. Der Jäger geht leise. Respekt, irgendwie."], seed);
+  const t = h.target, r = h.targetRole;
+  return pickV(["Peng! " + h.name + " hat " + t + " mitgenommen. Und " + t + " war <long pause> " + r + "!",
+    "Der Jäger drückt ab. Getroffen hat's " + t + ". Und " + t + " war <long pause> " + r + "!"], seed).replace(t, () => "<reveal>" + t) + mafReact("shot", r, seed) + mafMoreText(h.more, seed);
+}
+// Neue Sieger
+const MAF_WIN = {
+  exe:["Der Henker gewinnt! Genau diese Person wollte er loswerden, und ihr habt brav geholfen. Gratuliere.", "Und damit gewinnt: der Henker! Ihr habt seinen Auftrag erledigt. Gratis."],
+  killer:["Der Serienmörder gewinnt! Mafia weg, Stadt weg. Nur er ist noch da. Gruselig, Leute.", "Der Serienmörder hat alle überlebt. Wallah, ich schlaf heute mit Licht."],
+  lovers:["Das Liebespaar gewinnt! Am Ende zählt nur die Liebe. Wie schön. Und wie verdächtig.", "Nur noch die zwei Verliebten sind übrig. Die Liebe siegt! Amor, du Legende."] };
+// Aufruf der neuen Nachtrollen
+const MAF_OPEN = {
+  cupid:["Amor, Augen auf! Zeig am Handy zwei Leute, die sich heute verlieben. Stirbt einer, stirbt der andere mit.", "Amor, aufwachen! Zeit für bissl Romantik. Such dir zwei Verliebte aus, Habibi.",
+         "Amor, Augen auf! Pfeil raus. Wer verliebt sich heute? Zwei Leute antippen."],
+  escort:["Gauklerin, Augen auf! Wen lenkst du heute ab? Dessen Nachtaufgabe fällt dann aus.", "Gauklerin, aufwachen! Zeit für eine kleine Show. Wen hältst du heute Nacht auf Trab?",
+          "Gauklerin, Augen auf! Such dir wen aus. Der kommt heute zu gar nix."],
+  killer:["Serienmörder, Augen auf! Du arbeitest allein. Wen erwischst du heute?", "Serienmörder, aufwachen! Die Mafia ist nicht die einzige Gefahr in dieser Stadt. Wer ist dran?",
+          "Serienmörder, Augen auf! Ganz leise, ganz allein. Wen nimmst du?"],
+  witch:["Hexe, Augen auf! Am Handy siehst du, wen die Mafia erwischen will. Heiltrank, Gifttrank, oder lieber nix?", "Hexe, aufwachen! Der Kessel blubbert. Willst du heute wen retten oder wen vergiften?",
+         "Hexe, Augen auf! Zwei Tränke, jeder nur einmal. Überleg's dir gut."],
+  guard:["Leibwächter, Augen auf! Wen beschützt du heute mit deinem Leben?", "Leibwächter, aufwachen! Wer kriegt heute einen Bodyguard? Aber Achtung, das kann dich das Leben kosten.",
+         "Leibwächter, Augen auf! Stell dich vor wen. Inschallah kommt heute keiner."],
+  seer:["Seher, Augen auf! Kristallkugel raus. Wessen Rolle willst du sehen?", "Seher, aufwachen! Ein Blick in die Zukunft. Wen schaust du dir an?",
+        "Seher, Augen auf! Wem schaust du heute in die Seele, Habibi?"],
+  tracker:["Spurenleser, Augen auf! Wem folgst du heute Nacht? Morgen weißt du, wo der war.", "Spurenleser, aufwachen! Such dir wen aus. Du schleichst ihm hinterher.",
+           "Spurenleser, Augen auf! Wessen Spur nimmst du heute auf?"],
+  medium:["Totenbeschwörer, Augen auf! Willst du heute einen Geist rufen? Das geht nur einmal.", "Totenbeschwörer, aufwachen! Die Toten haben was zu erzählen. Wen rufst du?",
+          "Totenbeschwörer, Augen auf! Kerzen an. Mit welchem Geist willst du reden?"] };
 // Text für einen Moment im Spiel (S = Ansicht, z. B. V). "" = nichts sagen
 function mafNarration(S){
   S = S || V;
@@ -1846,6 +1953,7 @@ function mafNarration(S){
                  solo ? "Mafia, Augen auf. Du weißt eh, was zu tun ist. Leise, Habibi." : "Mafia, Augen auf. Ihr wisst eh, was zu tun ist. Leise, Brüder.",
                  solo ? "Mafia, Augen auf! Wallah, heute wird's spannend. Wen nimmst du?" : "Mafia, Augen auf! Wallah, heute wird's spannend. Wen nehmt ihr?"], seed);
       if (gh.includes(S.step)) return close(prev) + pickV(MAF_GHOST[S.step], seed);   // tote Rolle: nur verarschen
+      if (MAF_OPEN[S.step]) return close(prev) + pickV(MAF_OPEN[S.step], seed);
       if (S.step === "doc") return close(prev) + pickV(["Doktor, Augen auf! Wen rettest du heute Nacht, Habibi?", "Doc, aufwachen! Wen beschützt du heute?",
                                                         later ? "Doc, Augen auf! Kleiner Tipp: Rette nicht wieder den Falschen." : "Doc, Augen auf! Erste Nacht, erster Patient. Wen rettest du?",
                                                         "Doktor, aufwachen! Zeit, Leben zu retten. Oder es zumindest zu versuchen.", "Doktor, Augen auf! Wer braucht heute deine Hilfe? Inschallah triffst du den Richtigen.",
@@ -1875,8 +1983,9 @@ function mafNarration(S){
                                "So, Abstimmung. Wem traut ihr am wenigsten? Ehrlich sein, Leute.", "Die Stunde der Wahrheit! Handys raus und abstimmen. Wallah, ich bin gespannt.",
                                "Abstimmung! Und wer sich enthält, ist auch verdächtig. Nur so nebenbei."], seed) + roast("vote");
     case "verdict": return mafVerdictText(S.verdict, seed);
-    case "over": return (S.verdict ? mafVerdictText(S.verdict, seed) + " <br> " : S.news ? morning() + " <br> " : "") + "<revealwin>" +
-      (S.winner === "jester" ? pickV(["Der Narr gewinnt! Ganz allein! Ihr habt genau das gemacht, was er wollte. Clowns, alle miteinander.",
+    case "hunt": return mafHuntText(S.hunt, seed);
+    case "over": return (S.ann === "hunt" && S.hunt ? mafHuntText({ ...S.hunt, step:"shot" }, seed) + " <br> " : S.verdict ? mafVerdictText(S.verdict, seed) + " <br> " : S.news ? morning() + " <br> " : "") + "<revealwin>" +
+      (MAF_WIN[S.winner] ? pickV(MAF_WIN[S.winner], seed) : S.winner === "jester" ? pickV(["Der Narr gewinnt! Ganz allein! Ihr habt genau das gemacht, was er wollte. Clowns, alle miteinander.",
                                      "Und damit gewinnt: der Narr! Wer ist jetzt hier der Dumme? Genau. Ihr.", "Der Narr gewinnt! Mafia, Stadt, alle verloren. Gegen einen Clown. Peinlich.",
                                      "Ya salam! Der Narr hat gewonnen. Ihr seid alle voll reingefallen. Haram, sowas."], seed) :
        S.winner === "town" ? pickV(["Die Stadt gewinnt! Alle Mafiosi sind geschnappt. Ihr seid Legenden, Leute!", "Sieg für die Stadt! Die Mafia ist erledigt. Stabil, Leute!",
@@ -1986,6 +2095,14 @@ function mafiaFreigabe(){
   const nk = [V.code, V.round, V.phase, V.night, V.step].join("|");
   return !voiceOn || !narrKey ? 9 : narrShown === nk ? narrLevel : 0;
 }
+const MAF_WINNER = { town:"Die Stadt gewinnt!", mafia:"Die Mafia gewinnt!", jester:"Der Narr gewinnt!", exe:"Der Henker gewinnt!", killer:"Der Serienmörder gewinnt!", lovers:"Das Liebespaar gewinnt!" };
+const MAF_HOW = { guard:"ist als Leibwächter gestorben", killer:"wurde vom Serienmörder erwischt", poison:"wurde von der Hexe vergiftet", love:"ist vor Liebeskummer gestorben", bomb:"wurde von der Bombe erwischt" };
+function mafMoreList(st, list){
+  (list || []).forEach(m => {
+    if (m.how === "killSaved"){ st.appendChild(el("p", "verdict", "Der Serienmörder hat zugeschlagen, aber der Arzt hat gerettet.")); return; }
+    st.appendChild(el("p", "spyname", m.name)); st.appendChild(el("p", "verdict", MAF_HOW[m.how] + ". " + m.name + " war " + m.role + "."));
+  });
+}
 function renderMafia(st){
   const ey = el("p", "eyebrow"); ey.append("Mafia · Partie "); ey.appendChild(el("b", null, (V.round + 1) + " / " + V.total));
   if (V.night && V.phase !== "roles") ey.append(" · " + (V.phase === "night" ? "Nacht " : "Tag ") + V.night);
@@ -1993,11 +2110,13 @@ function renderMafia(st){
   const pc = id => PC[V.prog.findIndex(p => p.id === id) % PC.length];
   const inGame = V.prog.filter(p => p.inGame);
   const chips = (label) => { const ch = el("div", "chips");
-    inGame.forEach(p => { const t = label(p); const c = withAv(el("span", "chip" + (t.done ? " done" : "") + (p.alive && p.online ? "" : " off"), (p.mayor && p.alive ? "👑 " : "") + p.name + t.text), p); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
+    inGame.forEach(p => { const t = label(p); const c = withAv(el("span", "chip" + (t.done ? " done" : "") + (p.alive && p.online ? "" : " off"), (p.mayor && p.alive ? "👑 " : "") + (p.muted ? "🤐 " : "") + p.name + (p.noVote && p.alive ? " (ohne Stimme)" : "") + t.text), p); c.style.setProperty("--c", pc(p.id)); ch.appendChild(c); });
     return ch; };
   const deadText = p => p.alive ? null : { text:" ✝ " + (p.role || ""), done:false };
-  const S = V.setup, setupLine = S.mafia + " Mafia" + (S.boss ? " (davon 1 Pate)" : "") + (S.det ? ", 1 Detektiv" : "") + (S.doc ? ", 1 Arzt" : "") +
-    (S.vig ? ", 1 Rächer" : "") + (S.mayor ? ", 1 Bürgermeister" : "") + (S.jester ? ", 1 Narr" : "") + (S.cit ? ", " + S.cit + " Bürger" : "");
+  const S = V.setup, bad = ["boss","spy","sab","bomber","blackmail"].filter(k => S[k]).map(k => S[k] + " " + MAF_ROLE[k]);
+  const setupLine = S.mafia + " Mafia" + (bad.length ? " (davon " + bad.join(", ") + ")" : "") +
+    ["det","doc","mayor","vig","witch","hunter","cupid","guard","escort","seer","tracker","fool","judge","medium","twin","elder","wild","jester","killer","exe","survivor"]
+      .filter(k => S[k]).map(k => ", " + (k === "twin" ? "2 Zwillinge" : S[k] + " " + MAF_ROLE[k])).join("") + (S.cit ? ", " + S.cit + " Bürger" : "");
   const btn = (label, cls) => { const b = el("button", cls || "btn", label); b.onclick = () => host("next"); st.appendChild(b); };
   if (V.phase === "roles"){
     st.appendChild(el("p", "huge", "Mafia"));
@@ -2011,8 +2130,15 @@ function renderMafia(st){
     const T = { sleep:["Alle schließen die Augen …", "Die Nacht bricht herein."],
                 mafia:["Mafia, öffnet die Augen", V.night === 1 ? "Erkennt euch, einigt euch still auf ein Opfer und tippt es am Handy an." : "Wählt still euer Opfer am Handy."],
                 doc:["Arzt, öffne die Augen", "Wen beschützt du heute Nacht?"], det:["Detektiv, öffne die Augen", "Wen willst du überprüfen?"],
-                vig:["Rächer, öffne die Augen", "Willst du deine eine Kugel benutzen?"] }[V.step] || ["Die Stadt schläft …", ""];
-    const GH = { doc:["Arzt", "Der Arzt ist tot. Ruhe in Frieden, Doc. 🪦"], det:["Detektiv", "Der Detektiv ist tot. Fall geschlossen. 🪦"], vig:["Rächer", "Der Rächer ist tot. Die Kugel bleibt im Lauf. 🪦"] }[V.step];
+                vig:["Rächer, öffne die Augen", "Willst du deine eine Kugel benutzen?"],
+                cupid:["Amor, öffne die Augen", "Tippe am Handy zwei Verliebte an."], escort:["Gauklerin, öffne die Augen", "Wessen Nachtaufgabe fällt heute aus?"],
+                killer:["Serienmörder, öffne die Augen", "Wen erwischst du heute Nacht?"], witch:["Hexe, öffne die Augen", "Heiltrank, Gifttrank oder nichts?"],
+                guard:["Leibwächter, öffne die Augen", "Wen beschützt du mit deinem Leben?"], seer:["Seher, öffne die Augen", "Wessen Rolle willst du sehen?"],
+                tracker:["Spurenleser, öffne die Augen", "Wem folgst du heute Nacht?"], medium:["Totenbeschwörer, öffne die Augen", "Willst du einen Geist rufen?"] }[V.step] || ["Die Stadt schläft …", ""];
+    const GH = { doc:["Arzt", "Der Arzt ist tot. Ruhe in Frieden, Doc. 🪦"], det:["Detektiv", "Der Detektiv ist tot. Fall geschlossen. 🪦"], vig:["Rächer", "Der Rächer ist tot. Die Kugel bleibt im Lauf. 🪦"],
+                 escort:["Gauklerin", "Die Gauklerin ist tot. Vorhang zu. 🪦"], killer:["Serienmörder", "Der Serienmörder ist tot. Endlich. 🪦"], witch:["Hexe", "Die Hexe ist tot. Der Kessel ist kalt. 🪦"],
+                 guard:["Leibwächter", "Der Leibwächter ist tot. 🪦"], seer:["Seher", "Der Seher ist tot. Das hat er nicht kommen sehen. 🪦"], tracker:["Spurenleser", "Der Spurenleser ist tot. Seine Spur endet hier. 🪦"],
+                 medium:["Totenbeschwörer", "Der Totenbeschwörer ist jetzt selbst bei den Geistern. 🪦"] }[V.step];
     if ((V.ghost || []).includes(V.step) && GH) T.splice(0, 2, GH[0] + ", öffne die … ach nee.", GH[1]);
     st.appendChild(el("p", "huge", T[0])); st.appendChild(el("p", "hq", T[1]));
     st.append(countdown(V.endAt));
@@ -2028,7 +2154,12 @@ function renderMafia(st){
   }
   // Opfer, Urteil und Sieger erst zeigen, wenn der Erzähler verkündet (sonst verrät der Bildschirm es vorher)
   const level = mafiaFreigabe();
-  if (["morning", "verdict", "over"].includes(V.phase) && level < 1){
+  if (V.phase === "hunt" && V.step === "aim"){
+    st.appendChild(el("p", "eyebrow", "Der Jäger zieht noch einmal"));
+    st.appendChild(el("p", "spyname", V.hunt.name)); st.appendChild(el("p", "hq", "war Jäger und nimmt jemanden mit. Die Wahl kommt vom Handy."));
+    st.append(countdown(V.endAt)); btn("Nicht schießen lassen"); return;
+  }
+  if ((["morning", "verdict", "over"].includes(V.phase) || V.phase === "hunt") && level < 1){
     st.appendChild(el("p", "eyebrow", V.phase === "morning" ? "Die Stadt erwacht …" : "Die Stadt hat entschieden"));
     st.appendChild(el("p", "huge", "Psst …")); st.appendChild(el("p", "hq", "Der Erzähler verkündet es gleich."));
     return;
@@ -2036,10 +2167,13 @@ function renderMafia(st){
   if (V.phase === "morning" || (V.phase === "over" && V.news && !V.verdict)){
     const n = V.news;
     if (V.phase === "morning") st.appendChild(el("p", "eyebrow", "Die Stadt erwacht …"));
+    const SAVED = { doc:"der Arzt hat das Opfer gerettet!", guard:"ein Leibwächter hat sich dazwischengeworfen!", witch:"die Hexe hat das Opfer mit ihrem Heiltrank gerettet!", elder:"der Alte Mann hat den Angriff überstanden!" };
     if (n.victim){ st.appendChild(el("p", "spyname", n.victim)); st.appendChild(el("p", "verdict", "wurde in der Nacht von der Mafia erwischt. " + n.victim + " war " + n.victimRole + "."));
-    } else st.appendChild(el("p", "verdict", n.saved ? "Die Mafia hat zugeschlagen, aber der Arzt hat das Opfer gerettet!" : "Die Mafia hat niemanden erwischt."));
+    } else st.appendChild(el("p", "verdict", n.saved ? "Die Mafia hat zugeschlagen, aber " + SAVED[n.savedBy || "doc"] : "Die Mafia hat niemanden erwischt."));
     if (level >= 2 && n.shot){ st.appendChild(el("p", "spyname", n.shot)); st.appendChild(el("p", "verdict", "wurde vom Rächer erschossen. " + n.shot + " war " + n.shotRole + ".")); }
     if (level >= 2 && n.shotSaved) st.appendChild(el("p", "verdict", "Der Rächer hat geschossen, aber der Arzt hat auch diesen Treffer geflickt."));
+    if (level >= 2) mafMoreList(st, n.more);
+    if (level >= 2 && n.muted) st.appendChild(el("p", "verdict", "🤐 " + n.muted + " wurde erpresst: heute kein Wort und keine Stimme."));
     if (n.suspect && V.phase === "morning") st.appendChild(el("p", "muted", "Heimlicher Verdacht der Bürger heute Nacht: " + n.suspect + " (" + n.sus + (n.sus === 1 ? " Stimme)" : " Stimmen)")));
   }
   if (V.phase === "morning"){
@@ -2069,10 +2203,19 @@ function renderMafia(st){
     if (l.childNodes.length) st.appendChild(l); };
   const verdictText = () => {
     const vd = V.verdict; if (!vd) return;
+    if (vd.cancel){ st.appendChild(el("p", "verdict", "⚖️ Der Richter hat die Abstimmung abgebrochen. Niemand scheidet aus.")); voteList(); return; }
+    if (vd.fool){ st.appendChild(el("p", "spyname", vd.out)); st.appendChild(el("p", "verdict", "wurde rausgewählt, ist aber der Dorfdepp: bleibt im Spiel, darf aber nicht mehr abstimmen.")); voteList(); return; }
     if (vd.out){ st.appendChild(el("p", "spyname", vd.out)); st.appendChild(el("p", "verdict", "wurde rausgewählt und war " + vd.outRole + "."));
     } else st.appendChild(el("p", "verdict", vd.tie ? "Gleichstand! Niemand scheidet aus." : "Keine Mehrheit, niemand scheidet aus."));
+    if (level >= 2) mafMoreList(st, vd.more);
     voteList();
   };
+  const huntText = () => { const h = V.hunt; if (!h || !h.shown) return;
+    st.appendChild(el("p", "eyebrow", "Der letzte Schuss des Jägers"));
+    if (h.target){ st.appendChild(el("p", "spyname", h.target)); st.appendChild(el("p", "verdict", "wurde von " + h.name + " mitgenommen und war " + h.targetRole + ".")); }
+    else st.appendChild(el("p", "verdict", h.name + " hat nicht geschossen."));
+    if (level >= 2) mafMoreList(st, h.more); };
+  if (V.phase === "hunt"){ huntText(); btn("Weiter", "big"); return; }
   if (V.phase === "verdict"){
     st.appendChild(el("p", "eyebrow", "Die Stadt hat entschieden"));
     verdictText();
@@ -2080,12 +2223,12 @@ function renderMafia(st){
     btn("Die nächste Nacht beginnt", "big"); return;
   }
   // Partie vorbei
-  if (V.verdict) verdictText();
+  if (V.ann === "hunt") huntText(); else if (V.verdict) verdictText();
   if (level < 3){ st.appendChild(el("p", "huge", "Und …?")); return; }   // wer gewinnt, sagt gleich der Erzähler
-  st.appendChild(el("p", "huge", V.winner === "town" ? "Die Stadt gewinnt!" : V.winner === "jester" ? "Der Narr gewinnt!" : "Die Mafia gewinnt!"));
+  st.appendChild(el("p", "huge", MAF_WINNER[V.winner] || "Die Mafia gewinnt!"));
   const list = el("div", "slf-cells"); list.style.justifyContent = "center";
   inGame.slice().sort((x, y) => (V.roundPts[y.id] || 0) - (V.roundPts[x.id] || 0)).forEach(p => {
-    const pts = V.roundPts[p.id] || 0, maf = p.role === "Mafia" || p.role === "Pate";
+    const pts = V.roundPts[p.id] || 0, maf = MAF_BAD_NAMES.includes(p.role);
     const c = el("span", "slf-ans " + (pts ? "ok" : "bad")); c.style.setProperty("--c", maf ? "var(--bad)" : pc(p.id)); c.style.textDecoration = "none";
     c.append(...avs(p), el("b", null, p.name + ": "), p.role + (p.alive ? "" : " ✝"), el("span", "pts", pts ? " +" + pts : ""));
     list.appendChild(c);
