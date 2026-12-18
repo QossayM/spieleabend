@@ -1385,9 +1385,12 @@ function finish(r){
     ranking = r.players.map(p => ({ id:p.id, name:p.name, team:p.team, score:g.scores[p.id] || 0 })).sort((a,b) => b.score - a.score);
   else
     ranking = activeTeams(r).map(t => ({ name:r.teamNames[t], team:t, score:g.teamScores[t] })).sort((a,b) => b.score - a.score);
+  // Gleiche Punktzahl, gleicher Platz (z. B. 1, 1, 3).
+  ranking.forEach((x, i) => { x.rank = i && x.score === ranking[i-1].score ? ranking[i-1].rank : i+1; });
   g.phase = "end"; g.endAt = null; g.ranking = ranking; g.comment = "";
   const names = { sch:"Schätz-Duell", leo:"Leopardy", act:"Erklären, Pantomime & Zeichnen", slf:"Stadt-Land-Fluss", bluff:"Bluff-Runde", who:"Wer bin ich?", spy:"Der Spion", mafia:"Mafia", stn:"Stirnraten" };
-  aiComment(r, "Spielende bei " + names[g.kind] + ". Endstand: " + ranking.map((x, i) => (i + 1) + ". " + x.name + " " + x.score).join(", ") + ". Gratuliere dem Sieger, tröste die Letzten.",
+  aiComment(r, "Spielende bei " + names[g.kind] + ". Endstand: " + ranking.map(x => x.rank + ". " + x.name + " " + x.score).join(", ") +
+    (ranking[1]?.rank === 1 ? ". Es ist unentschieden. Würdige alle auf dem ersten Platz." : ". Gratuliere dem Sieger, tröste die Letzten."),
     t => { if (r.g !== g) return false; g.comment = t; });
 }
 

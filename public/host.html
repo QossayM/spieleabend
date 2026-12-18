@@ -280,18 +280,9 @@ header.top{flex-wrap:wrap;row-gap:10px}
 .board-wrap{width:min(100%, calc((100dvh - 420px) * 4 / 3));min-width:300px}
 .stage:has(.board-wrap){gap:14px}
 .board-canvas{display:block;width:100%;aspect-ratio:4/3;border-radius:var(--r-panel);background:var(--paper);box-shadow:0 8px 0 #cfc4b0,0 24px 50px rgb(20 3 22 / .5)}
-.podium{display:flex;flex-direction:column;gap:10px;width:100%;max-width:660px}
-.podium div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-radius:var(--r-panel);background:var(--ink);border-left:8px solid var(--c);font:700 24px var(--body)}
-.podium div>span:first-child{display:flex;align-items:center;gap:.5em;min-width:0}
 .avatar.pod-av{width:1.7em;height:1.7em}
 .avatar.sc-av{width:40px;height:40px}
 .slf-ans .avatar{align-self:center}
-.podium div:first-child{font:900 32px var(--display);letter-spacing:-.03em;background:color-mix(in srgb,var(--c) 22%,var(--ink));padding:20px 24px}
-.podium .num{white-space:nowrap}
-.podium:has(> :nth-child(6)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:940px}
-.podium:has(> :nth-child(6)) div{font-size:clamp(17px,2.1vh,24px);padding:9px 14px}
-.podium:has(> :nth-child(6)) div:first-child{font-size:clamp(22px,3vh,32px)}
-.podium:has(> :nth-child(6)) div:first-child:nth-last-child(odd){grid-column:1/-1}
 .confirm{display:flex;gap:8px;align-items:center;font-weight:700}
 .slf-top{display:flex;gap:28px;align-items:center;justify-content:center;flex-wrap:wrap}
 .slf-letter{font:900 clamp(110px,15vw,220px)/1 var(--display);color:var(--ink);background:var(--paper);border-radius:28px;padding:10px 40px 20px;box-shadow:0 10px 0 #cfc4b0;transform:rotate(-3deg)}
@@ -584,7 +575,6 @@ function sternenbuehne(st, aktionen){
     if (info.textContent === name) info.remove();
     else titel.append(info);
   }
-  if (V.phase === "end") titel.append(el("p","eyebrow","Endstand"));
   links.style.setProperty("--gc",GAME_MEDALS[key].color);
   links.append(gameMedal(key), titel);
   const uhr = inhalt.querySelector(":scope > .clock, .dh-clock .clock");
@@ -927,10 +917,11 @@ function renderLobby(st){
       el("span", ready===G.length ? "ready" : "", ready===G.length ? "● Alle "+ready+" Spiele spielbar" : ready+" von "+G.length+" Spielen spielbar"));
   }
   status.appendChild(sub);
-  const winner = V.lastResult?.ranking?.[0];
-  if (winner){
-    const last = el("div","last","🏆  Letzter Sieg  ");
-    last.appendChild(el("b",null,winner.name));
+  const lastRanking = V.lastResult?.ranking;
+  const winner = lastRanking?.[1]?.rank === 1 ? null : lastRanking?.[0];
+  if (lastRanking?.length){
+    const last = el("div","last",winner ? "🏆  Letzter Sieg  " : "Letztes Spiel  ");
+    last.appendChild(el("b",null,winner ? winner.name : "Unentschieden"));
     status.appendChild(last);
   }
   c.appendChild(status);
@@ -2308,12 +2299,18 @@ function renderMafia(st){
 /* ---------- Ende ---------- */
 function renderEnd(st){
   const r = V.ranking || [];
-  st.appendChild(el("p", "eyebrow", "Spielende"));
-  const top = r.filter(x => x.score === r[0]?.score);
-  st.appendChild(el("p", "huge sieger", top.length > 1 ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
+  const tie = r[1]?.rank === 1, alleGleich = tie && r.at(-1).rank === 1;
+  st.append(el("p", "eyebrow", "Endstand"),
+    el("p", "huge sieger", tie ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
   const p = el("div", "podium");
-  r.forEach((x, i) => { const d = el("div"); d.style.setProperty("--c", isSolo(V) ? PC[i % PC.length] : TC(x.team));
-    d.append(isSolo(V) ? withAv(el("span", null, (i+1) + ". " + x.name), x, "pod-av") : el("span", null, (i+1) + ". " + x.name), el("span", "num", x.score + " P")); p.appendChild(d); });
+  for (const x of r){
+    const zeile = el("div", x.rank === 1 && !alleGleich ? "erster" : "");
+    if (!isSolo(V)) zeile.style.setProperty("--team", TC(x.team));
+    if (!alleGleich) zeile.append(el("span","platz", x.rank + "."));
+    if (isSolo(V)) zeile.append(...avs(x,"pod-av"));
+    zeile.append(el("span","pod-name",x.name), el("span","num",x.score + " P"));
+    p.append(zeile);
+  }
   st.appendChild(p);
   if (V.comment) st.appendChild(aiLine(V.comment));
   const b = el("button", "big", "Zurück zur Lobby"); b.onclick = () => host("lobby"); st.appendChild(b);

@@ -103,7 +103,7 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .secret{font-size:14px;font-weight:600;color:var(--muted);text-align:center;margin:0}
 .rank{display:flex;flex-direction:column;gap:6px}
 .rank div{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:12px;background:var(--ink);border-left:6px solid var(--c);font-weight:800}
-.rank div:first-child{background:color-mix(in srgb,var(--c) 22%,var(--ink))}
+.rank .erster{background:color-mix(in srgb,var(--c) 22%,var(--ink))}
 form.row .big{padding:16px 20px}
 .word.small{font-size:clamp(22px,7vw,32px);padding:14px 12px;flex:1}
 .wordline{display:flex;gap:10px;align-items:center}
@@ -1218,11 +1218,11 @@ function renderWords(c){
 function renderEnd(c){
   const r = V.ranking || [];
   c.appendChild(el("p", "eyebrow", "Spielende"));
-  const tie = r.length > 1 && r[1].score === r[0].score;
+  const tie = r[1]?.rank === 1, alleGleich = tie && r.at(-1).rank === 1;
   c.appendChild(el("p", "title", tie ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
   const d = el("div", "rank");
-  r.forEach((x, i) => { const row = el("div"); row.style.setProperty("--c", isSolo(V) ? PC[i % PC.length] : TC(x.team));
-    const nm = el("span", null, (i+1) + ". " + x.name); row.append(isSolo(V) ? withAv(nm, x) : nm, el("span", "num", x.score + " P")); d.appendChild(row); });
+  r.forEach((x, i) => { const row = el("div", x.rank === 1 && !alleGleich ? "erster" : ""); row.style.setProperty("--c", isSolo(V) ? PC[i % PC.length] : TC(x.team));
+    const nm = el("span", null, (alleGleich ? "" : x.rank + ". ") + x.name); row.append(isSolo(V) ? withAv(nm, x) : nm, el("span", "num", x.score + " P")); d.appendChild(row); });
   c.appendChild(d);
   if (V.comment) c.appendChild(aiLine(V.comment));
 }

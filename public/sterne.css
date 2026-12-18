@@ -164,8 +164,26 @@ body.show{
 .inhalt .slf-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2vw;max-width:100%}
 .inhalt .slf-cat{font-size:min(1.8vw,3.2vh);padding:.55vw .9vw}
 .inhalt .slf-letter{font-size:min(14vw,23vh);padding:1vw 2.4vw}
-.inhalt .podium div{padding-block:min(1.1vh,12px)}
-.inhalt .podium div:first-child{padding-block:min(1.4vh,16px)}
+/* Endstand – höchstens sechs Zeilen, auch bei 30 Personen. */
+.podium{
+  --spalten:1;display:grid;grid-template-columns:repeat(var(--spalten),minmax(0,1fr));
+  width:44vw;gap:.85vh .7vw;font:800 min(2vw,3.55vh)/1.12 var(--body);
+}
+.podium:has(> :nth-child(6)){--spalten:2;width:70vw;font-size:min(1.8vw,3.1vh)}
+.podium:has(> :nth-child(13)){--spalten:3;width:100%;font-size:min(1.65vw,2.95vh)}
+.podium:has(> :nth-child(19)){--spalten:4;font-size:min(1.48vw,2.7vh)}
+.podium:has(> :nth-child(25)){--spalten:5;font-size:min(1.31vw,2.45vh)}
+.podium > div{
+  display:flex;align-items:center;gap:.48em;padding:.43em .65em;min-width:0;
+  border-radius:.72em;background:#3c1b44;box-shadow:inset 0 -.16em #240e2d;
+  border-left:.3em solid var(--team,transparent);color:var(--creme);
+}
+.podium .erster{background:var(--gold);color:var(--pflaume);box-shadow:inset 0 -.16em #df932d}
+.podium .platz{font-weight:900;opacity:.85}
+.podium .pod-av{box-shadow:0 0 0 .1em var(--creme)}
+.podium .pod-name{min-width:0;text-align:left}
+.podium .num{margin-left:auto;white-space:nowrap;font-weight:900}
+.podium > :not(.erster) .num{color:var(--gold)}
 .inhalt .stn-card{width:12.4vw;padding:.55vw;gap:.22vw}
 .inhalt .stn-card .avatar{width:3.85vw;height:3.85vw}
 .inhalt .stn-grid{gap:.8vw}

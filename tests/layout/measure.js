@@ -195,6 +195,28 @@ async function tab(url, w, h, mobile){
       && [...document.querySelectorAll(".maf-gruppe b")].reduce((n,b) => n + Number(b.textContent),0) === 30`))
       throw Error("Mafia-Aufstellung fehlerhaft: " + n);
   }
+  // Abbruch vor der ersten Nacht: alle 30 haben null Punkte, niemand gewinnt allein.
+  await h.ev('host("finish"); 1');
+  await shotAll("11-mafia-ende");
+  for (const [x,n] of [...hs,...ps]){
+    if (!await x.ev(`V.phase === "end" && V.ranking.every(p => p.rank === 1)
+      && document.querySelectorAll(".podium > div, .rank > div").length === 30
+      && !document.querySelector(".podium .erster, .rank .erster")`))
+      throw Error("Endstand bei Gleichstand fehlerhaft: " + n);
+  }
+  for (const [x,n] of hs){
+    if (!await x.ev(`(() => {
+      const liste = document.querySelector(".podium");
+      return liste.getBoundingClientRect().width > innerWidth * .78
+        && new Set([...liste.children].map(e => e.offsetTop)).size <= 6
+        && liste.querySelector(".pod-av").getBoundingClientRect().width >= innerWidth * .019;
+    })()`)) throw Error("Endstand zu klein: " + n);
+  }
+  await lobby();
+  for (const [x,n] of hs){
+    if (!await x.ev(`document.querySelector(".last b")?.textContent === "Unentschieden" && !document.querySelector(".pav.winner")`))
+      throw Error("Lobby zeigt bei Gleichstand einen Einzelsieg: " + n);
+  }
   for (const [x, n] of hs) console.log("Fehler Host " + n + ":", x.errs.length ? x.errs : "keine");
   for (const [p, n] of ps) console.log("Fehler Handy " + n + ":", p.errs.length ? p.errs : "keine");
   done(failed || [...hs,...ps].some(([x]) => x.errs.length) ? 1 : 0);
