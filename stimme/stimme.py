@@ -143,7 +143,7 @@ def _zahlen_trenn(t):
 SLANG = [(r"\b([Yy])allah\b", lambda m: "Jalla" if m.group(1) == "Y" else "jalla"), (r"\b([Yy])a salam\b", lambda m: ("J" if m.group(1) == "Y" else "j") + "a salam"),
          (r"\b([Yy])ani\b", lambda m: ("J" if m.group(1) == "Y" else "j") + "ani"), (r"[Çç]üş", lambda m: "Tschüsch" if m.group(0)[0] == "Ç" else "tschüsch"),
          (r"\b([Hh])abibi\b", lambda m: m.group(1) + "abiebi"), (r"\bcringe\b", lambda m: "krinsch"), (r"\bCringe\b", lambda m: "Krinsch"),
-         (r"\b([Hh])aqq\b", lambda m: m.group(1) + "akk"), (r"\b([Bb])ro\b", lambda m: m.group(1) + "roh"),
+         (r"\b([Hh])aqq\b", lambda m: m.group(1) + "akk"), (r"\bMujahid\b", lambda m: "Mudschahid"), (r"\b([Bb])ro\b", lambda m: m.group(1) + "roh"),
          (r"\b([Cc])ashout\b", lambda m: ("K" if m.group(1) == "C" else "k") + "äschaut"),
          (r"\bsafe\b", lambda m: "seif"), (r"\bSafe\b", lambda m: "Seif"), (r"\b([Ss])heesh\b", lambda m: ("Sch" if m.group(1) == "S" else "sch") + "iesch")]
 def slang(text):
