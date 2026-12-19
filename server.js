@@ -113,7 +113,10 @@ const OWN_MS = 30000, STEAL_MS = 25000, RESULT_MS = 15000;
 function leoStart(r, o){
   const rows = o.board === "kurz" ? [1,3,5,7] : [0,1,2,3,4,5,6,7];
   const picks = {};
-  const cats = drawFresh(r, LEO.pool.map((c, i) => i), i => "lc|" + LEO.pool[i].name, Math.min(6, LEO.pool.length));
+  const want = [...new Set((Array.isArray(o.cats) ? o.cats : []).map(n => LEO.pool.findIndex(c => c.name === n)).filter(i => i >= 0))].slice(0, 6);
+  want.forEach(i => seenAdd(r, "lc|" + LEO.pool[i].name));
+  const rest = drawFresh(r, LEO.pool.map((c, i) => i).filter(i => !want.includes(i)), i => "lc|" + LEO.pool[i].name, Math.min(6, LEO.pool.length) - want.length);
+  const cats = shuffle([...want, ...rest]);
   cats.forEach((pi, ci) => rows.forEach(lv => {
     const list = LEO.pool[pi].lv[lv];
     const [q] = drawFresh(r, list, e => "l|" + e[0], 1);
@@ -1410,7 +1413,7 @@ function view(r, me, host){
     you: me ? { id:me.id, name:me.name, team:me.team, av:me.av } : null,
     teamCount:r.teamCount,
     teams:[...Array(r.teamCount).keys()].map(t => ({ name:r.teamNames[t], members:membersOf(r,t).map(p => ({ id:p.id, name:p.name, av:p.av, online:p.conns > 0, bot:!!p.bot })) })),
-    game:g ? g.kind : null, lastResult:r.lastResult, schCats:SCH_CATS,
+    game:g ? g.kind : null, lastResult:r.lastResult, schCats:SCH_CATS, leoCats:LEO.pool.map(c => c.name),
     ai: host ? { ...AI.status(), enabled:r.ai !== false, mod:r.mod !== false } : undefined,
     voice: host ? (voiceOnline() ? voice.tag || true : false) : undefined   // Mac-Stimme verbunden? (welche Stimme)
   };

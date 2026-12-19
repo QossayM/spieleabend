@@ -410,6 +410,8 @@ const MAF_MIN = { witch:6, hunter:6, cupid:6, guard:7, clown:7, elder:7, fool:7,
 const MAF_BAD_NAMES = ["Mafia", "Pate", "Spion", "Saboteur", "Bombenleger", "Erpresser"];
 if (!Array.isArray(opts.mafia.extra)) opts.mafia.extra = ["boss","mayor","jester","vig"];
 if (!opts.spy || ![3,5,8].includes(opts.spy.rounds) || ![180,300,420].includes(opts.spy.time)) opts.spy = { rounds:5, time:300 };
+if (!opts.leo || !["kurz","voll"].includes(opts.leo.board)) opts.leo = { board:"kurz" };
+if (!Array.isArray(opts.leo.cats)) opts.leo.cats = [];
 if (!opts.stn || ![0,60,90].includes(opts.stn.tempo)) opts.stn = { tempo:0 };
 const MODE_N = { say:"Erklären", mime:"Pantomime", draw:"Zeichnen" }, MODE_C = { say:"var(--say)", mime:"var(--mime)", draw:"var(--draw)" };
 const board = makeBoard();
@@ -791,11 +793,17 @@ function lobbyGames(){
       const oc = opt("Kategorien", cats); oc.classList.add("wide"); box.appendChild(oc);
     } });
 
-  add("leo", { title:"Leopardy", tag:"Teams wählen reihum ein Feld, bei Fehlern wird geklaut. 6 von 18 Themen pro Spiel.", color:"var(--t2)", need:"2+ Teams",
-    summary:["Eintippen", opts.leo.board === "kurz" ? "24 Felder" : "48 Felder"].join(" · "),
+  add("leo", { title:"Leopardy", tag:"Teams wählen reihum ein Feld, bei Fehlern wird geklaut. 6 Themen pro Spiel, frei wählbar.", color:"var(--t2)", need:"2+ Teams",
+    summary:["Eintippen", opts.leo.board === "kurz" ? "24 Felder" : "48 Felder", opts.leo.cats.length ? opts.leo.cats.length + " Themen gewählt" : "Themen zufällig"].join(" · "),
     start:() => host("start", { game:"leo", opts:opts.leo }),
     settings:box => {
       box.append(opt("Brett", seg(["kurz","voll"], opts.leo.board, x => x === "kurz" ? "Kurz, 24 Felder" : "Voll, 48 Felder", x => opts.leo.board = x)));
+      const lc = el("div", "seg"), rnd = !opts.leo.cats.length;
+      const rb = el("button", null, "Zufällig"); rb.setAttribute("aria-pressed", rnd); rb.onclick = () => { opts.leo.cats = []; saveOpts(); render(); }; lc.appendChild(rb);
+      (V.leoCats || []).forEach(c => { const on = opts.leo.cats.includes(c), bt = el("button", null, c); bt.setAttribute("aria-pressed", on);
+        bt.disabled = !on && opts.leo.cats.length >= 6;
+        bt.onclick = () => { const s2 = new Set(opts.leo.cats); on ? s2.delete(c) : s2.add(c); opts.leo.cats = [...s2].slice(0, 6); saveOpts(); render(); }; lc.appendChild(bt); });
+      const lo = opt("Themen (bis zu 6, der Rest wird zufällig ergänzt)", lc); lo.classList.add("wide"); box.appendChild(lo);
       note(box, "Kein Buzzer: Die Teams sind reihum dran, wählen ein Feld und tippen eine Antwort. Liegt das Team falsch, dürfen alle anderen klauen: das erste richtige bekommt die Punkte. Falsch kostet nichts. Tippfehler sind egal, die KI erkennt auch Umschreibungen.");
     } });
 
