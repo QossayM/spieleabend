@@ -515,7 +515,6 @@ function renderSlf(st){
   if (V.phase === "review"){
     st.classList.add("top");
     const v = el("p", "verdict"); v.append("Buchstabe " + V.letter + ": ", V.stopBy ? V.stopBy + " hat gestoppt!" : "Zeit um!"); st.appendChild(v);
-    if (V.comment) st.appendChild(aiLine(V.comment));
     const t = el("div", "slf-table");
     V.cats.forEach((cat, ci) => {
       const row = el("div", "slf-row"); row.appendChild(el("div", "slf-rowcat", cat));
@@ -674,11 +673,6 @@ function renderTop(tb, inGame){
   }
   const mb = el("button", "btn music", musicOn ? "Musik an" : "Musik aus"); mb.setAttribute("aria-pressed", musicOn);
   mb.title = "Hintergrundmusik ein- oder ausschalten"; mb.onclick = () => setMusic(!musicOn); tb.appendChild(mb);
-  if (V.ai){
-    const md = el("button", "btn music", V.ai.mod ? "Moderator an" : "Moderator aus"); md.setAttribute("aria-pressed", V.ai.mod);
-    md.title = "KI-Moderator ein- oder ausschalten (die KI-Prüfung der Antworten bleibt davon unberührt)";
-    md.onclick = () => host("mod", { on:!V.ai.mod }); tb.appendChild(md);
-  }
   if (V.game === "mafia"){
     const vb = el("button", "btn music", voiceOn ? (V.voice ? "Erzähler: KI-Stimme" : "Erzähler: Browser") : "Erzähler aus"); vb.setAttribute("aria-pressed", voiceOn);
     vb.title = "Erzählerstimme ein- oder ausschalten";
@@ -1173,7 +1167,6 @@ function renderSch(st){
   const vd = el("p", "verdict", !best.length ? "Keiner hat geschätzt" : best.map(p => p.name).join(" & ") + (best.length > 1 ? " sind gleich nah" : " holt den Punkt"));
   if (best.length === 1) vd.style.color = schColor(best[0]);
   st.appendChild(vd);
-  if (V.comment) st.appendChild(aiLine(V.comment));
   const nb = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächste Frage"); nb.onclick = () => host("next"); st.appendChild(nb);
 }
 
@@ -1335,7 +1328,6 @@ function renderBluff(st){
   if (best.length){ const nm = id => (V.prog.find(p => p.id === id) || {}).name || "?";
     const top = best.filter(x => x[1] === best[0][1]).map(x => nm(x[0]));
     st.appendChild(el("p", "verdict", top.join(" & ") + " " + (top.length > 1 ? "holen" : "holt") + " +" + best[0][1])); }
-  if (V.comment) st.appendChild(aiLine(V.comment));
   const n = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächste Frage"); n.onclick = () => host("next"); st.appendChild(n);
 }
 
@@ -1370,7 +1362,6 @@ function renderWho(st){
     for (const p of fehler) list.append(el("span","chip",p.name + ": " + p.guesses.filter(x=>x.ok===false).map(x=>x.text).join(", ")));
     st.append(list);
   }
-  if (V.comment) st.appendChild(aiLine(V.comment));
   const n = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächstes Rätsel"); n.onclick = () => host("next"); st.appendChild(n);
 }
 
@@ -1488,7 +1479,6 @@ function renderStirn(st){
   if (V.phase === "reveal"){
     st.appendChild(el("p", "huge", "Aufgelöst!"));
     st.appendChild(grid(true));
-    if (V.comment) st.appendChild(aiLine(V.comment));
     const n = el("button", "btn", "Zur Wertung"); n.onclick = () => host("next"); st.appendChild(n);
     return;
   }
@@ -1554,7 +1544,6 @@ function renderSpy(st){
     list.appendChild(c);
   });
   st.appendChild(list);
-  if (V.comment) st.appendChild(aiLine(V.comment));
   const n = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächste Runde"); n.onclick = () => host("next"); st.appendChild(n);
 }
 
@@ -2368,7 +2357,6 @@ function renderMafia(st){
     if (n.suspect && V.phase === "morning") st.appendChild(el("p", "muted", "Heimlicher Verdacht der Bürger heute Nacht: " + n.suspect + " (" + n.sus + (n.sus === 1 ? " Stimme)" : " Stimmen)")));
   }
   if (V.phase === "morning"){
-    if (V.comment) st.appendChild(aiLine(V.comment));
     st.append(countdown(V.endAt)); btn("Zur Diskussion", "big"); return;
   }
   if (V.phase === "day"){
@@ -2377,7 +2365,6 @@ function renderMafia(st){
     if (V.mayor) st.appendChild(el("p", "verdict", "👑 " + V.mayor + " ist Bürgermeister: Die Stimme zählt doppelt."));
     if (V.clown) st.appendChild(el("p", "verdict", "🤡 Der Clown hat " + V.clown.name + " aufgedeckt: " + V.clown.name + " ist " + V.clown.role + "!"));
     st.append(countdown(V.endAt), timebar(V.endAt, V.time));
-    if (V.comment) st.appendChild(aiLine(V.comment));
     st.appendChild(chips(p => deadText(p) || { text:p.ready ? " will abstimmen" : "", done:p.ready }));
     const liv = inGame.filter(p => p.alive && p.online).length, want = inGame.filter(p => p.alive && p.ready).length;
     st.appendChild(el("p", "muted", "Wer abstimmen will, tippt am Handy auf „Abstimmen!“. Ab " + (Math.floor(liv / 2) + 1) + " Stimmen geht es los (bisher " + want + ")."));
@@ -2413,7 +2400,6 @@ function renderMafia(st){
   if (V.phase === "verdict"){
     st.appendChild(el("p", "eyebrow", "Die Stadt hat entschieden"));
     verdictText();
-    if (V.comment) st.appendChild(aiLine(V.comment));
     btn("Die nächste Nacht beginnt", "big"); return;
   }
   // Partie vorbei
@@ -2428,7 +2414,6 @@ function renderMafia(st){
     list.appendChild(c);
   });
   st.appendChild(list);
-  if (V.comment) st.appendChild(aiLine(V.comment));
   btn(V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächste Partie", "big");
 }
 
@@ -2448,7 +2433,6 @@ function renderEnd(st){
     p.append(zeile);
   }
   st.appendChild(p);
-  if (V.comment) st.appendChild(aiLine(V.comment));
   const b = el("button", "big", "Zurück zur Lobby"); b.onclick = () => host("lobby"); st.appendChild(b);
 }
 

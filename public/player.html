@@ -662,7 +662,6 @@ function renderSlf(c){
     V.cats.forEach((cat, ci) => { const e = mine[ci]; const row = el("div"); row.style.setProperty("--c", e && e.st === "ok" ? "var(--ok)" : "var(--bad)");
       row.append(el("span", null, cat + ": " + (e ? e.t : "–")), el("span", "num", e && e.st === "ok" ? "✓" : "✗")); list.appendChild(row); });
     c.appendChild(list);
-    if (V.comment) c.appendChild(aiLine(V.comment));
     c.appendChild(el("p", "secret", "Die Auswertung steht am Fernseher. Gleich geht's weiter."));
   }
 }
@@ -708,7 +707,6 @@ function renderBluff(c){
   c.appendChild(el("p", "ans", V.truth));
   if (mine) c.appendChild(el("p", "wait", mine.truth ? "Du hast die echte Antwort gefunden (+2)." : "Du bist auf „" + mine.text + "“ von " + mine.by.join(" & ") + " hereingefallen."));
   if (myLie) c.appendChild(el("p", "wait", myLie.voters.length ? "Auf deine Lüge sind " + myLie.voters.join(", ") + " hereingefallen (+" + myLie.voters.filter(n => n !== V.you.name).length + ")." : "Auf deine Lüge ist keiner hereingefallen."));
-  if (V.comment) c.appendChild(aiLine(V.comment));
   c.appendChild(el("p", "secret", "Die ganze Auflösung steht am Fernseher."));
 }
 
@@ -723,7 +721,6 @@ function renderWho(c){
     c.appendChild(el("p", "eyebrow", "Lösung"));
     c.appendChild(el("p", "ans", V.answer));
     c.appendChild(ol);
-    if (V.comment) c.appendChild(aiLine(V.comment));
     return;
   }
   c.appendChild(ol);
@@ -837,7 +834,6 @@ function renderStirn(c){
   if (V.phase === "reveal"){
     c.appendChild(el("p", "result", me.solved ? "Du warst " + me.ident + ". Erraten als " + me.solved.rank + ". (+" + me.solved.pts + ")" : me.ident ? "Du warst " + me.ident + "." : "Aufgelöst!"));
     stnList(c, true);
-    if (V.comment) c.appendChild(aiLine(V.comment));
     return;
   }
   // Fragerunde
@@ -935,7 +931,6 @@ function renderSpy(c){
   c.appendChild(el("p", "result", head));
   c.appendChild(el("p", "wait", (V.spyId === V.you.id ? "Du warst der Spion." : "Der Spion war " + V.spyName + ".") + " Der Ort war:"));
   c.appendChild(el("p", "ans", V.place));
-  if (V.comment) c.appendChild(aiLine(V.comment));
   c.appendChild(el("p", "secret", "Die ganze Auflösung steht am Fernseher."));
 }
 
@@ -1110,7 +1105,6 @@ function renderMafia(c){
     V.prog.filter(p => p.inGame).forEach(p => { const row = el("div"); row.style.setProperty("--c", MAF_BAD_NAMES.includes(p.role) ? "var(--bad)" : "var(--ok)");
       row.append(withAv(el("span", null, p.name + (p.alive ? "" : " ✝")), p), el("span", "num", p.role || "")); list.appendChild(row); });
     c.appendChild(list);
-    if (V.comment) c.appendChild(aiLine(V.comment));
     return;
   }
   if (me.hunting){                                     // Mujahid: letzter Schuss
@@ -1256,7 +1250,6 @@ function renderMafia(c){
   }
   if (V.phase === "verdict"){
     mafNews(c);
-    if (V.comment) c.appendChild(aiLine(V.comment));
     c.appendChild(el("p", "wait", "Gleich beginnt die nächste Nacht."));
   }
 }
@@ -1284,7 +1277,6 @@ function renderEnd(c){
   r.forEach((x, i) => { const row = el("div", x.rank === 1 && !alleGleich ? "erster" : ""); row.style.setProperty("--c", isSolo(V) ? PC[i % PC.length] : TC(x.team));
     const nm = el("span", null, (alleGleich ? "" : x.rank + ". ") + x.name); row.append(isSolo(V) ? withAv(nm, x) : nm, el("span", "num", x.score + " P")); d.appendChild(row); });
   c.appendChild(d);
-  if (V.comment) c.appendChild(aiLine(V.comment));
 }
 
 start();

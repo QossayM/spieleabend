@@ -11,6 +11,7 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe. Älte
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (erste VoiceDesign-Version, Kennung ea12aa184a, `q3`), Paket `public/pack/` (440) passt dazu. Mac-App braucht einmal Doppelklick auf `stimme/App-einrichten.command`.
 
 ## Verlauf (neueste oben, Details im Archiv)
+- 19.12. Claude – KI-Moderator entfernt (aiComment, Satz im Spiel, „Moderator an“-Knopf, v.comment, aiLine, CSS); KI-Prüfung der Antworten bleibt. server.js, host.html, player.html, common.js, style.css, ANLEITUNG.md. Lokal, ohne Commit.
 - 19.12. Claude – Neues Teamspiel Wortbombe (`wb…`): laut rufen, Halter tippt „Weiter“ (1 s Sperre), Bombe wechselt Teams, Einspruch der Gegenseite in 4 s, geheime Zündschnur, Knall = +1 für alle anderen, Ziel 3/5/7; TV-Ticken, Leertaste. server.js, host.html (Regal 10 Spalten), player.html, common.js, data/wortbombe.json, tests/wortbombe.js, run.sh, measure.js, CLAUDE.md. Volle Testreihe + measure grün. Lokal, ohne Commit.
 - 19.12. Claude – Leopardy: Themenauswahl am TV (bis 6, Rest zufällig; opts.leo.cats), alle 768 Fragen je Thema nach Schwierigkeit neu bewertet und auf 100–800 verteilt (355 verschoben). server.js, host.html, data/leopardy.json. full, e2e, measure grün. Lokal.
 - 18.12. Codex – Endstand am TV bis 5 Spalten, gleiche Plätze bei Punktgleichheit auf TV und Handy, keine Einzelkrone bei Gleichstand. public/host.html, sterne.css, player.html, server.js, tests/layout/measure.js. 250 Layoutmessungen, 8 Rangfolgen und alle 13 Testgruppen grün.

@@ -91,12 +91,8 @@ function schReveal(r){
     if (g.mode === "team" && p) g.teamScores[p.team] += pts[id];
   });
   g.last = { pts, hit, closest };
-  g.phase = "reveal"; g.endAt = null; g.comment = "";
+  g.phase = "reveal"; g.endAt = null;
   const nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
-  if (ids.length) aiComment(r, "Schätzfrage: " + Q[0] + " Richtige Antwort: " + a + " " + Q[2] + ". Geschätzte Werte (keine Punkte), Abweichung schon ausgerechnet, bitte genau diese Zahlen verwenden und nicht selbst rechnen: " +
-    ids.map(id => { const dv = g.guesses[id] - a, f = x => Number(Math.round(x * 100) / 100).toLocaleString("de-AT");
-      return nm(id) + " schätzte " + f(g.guesses[id]) + " " + Q[2] + " (" + (dv === 0 ? "genau richtig" : f(Math.abs(dv)) + " " + (year ? "Jahre" : Q[2]) + (dv > 0 ? " zu viel" : " zu wenig")) + ")"; }).join(", ") +
-    ". Am nächsten dran: " + closest.map(nm).join(" und ") + ".", t => { if (r.g !== g || g.phase !== "reveal" || g.order[g.round] !== qi) return false; g.comment = t; });
 }
 function schNext(r){
   const g = r.g; if (g.phase !== "reveal") return;
@@ -310,7 +306,6 @@ function drawSync(r, only){
 
 /* ---------------- KI-Helfer ---------------- */
 const aiOn = r => r.ai !== false && AI.available();
-const SAFE = "Familienfreundlich, nie gemein oder anzüglich, keine Schimpfwörter, nichts, was religiöse Gefühle verletzt (viele Spieler sind muslimisch).";
 // Prüft getippte Lösungen, die der Tippfehler-Check nicht erkannt hat (Synonyme, Kurzformen, andere Sprache)
 const guessChecker = AI.makeChecker({
   system: "Du bist Schiedsrichter bei einem deutschsprachigen Quiz- und Ratespiel. Für jedes Item: Meint 'eingabe' dieselbe Sache wie 'loesung'? " +
@@ -390,19 +385,6 @@ const slfChecker = AI.makeChecker({
     return { ok:!fail, hint:fail ? String(x.hint || "").slice(0, 80) || fail : "", info:String(x.was || "").slice(0, 80) };
   },
 });
-// KI-Moderator: ein lockerer Satz zu einer Situation. Läuft im Hintergrund, das Spiel wartet nie darauf.
-function aiComment(r, situation, apply){
-  if (!aiOn(r) || r.mod === false) return;   // Moderator separat abschaltbar
-  AI.chat("Du bist der Moderator eines Spieleabends unter Freunden: der große Bruder einer Clique von 20- bis 30-Jährigen mit arabischen, türkischen und afghanischen Wurzeln. " +
-    "Entspannt, trockener Humor, du ziehst die anderen liebevoll auf. Sprich lockeres, gesprochenes Deutsch, kurze Sätze, meist „Leute“ (es spielen auch Frauen mit). " +
-    "Red wie die Jungs im Gruppenchat: Bro, Bruder, Brüder, Jungs, digga, geil, Boah, stark, was los, und zack, alle rasten aus, bei Allah, macht euer Haqq halal (beim Abschied), yallah, inschallah. " +
-    "Höchstens ein solches Wort pro Satz, nicht übertreiben. Nie „wallah“, sondern „bei Allah“. " +
-    "Schreibe genau EINEN kurzen Satz (höchstens 22 Wörter) zur Situation, nenne gern Namen. Erfinde keine Fakten, die nicht in der Situation stehen. " + SAFE +
-    " Antworte nur als JSON: {\"text\":\"...\"}", situation, { maxTokens:400, temperature:0.9 })
-    .then(o => { const t = String(o && o.text || "").trim().slice(0, 220); if (t && apply(t) !== false) broadcast(r); })
-    .catch(() => {});
-}
-
 /* ---------------- Gedächtnis gegen Wiederholungen ----------------
    Gezogene Fragen und Begriffe werden als kurze Kennungen gemerkt. Der Host-Browser speichert sie dauerhaft
    und schickt sie beim Erstellen eines Raums mit, so wiederholt sich auch nach Neustarts nichts, bis eine Liste durch ist. */
@@ -436,7 +418,7 @@ const slfNorm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀
   .replace(/^(der|die|das|ein|eine|the|el|al)[\s-]+/, "").replace(/[^a-z0-9]+/g, " ").trim();
 const slfLetterOk = (t, L) => slfNorm(t).charAt(0).toUpperCase() === L;
 function slfStart(r, o){
-  r.g = { kind:"slf", rounds:[3,5,8].includes(+o.rounds) ? +o.rounds : 5, round:-1, usedLetters:[], scores:{}, comment:"" };
+  r.g = { kind:"slf", rounds:[3,5,8].includes(+o.rounds) ? +o.rounds : 5, round:-1, usedLetters:[], scores:{} };
   slfRound(r);
 }
 function slfRound(r){
@@ -444,7 +426,7 @@ function slfRound(r){
   const letters = SLF_LETTERS.filter(L => !g.usedLetters.includes(L));
   g.letter = pickRand(letters.length ? letters : SLF_LETTERS); g.usedLetters.push(g.letter);
   g.cats = drawFresh(r, SLF_CATS, c => "sc|" + c, SLF_N);
-  g.ans = {}; g.phase = "write"; g.stopBy = null; g.endAt = Date.now() + SLF_MS; g.comment = "";
+  g.ans = {}; g.phase = "write"; g.stopBy = null; g.endAt = Date.now() + SLF_MS;
   setTimer(r, SLF_MS, () => slfStop(r, null));
 }
 // Antwort speichern. draft = noch am Tippen: nur merken (zählt, wenn die Zeit abläuft), noch nicht prüfen.
@@ -499,9 +481,6 @@ function slfStop(r, pid){
   r.players.forEach(p => (g.ans[p.id] || []).forEach((e, ci) => { if (e && e.st === "draft") slfCheck(r, p, ci, e); }));
   const sc = slfScore(r), best = Object.entries(sc.tot).sort((a, b) => b[1] - a[1])[0];
   const nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
-  aiComment(r, `Stadt-Land-Fluss, Buchstabe ${g.letter}. ${pid ? nm(pid) + " hat als Erstes alles richtig gehabt und gestoppt." : "Die Zeit ist abgelaufen."} ` +
-    `Antworten: ${r.players.map(p => nm(p.id) + ": " + (g.ans[p.id] || []).map((e, i) => g.cats[i] + "=" + (e ? e.t : "-")).join(", ")).join(" | ")}. ` +
-    (best ? `Vorne in dieser Runde: ${nm(best[0])} mit ${best[1]} Punkten.` : ""), t => { if (r.g !== g) return false; g.comment = t; });
 }
 // Klassische Wertung: einzige gültige Antwort 20, eigene Antwort 10, doppelte 5, leer/ungültig 0
 function slfScore(r){
@@ -535,12 +514,12 @@ const blfQ = g => BLF[g.order[g.round]];
 function blfStart(r, o){
   const n = [5,8,10].includes(+o.rounds) ? +o.rounds : 8;
   const order = drawFresh(r, BLF.map((q, i) => i), i => "b|" + BLF[i][0], Math.min(n, BLF.length));
-  r.g = { kind:"bluff", order, round:-1, scores:{}, comment:"" };
+  r.g = { kind:"bluff", order, round:-1, scores:{} };
   blfRound(r);
 }
 function blfRound(r){
   const g = r.g; g.round++;
-  g.lies = {}; g.votes = {}; g.opts = null; g.last = null; g.phase = "write"; g.comment = "";
+  g.lies = {}; g.votes = {}; g.opts = null; g.last = null; g.phase = "write";
   g.endAt = Date.now() + BLF_WRITE_MS; setTimer(r, BLF_WRITE_MS, () => blfVote(r));
 }
 // Gibt eine Fehlermeldung für den Spieler zurück oder null
@@ -596,13 +575,10 @@ function blfReveal(r){
     if (o.truth) add(pid, 2); else o.by.forEach(a => { if (a !== pid) add(a, 1); });
   });
   Object.entries(pts).forEach(([id, n]) => g.scores[id] = (g.scores[id] || 0) + n);
-  g.last = pts; g.phase = "reveal"; g.endAt = null; g.comment = "";
+  g.last = pts; g.phase = "reveal"; g.endAt = null;
   const nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
   const fell = o => Object.keys(g.votes).filter(k => g.votes[k] === o.id).map(nm);
   const [q, a] = blfQ(g);
-  if (Object.keys(g.votes).length) aiComment(r, "Bluff-Runde. Frage: " + q + " Echte Antwort: " + a + ". " +
-    g.opts.filter(o => !o.truth).map(o => "Erfundene Antwort von " + o.by.map(nm).join(" und ") + ": „" + o.text + "“, reingefallen: " + (fell(o).join(", ") || "niemand")).join(". ") +
-    ". Die echte Antwort gefunden: " + (fell(g.opts.find(o => o.truth)).join(", ") || "niemand") + ".", t => { if (r.g !== g || g.phase !== "reveal") return false; g.comment = t; });
 }
 function blfNext(r){
   const g = r.g; if (g.phase !== "reveal") return;
@@ -619,12 +595,12 @@ function whoStart(r, o){
   const n = [5,8,10].includes(+o.rounds) ? +o.rounds : 8;
   const tempo = [12,20,0].includes(+o.tempo) ? +o.tempo : 20;
   const order = drawFresh(r, WHO.map((w, i) => i), i => "w|" + WHO[i].a, Math.min(n, WHO.length));
-  r.g = { kind:"who", order, round:-1, tempo, scores:{}, comment:"" };
+  r.g = { kind:"who", order, round:-1, tempo, scores:{} };
   whoRound(r);
 }
 function whoRound(r){
   const g = r.g; g.round++;
-  g.hint = 0; g.solved = {}; g.lock = {}; g.guesses = {}; g.phase = "hints"; g.comment = "";
+  g.hint = 0; g.solved = {}; g.lock = {}; g.guesses = {}; g.phase = "hints";
   whoTimer(r);
 }
 function whoTimer(r){
@@ -665,12 +641,10 @@ function whoMaybeReveal(r){
 }
 function whoReveal(r){
   const g = r.g; if (g.phase !== "hints") return;
-  clearTimer(r); g.phase = "reveal"; g.endAt = null; g.comment = "";
+  clearTimer(r); g.phase = "reveal"; g.endAt = null;
   const W = whoW(g), nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
   const solved = Object.entries(g.solved).sort((x, y) => x[1].h - y[1].h);
   const wrong = Object.entries(g.guesses).flatMap(([id, l]) => l.filter(e => e.ok === false).map(e => nm(id) + ": „" + e.text + "“"));
-  aiComment(r, "Wer bin ich? Lösung: " + W.a + ". " + (solved.length ? "Erraten haben es: " + solved.map(([id, s]) => nm(id) + " beim " + (s.h + 1) + ". Hinweis").join(", ") + "." : "Keiner hat es erraten.") +
-    (wrong.length ? " Falsche Tipps: " + wrong.slice(0, 8).join(", ") + "." : ""), t => { if (r.g !== g || g.phase !== "reveal") return false; g.comment = t; });
 }
 function whoNext(r){
   const g = r.g; if (g.phase !== "reveal") return;
@@ -688,7 +662,7 @@ function spyStart(r, o){
   const n = [3,5,8].includes(+o.rounds) ? +o.rounds : 5;
   const time = [180,300,420].includes(+o.time) ? +o.time : 300;
   const order = drawFresh(r, SPY.map((s, i) => i), i => "s|" + SPY[i].o, Math.min(n, SPY.length));
-  r.g = { kind:"spy", order, round:-1, time, scores:{}, spyCount:{}, comment:"" };
+  r.g = { kind:"spy", order, round:-1, time, scores:{}, spyCount:{} };
   spyRound(r);
 }
 function spyRound(r){
@@ -704,7 +678,7 @@ function spyRound(r){
   g.places = [...others, P.o].sort((a, b) => a.localeCompare(b, "de"));
   g.starter = pickRand(r.players).id;
   g.ready = {}; g.votes = {}; g.guess = null; g.caught = null; g.outcome = null; g.last = null;
-  g.phase = "talk"; g.comment = "";
+  g.phase = "talk";
   g.endAt = Date.now() + g.time * 1000; setTimer(r, g.time * 1000, () => spyVote(r));
 }
 // Mehr als die Hälfte will abstimmen: los geht's
@@ -763,14 +737,13 @@ function spyReveal(r, outcome){
     else { others.forEach(p => add(p.id, 2)); if (outcome === "lastOk") add(g.spy, 3); }
   }
   Object.entries(pts).forEach(([id, n]) => g.scores[id] = (g.scores[id] || 0) + n);
-  g.last = pts; g.outcome = outcome; g.phase = "reveal"; g.endAt = null; g.comment = "";
+  g.last = pts; g.outcome = outcome; g.phase = "reveal"; g.endAt = null;
   const nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
   const what = { guessOk:"hat den Ort mitten in der Fragerunde erraten und gewinnt die Runde",
     guessBad:"hat sich verraten, weil er den Ort falsch geraten hat (" + g.guess + ")",
     escaped:"blieb unerkannt" + (g.accused ? ", stattdessen wurde " + nm(g.accused) + " verdächtigt" : ", die Abstimmung ging unentschieden aus"),
     caught:"wurde entlarvt" + (g.guess ? " und hat auch den Ort falsch geraten (" + g.guess + ")" : ""),
     lastOk:"wurde zwar entlarvt, hat aber in letzter Sekunde den Ort erraten" }[outcome];
-  aiComment(r, "Spiel „Der Spion“. Ort: " + spyP(g).o + ". Der Spion war " + nm(g.spy) + " und " + what + ".", t => { if (r.g !== g || g.phase !== "reveal") return false; g.comment = t; });
 }
 function spyNext(r){
   const g = r.g; if (g.phase !== "reveal") return;
@@ -789,7 +762,7 @@ function stnStart(r, o){
   const order = shuffle(r.players.map(p => p.id));
   const forWho = {}; order.forEach((id, i) => forWho[id] = order[(i + 1) % order.length]);
   r.g = { kind:"stn", phase:"write", order, forWho, ident:{}, tempo, scores:{}, solved:{}, nSolved:0,
-          turn:null, turnN:0, lastGuess:null, comment:"", endAt:null };
+          turn:null, turnN:0, lastGuess:null, endAt:null };
   r.players.forEach(p => { if (p.conns === 0) stnFill(r, p.id); });   // Bots und Abwesende: Vorschlag aus der Liste
   stnMaybePlay(r);
 }
@@ -853,10 +826,8 @@ function stnConfirm(r, p){
 }
 function stnReveal(r){
   const g = r.g; if (g.phase === "reveal" || g.phase === "end") return;
-  clearTimer(r); g.phase = "reveal"; g.endAt = null; g.comment = "";
+  clearTimer(r); g.phase = "reveal"; g.endAt = null;
   const nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
-  aiComment(r, "Spiel „Stirnraten“ ist aufgelöst. " + g.order.map(id => nm(id) + " war " + (g.ident[id] || {}).t + (g.solved[id] ? " (als " + g.solved[id].rank + ". erraten)" : " (nicht erraten)")).join(", ") + ".",
-    t => { if (r.g !== g || g.phase !== "reveal") return false; g.comment = t; });
 }
 
 /* ---------------- Mafia (über mehrere Partien, Punkte pro Person) ----------------
@@ -928,7 +899,7 @@ function mafStart(r, o){
   const total = [1,3,5].includes(+o.rounds) ? +o.rounds : 3;
   const time = [120,180,300].includes(+o.time) ? +o.time : 180;
   const extra = Array.isArray(o.extra) ? MAF_EXTRA.filter(k => o.extra.includes(k)) : MAF_DEFAULT;
-  r.g = { kind:"mafia", total, round:-1, time, nightMode:o.night === "phone" ? "phone" : "eyes", extra, scores:{}, mafCount:{}, comment:"" };
+  r.g = { kind:"mafia", total, round:-1, time, nightMode:o.night === "phone" ? "phone" : "eyes", extra, scores:{}, mafCount:{} };
   mafRound(r);
 }
 function mafRound(r){
@@ -965,7 +936,7 @@ function mafRound(r){
     if (opts.length) g.exeTarget[id] = pickRand(opts); else g.roles[id] = "jester";
   });
   g.news = null; g.verdict = null; g.winner = null; g.last = null;
-  g.phase = "roles"; g.step = null; g.comment = "";
+  g.phase = "roles"; g.step = null;
   mafTimed(r, MAF_ROLES_MS, 25000, () => mafNight(r), 180000);   // in der 1. Runde erklärt der Erzähler die Rollen: dafür länger warten
 }
 function mafReady(r, p){
@@ -984,7 +955,7 @@ function mafNight(r){
   const g = r.g; if (g.phase !== "roles" && g.phase !== "verdict" && g.phase !== "hunt") return;
   if (g.night === 0) mafWildPick(r);
   g.night++; g.acts = {}; g.acts2 = {}; g.ready = {}; g.news = null; g.verdict = null; g.hunt = null; g.closing = false; g.pending = null; g.phase = "night"; g.step = null;
-  g.comment = ""; g.healNow = false; g.ghostCall = null; g.muted = null; g.clownNews = null;
+  g.healNow = false; g.ghostCall = null; g.muted = null; g.clownNews = null;
   if (g.nightMode === "eyes"){
     g.steps = mafSteps(r); g.ghost = mafGhosts(r);
     mafStep(r, 0); return;
@@ -1204,16 +1175,11 @@ function mafMorning(r){
   const smax = Math.max(0, ...Object.values(sus)), stop = Object.keys(sus).filter(k => sus[k] === smax);
   g.news = { victim:o.victim, saved:o.saved, savedBy:o.savedBy, shot:o.shot, shotSaved:o.shotSaved, more:o.more, muted:g.muted,
              suspect:stop.length === 1 ? stop[0] : null, sus:smax };
-  g.phase = "morning"; g.ann = "news"; g.comment = ""; mafRevealLater(r);
+  g.phase = "morning"; g.ann = "news"; mafRevealLater(r);
   if (!mafHunter(r) && mafWin(r)) return;
   mafTimed(r, MAF_MORNING_MS, 5000, () => mafHuntStart(r, "day") || mafDay(r));
   const nm = id => (r.players.find(x => x.id === id) || {}).name || "?", rn = id => MAF_NAMES[g.roles[id]];
   const HOW = { guard:"ist als Bodyguard für jemanden gestorben", killer:"wurde vom Serienmörder erwischt", poison:"wurde von der Hexe vergiftet", love:"ist vor Liebeskummer gestorben", bomb:"wurde von der Bombe des Bombenlegers erwischt" };
-  aiComment(r, "Spiel Mafia, Morgen nach Nacht " + g.night + ". " + (g.news.victim ? nm(g.news.victim) + " wurde in der Nacht von der Mafia erwischt und war " + rn(g.news.victim) + "." :
-    o.saved ? "Die Mafia hat zugeschlagen, aber das Opfer wurde gerettet." : "Die Mafia hat niemanden erwischt.") +
-    (g.news.shot ? " Außerdem hat der Vigilante " + nm(g.news.shot) + " erschossen, " + nm(g.news.shot) + " war " + rn(g.news.shot) + "." : "") +
-    o.more.filter(m => HOW[m.how]).map(m => " " + nm(m.id) + " " + HOW[m.how] + " und war " + rn(m.id) + ".").join("") +
-    " Noch im Spiel: " + mafLiving(r).map(p => p.name).join(", ") + ". Verrate keine Rollen, die nicht genannt sind.", t => { if (r.g !== g || g.phase !== "morning" && g.phase !== "day") return false; g.comment = t; });
 }
 function mafDay(r){
   const g = r.g; if (g.phase !== "morning" && g.phase !== "hunt") return;
@@ -1224,7 +1190,7 @@ const mafHunter = r => Object.keys(r.g.roles).find(id => r.g.roles[id] === "hunt
 function mafHuntStart(r, then){
   const g = r.g, id = mafHunter(r); if (!id) return false;
   clearTimer(r); g.narr = null;
-  g.hunted[id] = true; g.hunt = { id, then, target:null, more:[] }; g.phase = "hunt"; g.step = "aim"; g.comment = "";
+  g.hunted[id] = true; g.hunt = { id, then, target:null, more:[] }; g.phase = "hunt"; g.step = "aim";
   mafTimed(r, MAF_HUNT_MS, MAF_HUNT_MS, () => mafShoot(r, null, null));
   return true;
 }
@@ -1274,17 +1240,13 @@ function mafTally(r){
   if (fool){ g.foolHit[out] = true; g.noVote[out] = true; }
   else if (out){ mafCascade(r, [out], more).forEach(x => g.alive[x] = false); }
   g.verdict = { out, tie:!cancel && !decree && top.length > 1, skip, max, fool, cancel:!!cancel, decree:!!decree, more };
-  g.phase = "verdict"; g.ann = "verdict"; g.endAt = null; g.comment = ""; mafRevealLater(r);
+  g.phase = "verdict"; g.ann = "verdict"; g.endAt = null; mafRevealLater(r);
   if (out && !fool && role === "jester"){ mafWin(r, "jester"); return; }   // genau das wollte der Narr
   if (exe && !fool){ mafWin(r, "exe"); return; }                           // der Henker hat sein Ziel
   mafAfterDeaths(r);
   if (mafHunter(r)){ mafTimed(r, 0, 3000, () => mafHuntStart(r, "night")); }
   else if (mafWin(r)) return;
   const nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
-  aiComment(r, "Spiel Mafia, Abstimmung am Tag " + g.night + ". " + (cancel ? "Der Richter hat die Abstimmung abgebrochen, niemand scheidet aus." : decree ? "Der Richter hat ohne Abstimmung allein geurteilt und " + nm(out) + " rausgeworfen." + (fool ? "" : " " + nm(out) + " war " + MAF_NAMES[role] + ".") :
-    fool ? nm(out) + " wurde rausgewählt, ist aber der Dorfdepp: Er bleibt im Spiel und darf nicht mehr abstimmen." :
-    out ? "Die Stadt hat " + nm(out) + " rausgewählt, " + nm(out) + " war " + MAF_NAMES[role] + "." : "Keine Mehrheit, niemand scheidet aus.") +
-    " Verrate keine Rollen, die nicht genannt sind.", t => { if (r.g !== g || g.phase !== "verdict") return false; g.comment = t; });
 }
 // Für den Erzähler: was gleich verkündet wird (nur der Fernseher bekommt das, nie ein Handy)
 function mafPreview(r){
@@ -1336,13 +1298,11 @@ function mafWin(r, force){
     if (t === "survivor" && g.alive[id]) pts[id] = (pts[id] || 0) + 2;
   });
   Object.entries(pts).forEach(([id, n]) => g.scores[id] = (g.scores[id] || 0) + n);
-  g.winner = w; g.last = pts; g.phase = "over"; g.step = null; g.endAt = null; g.comment = ""; mafRevealLater(r);
+  g.winner = w; g.last = pts; g.phase = "over"; g.step = null; g.endAt = null; mafRevealLater(r);
   const nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
   const WT = { town:"Die Stadt hat alle Mafiosi gefunden und gewinnt.", mafia:"Die Mafia hat die Stadt übernommen und gewinnt.",
     jester:"Die Stadt hat den Narren rausgewählt, genau das wollte er: Der Narr gewinnt allein.", exe:"Die Stadt hat genau das Ziel des Henkers rausgewählt: Der Henker gewinnt allein.",
     killer:"Der Serienmörder hat alle anderen überlebt und gewinnt allein.", lovers:"Nur noch das Liebespaar lebt: Die beiden Verliebten gewinnen zusammen." };
-  aiComment(r, "Spiel Mafia, Partie vorbei: " + WT[w] +
-    " Die Mafia waren: " + Object.keys(g.roles).filter(id => mafBad(g.roles[id])).map(id => nm(id) + (g.roles[id] !== "mafia" ? " (" + MAF_NAMES[g.roles[id]] + ")" : "")).join(", ") + ".", t => { if (r.g !== g || g.phase !== "over") return false; g.comment = t; });
   return true;
 }
 // Alle fertig? Dann automatisch weiter (auch nach Verbindungsabbruch oder Rauswurf)
@@ -1481,11 +1441,7 @@ function finish(r){
     ranking = activeTeams(r).map(t => ({ name:r.teamNames[t], team:t, score:g.teamScores[t] })).sort((a,b) => b.score - a.score);
   // Gleiche Punktzahl, gleicher Platz (z. B. 1, 1, 3).
   ranking.forEach((x, i) => { x.rank = i && x.score === ranking[i-1].score ? ranking[i-1].rank : i+1; });
-  g.phase = "end"; g.endAt = null; g.ranking = ranking; g.comment = "";
-  const names = { sch:"Schätz-Duell", leo:"Leopardy", act:"Erklären, Pantomime & Zeichnen", slf:"Stadt-Land-Fluss", bluff:"Bluff-Runde", who:"Wer bin ich?", spy:"Der Spion", mafia:"Mafia", stn:"Stirnraten", wb:"Wortbombe" };
-  aiComment(r, "Spielende bei " + names[g.kind] + ". Endstand: " + ranking.map(x => x.rank + ". " + x.name + " " + x.score).join(", ") +
-    (ranking[1]?.rank === 1 ? ". Es ist unentschieden. Würdige alle auf dem ersten Platz." : ". Gratuliere dem Sieger, tröste die Letzten."),
-    t => { if (r.g !== g) return false; g.comment = t; });
+  g.phase = "end"; g.endAt = null; g.ranking = ranking;
 }
 
 /* ---------------- Ansichten ---------------- */
@@ -1505,11 +1461,11 @@ function view(r, me, host){
     teamCount:r.teamCount,
     teams:[...Array(r.teamCount).keys()].map(t => ({ name:r.teamNames[t], members:membersOf(r,t).map(p => ({ id:p.id, name:p.name, av:p.av, online:p.conns > 0, bot:!!p.bot })) })),
     game:g ? g.kind : null, lastResult:r.lastResult, schCats:SCH_CATS, leoCats:LEO.pool.map(c => c.name),
-    ai: host ? { ...AI.status(), enabled:r.ai !== false, mod:r.mod !== false } : undefined,
+    ai: host ? { ...AI.status(), enabled:r.ai !== false } : undefined,
     voice: host ? (voiceOnline() ? voice.tag || true : false) : undefined   // Mac-Stimme verbunden? (welche Stimme)
   };
   if (!g) return v;
-  v.phase = g.phase; v.endAt = g.endAt || null; v.ranking = g.ranking || null; v.comment = g.comment || "";
+  v.phase = g.phase; v.endAt = g.endAt || null; v.ranking = g.ranking || null;
   if (g.teamScores) v.teamScores = g.teamScores;
   const nameOf = id => (r.players.find(p => p.id === id) || {}).name || "?";
 
@@ -1622,7 +1578,6 @@ function view(r, me, host){
     const alive = id => !!g.alive[id] || fresh.includes(id);
     const over = g.phase === "over" && !hold, role = me ? g.roles[me.id] : null, isMaf = mafBad(role);
     const showVotes = (g.phase === "verdict" || (g.phase === "over" && g.verdict)) && !(hideMain && ann === "verdict");
-    if (hold) v.comment = "";
     const roleCount = t => Object.values(g.roles).filter(x => x === t).length;
     const setup = { mafia:Object.values(g.roles).filter(mafBad).length }; Object.keys(MAF_NAMES).forEach(t => { if (t !== "mafia") setup[t] = roleCount(t); });
     const rn = id => MAF_NAMES[g.roles[id]], mores = (list, hide) => hide ? [] : list.map(m => ({ name:nameOf(m.id), role:/Saved$/.test(m.how) ? null : rn(m.id), how:m.how }));
@@ -1975,7 +1930,6 @@ const server = http.createServer(async (req, res) => {
       case "slfToggle": if (k === "slf") slfToggle(r, String(b.id), +b.ci); break;
       case "slfStop":   if (k === "slf") slfStop(r, null); break;
       case "ai":        r.ai = !!b.on; break;
-      case "mod":       r.mod = !!b.on; if (!r.mod && g) g.comment = ""; break;
       case "pick":    if (k === "leo") leoPick(r, +b.ci, +b.lv); break;
       case "swap":    if (k === "leo") leoSwap(r); break;
       case "leoToggle": if (k === "leo") leoAllToggle(r, +b.team); break;

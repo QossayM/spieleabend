@@ -193,8 +193,6 @@ const isSolo = v => (v.game === "sch" && v.mode === "solo") || ["slf", "bluff", 
 const WHO_CAT = { Person:"eine Person", Land:"ein Land", Stadt:"eine Stadt", Tier:"ein Tier", Ding:"ein Ding", Essen:"etwas zum Essen oder Trinken", Bauwerk:"ein Bauwerk", Figur:"eine erfundene Figur" };
 const LETTER = i => String.fromCharCode(65 + i);
 
-/* KI-Moderator-Satz, falls die KI etwas zur Situation gesagt hat */
-function aiLine(text){ const p = el("p", "aicomment"); p.append(el("span", "ai-tag", "KI-Moderator"), " " + text); return p; }
 
 // Nur sichtbare Ereignisse auswerten. Keine Zufallswechsel bei Verbindungsupdates.
 const fanusSpiel = {

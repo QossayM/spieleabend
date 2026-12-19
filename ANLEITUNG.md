@@ -54,7 +54,6 @@ Gut zu wissen beim Gratis-Plan:
 Mit einem kostenlosen Gemini- oder Groq-Schlüssel hilft eine KI in allen Spielen mit:
 - **Stadt-Land-Fluss:** prüft jede Antwort sofort (gibt es das, passt es zur Kategorie?).
 - **Leopardy und Erklären/Pantomime/Zeichnen (Eintippen):** erkennt richtige Antworten, die anders geschrieben sind (Synonyme, Kurzformen, englische Namen).
-- **KI-Moderator:** ein lockerer Satz nach jeder Schätz-Auflösung, jeder Stadt-Land-Fluss-Runde und am Spielende.
 
 Einrichten mit Gemini (empfohlen):
 1. Auf https://aistudio.google.com/apikey mit dem Google-Konto anmelden → „Create API key“ → Schlüssel kopieren.
