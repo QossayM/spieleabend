@@ -7,10 +7,10 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 ## Stand und offene Punkte
 - **Remote/live:** `origin/main` und `fork/main` auf `b56e9d6` (Randfall-Fixes, Leitfaden-Umbau), live auf Render geprüft.
 - **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo; Auswahl teils offen (u. a. `Designideen/TV-Spiel/`).
-- **Neue TV-Lobby (beschlossen, noch nicht umgesetzt):** Entwurf 1 „Sternenbühne“ aus `Designideen/Lobby/Vergleich.html` (Taste 1, Hash `#1`) wird gebaut, aber nicht jetzt. Nutzer sagt, wann. Bis dahin `renderLobby` in `host.html` nicht umbauen. Entwürfe 2 und 3 sind verworfen.
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 465 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 19.12. Codex – TV-Lobby Sternenbühne (host.html, img/lobby.svg, measure.js). Layout + 30 Bots grün. run.sh 14/15, rollen rot „Totenbeschwörer hört den Tipp des Geists“.
 - 19.12. Claude – Lobby-Entscheidung (Entwurf 1 „Sternenbühne“, Umsetzung später) in „Stand“ vermerkt. Nur UEBERGABE.md.
 - 19.12. Codex – Drei TV-Lobby-Entwürfe lokal in `Designideen/Lobby/Vergleich.html`. 36 Layouts + measure grün. run.sh 14/15, randfaelle „Fußball“ auch in leoCats, wer einzeln grün.
 - 19.12. Claude – Erklären: Host-Doppelklick auf „Begriff überspringen“ zählt nur einmal (`actGot` mit `wn`-Schutz). server.js, host.html, tests/randfaelle.js; randfaelle 84 + full 45 grün; auf origin und fork gepusht.

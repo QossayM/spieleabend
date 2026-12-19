@@ -47,11 +47,14 @@ async function tab(url, w, h, mobile){
       if (Math.abs(r.left + r.width/2 - W/2) > 2) bad.push("Mitte:" + e.className);
       if (e.matches(".bopt") && r.width > 500) bad.push("Einzelantwort zu breit");
     }
-    const lobby = stage.querySelector(".lob");
+    const lobby = stage.querySelector(".v1");
     if (lobby){
       const bild = lobby.querySelector(".fanus-lobby"), figur = bild.getBoundingClientRect();
       if (!bild.naturalWidth || !figur.width || Math.abs(figur.width - figur.height) > 1) bad.push("Fanus fehlt oder verzerrt");
-      if (lobby.querySelector(".crowd").getBoundingClientRect().left < figur.right) bad.push("Fanus überlappt Lobbytext");
+      for (const side of lobby.querySelectorAll(".side,.guide")){
+        const box=side.getBoundingClientRect();
+        if (box.left < figur.right-8 && box.right > figur.left+8) bad.push("Fanus überlappt Lobbytext");
+      }
       const karte = lobby.querySelector(".q").getBoundingClientRect();
       if (karte.left < figur.left + figur.width * .30 || karte.right > figur.left + figur.width * .69 ||
           karte.top < figur.top + figur.height * .14 || karte.bottom > figur.top + figur.height * .52)
