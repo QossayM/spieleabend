@@ -20,8 +20,10 @@ async function view(room, q){ const ac = new AbortController(), r = await fetch(
   check(d.status === 200 && d.j.av >= 0 && d.j.av < 30, "ohne Wahl: zufällige Figur");
   const x = await post("join", { room, name:"Xa", av:99 });
   check(x.status === 200 && x.j.av < 30, "ungültige Nummer: zufällige Figur");
-  const e = await post("join", { room, name:"Ana", token:a.j.token, av:7, strict:true });
-  check(e.status === 200 && e.j.av === 7, "Figur in der Lobby ändern (7)");
+  // Figur zum Wechseln: garantiert frei (die anderen haben zufällige Figuren bekommen)
+  const used = new Set([a, c, d, x].map(r => r.j.av)), W = [...Array(30).keys()].find(i => !used.has(i));
+  const e = await post("join", { room, name:"Ana", token:a.j.token, av:W, strict:true });
+  check(e.status === 200 && e.j.av === W, "Figur in der Lobby ändern (" + W + ")");
   const f = await post("join", { room, name:"Ben2", av:5, strict:true });
   check(f.status === 200 && f.j.av === 5, "alte Figur 5 ist wieder frei");
   const g = await post("join", { room, name:"Ana", token:a.j.token, av:5, strict:true });
@@ -31,7 +33,7 @@ async function view(room, q){ const ac = new AbortController(), r = await fetch(
   check(avs.length === 29 && new Set(avs).size === 29, "29 Spieler, 29 verschiedene Figuren");
   check(V.teams.every(t => t.members.every(m => Number.isInteger(m.av))), "Host sieht die Figur jedes Spielers");
   const me = await view(room, "token=" + a.j.token);
-  check(me.you && me.you.av === 7, "Spieler sieht seine eigene Figur");
+  check(me.you && me.you.av === W, "Spieler sieht seine eigene Figur");
   const figures = require("../public/avatars");
   const count = figures.parts.reduce((n,opts)=>n*(opts.length-1),1);
   const ids = Array.from({length:1000+count},(_,i)=>i).filter(i=>figures.decode(i));

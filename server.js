@@ -802,6 +802,9 @@ function stnNextTurn(r, first){
   g.turnN++;
   if (g.tempo){ g.endAt = Date.now() + g.tempo * 1000; setTimer(r, g.tempo * 1000, () => stnNextTurn(r)); } else { g.endAt = null; clearTimer(r); }
 }
+// Person am Zug rausgeworfen: gleich die nächste. Wer nur offline ist (Handy gesperrt), bleibt dran: gefragt wird laut,
+// das Handy braucht man nur zum Raten. Weiter geht es dann per Host („Nein, weiter“).
+function stnFix(r){ const g = r.g; if (g && g.kind === "stn" && g.phase === "play" && g.turn && !r.players.some(p => p.id === g.turn)) stnNextTurn(r); }
 function stnNo(r, n){ const g = r.g; if (g.phase === "play" && (n == null || +n === g.turnN)) stnNextTurn(r); }
 function stnSolve(r, id, text){
   const g = r.g; if (g.solved[id]) return;
@@ -1342,7 +1345,7 @@ function mafAdvance(r){
    zur nächsten Person im nächsten Team. Kurz nach einer Übergabe dürfen die anderen Teams Einspruch einlegen,
    dann springt die Bombe zurück. Die Laufzeit ist geheim. Beim Knall bekommen alle anderen Teams einen Punkt. */
 const WB_FUSE = { kurz:[15,35], normal:[25,55], lang:[40,80] };
-const WB_SAFE = 3000, WB_LOCK = 1000, WB_OBJ = 4000, WB_AUTO = 9000;
+const WB_SAFE = 3000, WB_LOCK = 1000, WB_OBJ = 4000, WB_AUTO = 9000, WB_GONE = 3000;   // WB_GONE: so lange darf der Halter offline sein
 function wbStart(r, o){
   r.g = { kind:"wb", goal:[3,5,7].includes(+o.goal) ? +o.goal : 5, art:["themen","teile","mix"].includes(o.art) ? o.art : "mix",
           fuse:WB_FUSE[o.fuse] ? o.fuse : "normal", teamScores:Array(r.teamCount).fill(0), round:0, pi:{}, turnT:pickRand(activeTeams(r)) };
@@ -1380,7 +1383,7 @@ function wbGive(r, id){
   const g = r.g, now = Date.now();
   g.holder = id; g.passAt = now; g.passN++;
   if (g.boomAt - now < WB_SAFE){ g.boomAt = now + WB_SAFE; wbArm(r); }   // direkt nach der Übergabe knallt es nie
-  wbBot(r);
+  wbBot(r); wbFix(r);   // neuer Halter gerade offline (z. B. nach Einspruch): auch dann weiterreichen
 }
 // p = Halter am Handy, null = Host (Leertaste) oder Bot
 function wbPass(r, p){
@@ -1410,7 +1413,7 @@ function wbBoom(r){
 }
 function wbNext(r){
   const g = r.g;
-  if (g.phase === "ready") wbLight(r);
+  if (g.phase === "ready"){ if (Date.now() - g.passAt >= WB_LOCK) wbLight(r); }   // Doppelklick auf „Nächste Runde“ zündet nicht gleich
   else if (g.phase === "boom"){ if (g.teamScores.some(s => s >= g.goal)) finish(r); else wbRound(r); }
 }
 function wbBot(r){
@@ -1421,14 +1424,30 @@ function wbBot(r){
 // Halter weg (rausgeworfen): Bombe geht an die nächste Person im selben Team
 function wbFix(r){
   const g = r.g; if (!g || g.kind !== "wb" || (g.phase !== "run" && g.phase !== "ready")) return;
-  if (r.players.some(x => x.id === g.holder)) return;
+  const h = r.players.find(x => x.id === g.holder);
+  if (h){ wbGone(r, h); return; }
   let t = g.turnT; if (!activeTeams(r).includes(t)) t = g.turnT = activeTeams(r)[0];
   const id = t != null ? wbPick(r, t) : null; if (!id) return;
   if (g.phase === "run") wbGive(r, id); else g.holder = id;
 }
 
+// Halter offline (Handy gesperrt, Netz weg): nach WB_GONE geht die Bombe an die nächste Person im selben Team, die online ist
+function wbGone(r, h){
+  const g = r.g, key = g.round + "|" + g.passN + "|" + h.id;
+  if (h.bot || h.conns > 0 || g.goneKey === key) return;
+  g.goneKey = key;
+  setTimeout(() => {
+    if (r.g !== g || (g.phase !== "run" && g.phase !== "ready") || g.round + "|" + g.passN + "|" + g.holder !== key) return;
+    const h2 = r.players.find(x => x.id === g.holder); if (!h2 || h2.conns > 0) return;
+    if (!membersOf(r, h2.team).some(p => p !== h2 && (p.conns > 0 || p.bot))) return;   // niemand sonst im Team online: bleibt
+    const id = wbPick(r, h2.team); if (!id || id === h2.id) return;
+    if (g.phase === "run") wbGive(r, id); else { g.holder = id; g.passAt = Date.now(); }
+    broadcast(r);
+  }, WB_GONE);
+}
+
 // Wenn alle (die online sind) fertig sind, geht es automatisch weiter. Auch nach einem Verbindungsabbruch prüfen.
-function autoAdvance(r){ schMaybeAuto(r); blfMaybeVote(r); blfMaybeReveal(r); whoMaybeReveal(r); spyMaybeVote(r); spyMaybeTally(r); mafAuto(r); stnMaybePlay(r); wbFix(r); }
+function autoAdvance(r){ schMaybeAuto(r); blfMaybeVote(r); blfMaybeReveal(r); whoMaybeReveal(r); spyMaybeVote(r); spyMaybeTally(r); mafAuto(r); stnMaybePlay(r); stnFix(r); wbFix(r); }
 
 /* ---------------- Spielende ---------------- */
 const SOLO_GAMES = ["slf", "bluff", "who", "spy", "mafia", "stn"];
