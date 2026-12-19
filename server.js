@@ -1953,7 +1953,7 @@ const server = http.createServer(async (req, res) => {
       case "swap":    if (k === "leo") leoSwap(r); break;
       case "leoToggle": if (k === "leo") leoAllToggle(r, +b.team); break;
       case "skipExp": if (k === "act" && g.phase !== "result" && g.phase !== "run"){ g.explainer = null; g.level = null; g.word = null; g.phase = "who"; } break;
-      case "actGot":  if (k === "act" && (b.team == null || (+b.team >= 0 && +b.team < r.teamCount))) actMark(r, b.team == null ? null : +b.team); break;
+      case "actGot":  if (k === "act" && (b.wn == null || +b.wn === g.words.length) && (b.team == null || (+b.team >= 0 && +b.team < r.teamCount))) actMark(r, b.team == null ? null : +b.team); break;
       case "actEnd":  if (k === "act") actEnd(r); break;
       case "score":   if (g && g.teamScores && g.teamScores[b.team] != null) g.teamScores[b.team] += +b.delta || 0; break;
     }

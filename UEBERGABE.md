@@ -5,11 +5,13 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 ## In Arbeit
 
 ## Stand und offene Punkte
-- **Remote/live:** `origin/main` und `fork/main` mit Randfall-Fixes und Leitfaden-Umbau (19.12.). Live-Stand siehe Verlauf.
+- **Remote/live:** `origin/main` und `fork/main` auf `b56e9d6` (Randfall-Fixes, Leitfaden-Umbau), live auf Render geprüft.
 - **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo; Auswahl teils offen (u. a. `Designideen/TV-Spiel/`).
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 465 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 19.12. Claude – Erklären: Host-Doppelklick auf „Begriff überspringen“ zählt nur einmal (`actGot` mit `wn`-Schutz). server.js, host.html, tests/randfaelle.js; randfaelle 84 + full 45 grün; auf origin und fork gepusht.
+- 19.12. Claude – Commits ffb8815 (Randfälle) + b56e9d6 (Leitfaden, Übergabe, stimme.py) auf origin und fork; live auf Render geprüft (Wortbombe-Zündsperre aktiv, /host 200).
 - 19.12. Claude – server.js: Stirnraten-Zug springt nach Rauswurf weiter (offline bleibt dran); Wortbombe: Halter >3 s offline → Bombe an Teammitglied, 1 s Sperre gegen Doppelklick-Zünden. randfaelle in run.sh (82 grün). Volle Reihe grün (endtest 1× Startfehler, einzeln 2× grün). Lokal.
 - 19.12. Claude – Randfälle Schätz-Duell, Stadt-Land-Fluss, Leopardy, Erklären (tests/randfaelle.js): alle grün, keine Lecks, kein Absturz. Gesamt 75 grün/7 rot (nur die 5 alten Funde + 2 Doppelklick). Nichts repariert.
 - 19.12. Claude – Randfälle Bluff/Wer bin ich/Spion in tests/randfaelle.js: nur Doppelklick auf „Abstimmen“ überspringt die Abstimmung (Bluff, Spion, per API); sonst grün, keine Lecks. Nichts repariert.

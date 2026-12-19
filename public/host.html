@@ -1270,7 +1270,7 @@ function renderAct(st){
       st.appendChild(fd);
     }
     const ct = el("div", "ctrl");
-    const sk = el("button", "btn", "Begriff überspringen"); sk.onclick = () => host("actGot", { team:null }); ct.appendChild(sk);
+    const sk = el("button", "btn", "Begriff überspringen"); sk.onclick = () => host("actGot", { team:null, wn:V.wn }); ct.appendChild(sk);
     const f = el("button", "btn", "Runde beenden"); f.onclick = () => host("actEnd"); ct.appendChild(f);
     st.appendChild(ct);
   }

@@ -378,8 +378,10 @@ async function erklaeren(){
   const wn = V().wn; await act(e, "skip", { wn }); await act(e, "skip", { wn }); await sleep(150);
   ok(V().wn === wn + 1, "Zweimal Überspringen mit derselben Wortnummer zählt nur einmal (" + (V().wn - wn) + ")");
   // Host-Doppelklick auf Begriff erraten
-  const sc0 = V().teamScores[V().turn]; await host("actGot", { team:V().turn }); await host("actGot", { team:V().turn }); await sleep(200);
-  info("Host-Doppelklick „erraten“: Punkte +" + (V().teamScores[V().turn] - sc0) + " (zwei Begriffe)");
+  const wn2 = V().wn; await host("actGot", { team:null, wn:wn2 }); await host("actGot", { team:null, wn:wn2 }); await sleep(200);
+  ok(V().wn === wn2 + 1, "Host-Doppelklick auf Begriff überspringen zählt nur einmal (" + (V().wn - wn2) + ")");
+  const sc0 = V().teamScores[V().turn], wn3 = V().wn, p0 = V().pts; await host("actGot", { team:V().turn, wn:wn3 }); await host("actGot", { team:V().turn, wn:wn3 }); await sleep(200);
+  ok(V().teamScores[V().turn] - sc0 === p0 && V().wn === wn3 + 1, "Host-Doppelklick „erraten“ zählt nur einen Begriff (+" + (V().teamScores[V().turn] - sc0) + ")");
   // Erklärer verlässt die Runde: Host beendet sie, nächste Runde läuft
   const eid = R.id(e); e.s.close(); await sleep(300);
   await host("actEnd"); ok(await until(() => V().phase === "result"), "Erklärer weg: Host kann die Runde beenden");
