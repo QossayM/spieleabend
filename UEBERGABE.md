@@ -1,29 +1,25 @@
 # Projektübergabe
 
-Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe. Ältere Einträge kommen nach `UEBERGABE-ARCHIV.md`; das wird nur bei Bedarf gelesen.
+Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter ~200 Zeichen). Ältere Einträge kommen nach `UEBERGABE-ARCHIV.md`; das wird nur bei Bedarf gelesen.
 
 ## In Arbeit
 
 ## Stand und offene Punkte
-- **Remote/live:** `origin/main` und `fork/main` stehen auf `0ea5de5`. Enthalten sind Stirnraten, Teamduell, kompakte Spielseiten und der Figurenbaukasten mit 300.000 Kombinationen. Render liefert das aus, live geprüft von Codex und Claude.
-- **Lokal unveröffentlicht (Codex):** Fanūs als Logo, Icons und Maskottchen mit Reaktionen in allen 9 Spielen, dazu Seitenstruktur und Abstände. Betroffen sind `public/host.html`, `player.html`, `common.js`, `style.css`, `public/img/` (logo, icon, favicon, fanus*), `tests/layout/measure.js`, `tests/run.sh` und `tests/fanus.js`. Vorschau auf Port 3017. Noch kein Commit.
-- **Entwürfe:** `Designideen/` (Logos, Teams, Spielseiten, Neun Karten) ist lokal und gehört nicht ins Repo. Die Auswahl dort ist teilweise offen.
-- **Mac-Stimme:** Qwen3 + Vorlage `bruder` (erste VoiceDesign-Version, Kennung ea12aa184a, `q3`), Paket `public/pack/` (440) passt dazu. Mac-App braucht einmal Doppelklick auf `stimme/App-einrichten.command`.
+- **Remote/live:** `origin/main` und `fork/main` mit Randfall-Fixes und Leitfaden-Umbau (19.12.). Live-Stand siehe Verlauf.
+- **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo; Auswahl teils offen (u. a. `Designideen/TV-Spiel/`).
+- **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 465 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
 
-## Verlauf (neueste oben, Details im Archiv)
-- 19.12. Claude – KI-Moderator entfernt (aiComment, Satz im Spiel, „Moderator an“-Knopf, v.comment, aiLine, CSS); KI-Prüfung der Antworten bleibt. server.js, host.html, player.html, common.js, style.css, ANLEITUNG.md. Lokal, ohne Commit.
-- 19.12. Claude – Neues Teamspiel Wortbombe (`wb…`): laut rufen, Halter tippt „Weiter“ (1 s Sperre), Bombe wechselt Teams, Einspruch der Gegenseite in 4 s, geheime Zündschnur, Knall = +1 für alle anderen, Ziel 3/5/7; TV-Ticken, Leertaste. server.js, host.html (Regal 10 Spalten), player.html, common.js, data/wortbombe.json, tests/wortbombe.js, run.sh, measure.js, CLAUDE.md. Volle Testreihe + measure grün. Lokal, ohne Commit.
-- 19.12. Claude – Leopardy: Themenauswahl am TV (bis 6, Rest zufällig; opts.leo.cats), alle 768 Fragen je Thema nach Schwierigkeit neu bewertet und auf 100–800 verteilt (355 verschoben). server.js, host.html, data/leopardy.json. full, e2e, measure grün. Lokal.
-- 18.12. Codex – Endstand am TV bis 5 Spalten, gleiche Plätze bei Punktgleichheit auf TV und Handy, keine Einzelkrone bei Gleichstand. public/host.html, sterne.css, player.html, server.js, tests/layout/measure.js. 250 Layoutmessungen, 8 Rangfolgen und alle 13 Testgruppen grün.
-- 18.12. Claude – stimme/stimme.py: MLX-Cache auf 1 GB begrenzt, nach jedem Satz geleert. Gemessen: Spitze ~8 GB je Satz kommt vom Decoder (Vorlage 15 s + Satz in einem Durchgang), nicht vom Cache; stückweises Dekodieren verfälschte den Ton → verworfen. Funktionstest ok. Lokal; Mac-App: App-einrichten.command. Offen: kürzere Vorlage würde Spitze senken (Stimme ändert sich).
-- 18.12. Codex – Mafia am TV in public/host.html und public/sterne.css mit breiten Einstellungen, Rollen nach Seite und Bereitschaft am Avatar. tests/layout/measure.js inkl. 30 Personen, 243 Messungen grün. tests/run.sh mit 11/13 grünen Gruppen, rollen nach wechselnden Fehlern und waketest nach Chrome-Startfehler separat grün.
-- 18.12. Claude – Stimmpaket neu aufgenommen: 465 Stücke (65 alte gelöscht), SLANG „Mujahid“ → Mudschahid (Kennung unverändert). Metal-Absturz bei Stück 25, Neustart setzte fort. narrsync, waketest grün. stimme/stimme.py, public/pack/. Lokal, nicht committet; Mac-App-Kopie braucht App-einrichten.command für den Slang.
-- 18.12. Claude – Mafia-Erzähler erklärt in Runde 1 die gewählten Rollen (je ein fester Satz, MAF_EXPLAIN in host.html); Rollenphase wartet bis 180 s auf den Erzähler, danach 25 s; paket.js nimmt die Sätze auf, tests/endtest.js überspringt die Rollenphase. Volle Testreihe grün (rollen einmal wackelig, beim 2. Lauf grün). Lokal. Offen: Paket neu aufnehmen (465 Stücke), „Mujahid“ in SLANG prüfen.
-- 18.12. Claude – Mafia: Vigilante (Rächer), Mujahid (Jäger), Bodyguard (Leibwächter); Gauklerin → Clown (einmal pro Partie am Tag eine Rolle vor allen aufdecken); Richter urteilt zusätzlich einmal allein ohne Abstimmung (Tag oder Abstimmung). server.js, host.html, player.html, tests/rollen.js. Volle Testreihe grün, measure.js geprüft. Lokal, ohne Commit. Offen: Erzählersätze geändert, Stimmpaket neu aufnehmen (431 Stücke ohne Namen).
-- 18.12. Claude – Erzähler neu: Qwen3 deutsch + VoiceDesign-Stimme „bruder“ (arab. Akzent, tief) statt Chatterbox-ar; Mafia-Texte + KI-Moderator im Ton der echten Clique (Bro, digga, bei Allah, Haqq halal …); slang(), paket.js deckt neue Rollen ab, Paket 440 neu, Pocket-Stimme neu. stimme/, host.html, server.js, pocket/, CLAUDE.md. Volle Testreihe grün (roles einmal wackelig). Committet + gepusht; Mac-App: App-einrichten.command ausführen.
-- 18.12. Claude – Mafia: 20 neue Rollen (standardmäßig aus, in Einstellungen nach Stadt/Mafia/Allein gruppiert); server.js, host.html, player.html, neu tests/rollen.js. Volle Testreihe + measure grün (mafia/waketest einmal wackelig, beim zweiten Lauf grün). Offen: neue Erzählersätze nicht im Stimmpaket (neu aufnehmen), nicht committet.
-- 18.12. Codex – Sternenbühne A für alle 9 TV-Spiele inkl. Start und Ende, Menü über •••. public/host.html, sterne.css, img/{sternenbuehne,punktestern}.svg, server.js, tests/layout/measure.js. 232 Messungen inkl. Zeichnen, Klicktest und alle 12 Testgruppen grün. Lokal, unveröffentlicht.
-- 18.12. Codex – Designideen/TV-Spiel/Vergleich.html lokal, Sternenbühne und Spielkarten für Stirnraten und Wer bin ich? mit Beispieldaten. Klicks und Layout bei 390–1920 px geprüft, Fensteransicht als Vollbild-Ersatz getestet. measure.js und alle 12 Spieltests grün. Auswahl offen, Spiel unverändert.
-- 18.12. Claude – public/host.html: Fanūs am TV groß im freien linken Rand (fanusSeite in fitStage misst den Platz), Inhalt bleibt zentriert; zu wenig Rand → wie bisher darüber. Spielende nutzt jetzt auch die Figur. measure.js und volle Testreihe grün. Lokal.
-- 17.12. Claude – server.js, host.html, player.html, common.js, tests/full.js: Leopardy ohne Buzzer und ohne Rausrufen, Teams reihum, bei falsch klauen die anderen (erstes richtiges volle Punkte). Volle Testreihe und measure.js grün. Commit 084cddf auf fork und origin, live auf Render geprüft.
-- 17.12. Claude – public/host.html, player.html: Fanūs in Spielen und am Spielende etwa ein Drittel größer. measure.js fehlerfrei, fanus 58 und endtest 12/12 grün. Lokal, ohne Commit.
+## Verlauf (neueste oben, Langfassung im Archiv)
+- 19.12. Claude – server.js: Stirnraten-Zug springt nach Rauswurf weiter (offline bleibt dran); Wortbombe: Halter >3 s offline → Bombe an Teammitglied, 1 s Sperre gegen Doppelklick-Zünden. randfaelle in run.sh (82 grün). Volle Reihe grün (endtest 1× Startfehler, einzeln 2× grün). Lokal.
+- 19.12. Claude – Randfälle Schätz-Duell, Stadt-Land-Fluss, Leopardy, Erklären (tests/randfaelle.js): alle grün, keine Lecks, kein Absturz. Gesamt 75 grün/7 rot (nur die 5 alten Funde + 2 Doppelklick). Nichts repariert.
+- 19.12. Claude – Randfälle Bluff/Wer bin ich/Spion in tests/randfaelle.js: nur Doppelklick auf „Abstimmen“ überspringt die Abstimmung (Bluff, Spion, per API); sonst grün, keine Lecks. Nichts repariert.
+- 19.12. Claude – Randfälle geprüft (tests/randfaelle.js): Doppelklick „Nächste Runde“ zündet sofort; Offline-Halter behält Bombe; Stirnraten-Zug bleibt bei weg/gekickt (TV „?“). Nichts repariert.
+- 19.12. Claude – Token sparen: Stimmen-/Erzählerteil aus CLAUDE.md nach `stimme/HINWEISE.md`, Zeilenangaben/Testliste aktualisiert, Sparregeln ergänzt, Übergabe gekürzt (Altes ins Archiv). CLAUDE.md, stimme/HINWEISE.md, UEBERGABE*.md.
+- 19.12. Claude – Fehlersuche ohne Spielfehler; tests/avtest.js wackelte (Figur 7 belegt), jetzt garantiert freie Figur, 6× grün. Lokal.
+- 19.12. Claude – KI-Moderator entfernt, KI-Prüfung bleibt. Commit 62eb36a, gepusht.
+- 19.12. Claude – Neues Teamspiel Wortbombe (`wb`). Commit 5d04c5c, gepusht.
+- 19.12. Claude – Leopardy: Themenauswahl, Fragen neu auf 100–800 verteilt. Commit a1da392.
+- 18.12. Codex – Endstand bis 5 Spalten, geteilte Plätze bei Gleichstand. Commit f4fde01.
+- 18.12. Claude – stimme.py: MLX-Cache 1 GB, nach jedem Satz geleert. Lokal. Offen: kürzere Vorlage senkt Speicherspitze.
+- 18.12. Codex – Mafia am TV bis 30 Personen geordnet. Commit 7dccd44.
+- 18.12. Claude – Mafia: neue Rollen, Erzähler erklärt Rollen, Stimmpaket 465. Commits 6220844…abb6e51.

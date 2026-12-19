@@ -26,6 +26,7 @@ CONFIG = os.path.join(HOME, "config.json")
 CACHE = os.path.join(HOME, "cache")
 MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit"   # 4 Bit: gleiche Stimme, einzelne Sätze gut 20 % schneller als 8 Bit
 CB_MODEL = "mlx-community/chatterbox-multilingual-v3"     # kann Arabisch: Deutsch mit dieser Einstellung klingt nach leichtem Akzent
+CACHE_GB = float(os.environ.get("SPIELEABEND_MLX_CACHE_GB", 1))   # MLX darf höchstens so viel freien Grafikspeicher für später festhalten
 IDLE = int(os.environ.get("SPIELEABEND_IDLE", 20 * 60))  # so lange ohne Sätze: Modell aus dem Speicher, Mac darf wieder schlafen
 
 
@@ -179,6 +180,11 @@ class Sprecher:
             return
         log(f"Lade {'Chatterbox' if self.cb else 'Qwen3-TTS'} mit Stimme „{self.stimme}“ …")
         from mlx_audio.tts.utils import load_model
+        try:
+            import mlx.core as mx
+            mx.set_cache_limit(int(CACHE_GB * 1024 ** 3))
+        except Exception:
+            pass
         self.model = load_model(CB_MODEL if self.cb else MODEL)
         if self.cb:   # Referenzstimme nur einmal auswerten, nicht bei jedem Satz
             self.conds = self.model.prepare_conditionals(self.ref_wav, 24000, exaggeration=self.ex)
@@ -246,14 +252,24 @@ class Sprecher:
             # Chatterbox erzeugt 25 Töne pro Sekunde: Grenze großzügig nach Textlänge (gegen Weiterplappern)
             rs = list(self.model.generate(text=text, conds=self.conds, exaggeration=self.ex, lang_code=self.lang,
                                           max_new_tokens=int(100 + len(text) * 4), verbose=False))
-            return self._pack(self.np.concatenate([self.np.array(r.audio, dtype=self.np.float32).reshape(-1) for r in rs]), rs[0].sample_rate)
-        a, sr = self._qwen(text)
+            a, sr = self.np.concatenate([self.np.array(r.audio, dtype=self.np.float32).reshape(-1) for r in rs]), rs[0].sample_rate
+        else:
+            a, sr = self._qwen(text)
+        self._free()
         return self._pack(a, sr)
 
     def _qwen(self, text):
         rs = list(self.model.generate(text=text, ref_audio=self.ref_wav, ref_text=self.ref_text,
                                       lang_code="german", max_tokens=self._max_tokens([text])))
         return self.np.concatenate([self.np.array(r.audio, dtype=self.np.float32).reshape(-1) for r in rs]), rs[0].sample_rate
+
+    def _free(self):
+        """Zwischenspeicher von MLX nach jedem Satz/Stapel an macOS zurückgeben."""
+        try:
+            import mlx.core as mx
+            mx.clear_cache()
+        except Exception:
+            pass
 
     def wavs(self, texts):
         """Mehrere Sätze in einem Durchgang (schneller als einzeln)."""
@@ -264,6 +280,7 @@ class Sprecher:
         for r in self.model.batch_generate(texts=texts, ref_audio=self.ref_wav, ref_text=self.ref_text,
                                            lang_code="german", max_tokens=self._max_tokens(texts)):
             out[r.sequence_idx] = self._pack(r.audio, r.sample_rate)
+        self._free()
         return [o if o is not None else self.wav(t) for o, t in zip(out, texts)]
 
     def _file(self, text):
