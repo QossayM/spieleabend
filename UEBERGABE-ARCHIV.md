@@ -132,3 +132,22 @@ Codex – Fanūs in der Lobby und Spielreaktionen in public/host.html, player.ht
 - tests/layout/measure.js prüft jetzt erfolgreiche Beitritte mit eigenen Figuren, Überlauf, Zentrierung und Bluff-Einzelantwort. Vier Hostgrößen und drei Handygrößen für alle neun Spiele bestanden. Lange Listen am Handy dürfen vertikal scrollen.
 - tests/run.sh alle elf Gruppen grün, vor den letzten CSS-Anpassungen gestartet. Die abschließende Verdichtung ab sieben Bluff-Karten separat mit langer Frage getestet, insgesamt 35 Kombinationen von 1 bis 12 Antworten auf 1024 bis 2560 Pixel Breite. Keine Überläufe.
 - Lokale Beispielbilder mit Testdaten unter Designideen/Logos/Im-Spiel/Layout/. Vorschau auf Port 3017, kein Commit, Push oder Deployment.
+- 16.12. Codex – public/host.html, public/fonts/OFL.txt: Raumcode in eingebetteter Fredoka Bold, cremefarben wie die JZRV-Vorlage. Lokal bei 1280×720 visuell geprüft, unveröffentlicht.
+- 16.12. Codex – public/host.html: dynamischer Raumcode mit Goldverlauf und Kontur am Fanūs-Sockel. WWWW sichtbar, QR aus 720p dekodiert, node tests/layout/measure.js fehlerfrei, bash tests/run.sh alle 12 Gruppen grün. Lokal, Handyscan offen.
+- 16.12. Codex – public/host.html, public/img/fanus-lobby.png, tests/layout/measure.js: Stirnraten mit dynamischem QR und Raumcode. 225 Messungen und 12 Testgruppen grün, QR aus 720p dekodiert. Lokal, Handyscan offen.
+- 16.12. Codex – Designideen/Fanus-Lobby/alle-ideen-9.html und 9-* lokal, Siegerpokal und Stirnraten mit JZRV. Vergleich bei 390/728 px geprüft, Auswahl offen, Spiel unverändert.
+- 16.12. Codex – Designideen/Fanus-Lobby/alle-ideen-8.html und 8-* lokal, Würfel und Spieleschachtel mit JZRV als Beispiel. Wechsel und Ansicht bei 390/728 px geprüft, Auswahl offen, Spiel unverändert.
+- 16.12. Codex – Designideen/Fanus-Lobby/alle-ideen-7.html, Joker und Quizshow lokal als HTML geprüft. Spiel unverändert.
+- 16.12. Codex Design – Designideen/Fanus-Lobby/alle-ideen-6.html lokal mit drei Kartenformen, QR-Grafik als JZRV dekodiert, Auswahl offen.
+- 16.12. Codex – public/host.html: Eintrittskarte mit weißem QR-Feld und goldenem Abriss. node tests/layout/measure.js 225 fehlerfrei, bash tests/run.sh alle 12 Gruppen grün (e2e 12/12). Lokal, Scan am Gerät offen.
+- 16.12. Codex – public/host.html, tests/layout/measure.js: „Am Kartenrand“, Spalten 1:2, Schnüre und URL-Anzeige entfernt. node tests/layout/measure.js 225 fehlerfrei, bash tests/run.sh alle 12 Gruppen grün (e2e 12/12). Lokal, Scan am Gerät offen.
+- 16.12. Codex – public/host.html, tests/layout/measure.js: Ticket diagonal an zwei Schnüren, alte Karte ersetzt. bash tests/run.sh alle 12 Gruppen grün (e2e 12/12), nach diagonalem Versatz node tests/layout/measure.js fehlerfrei. Lokal, Sichtprüfung und Veröffentlichung offen.
+- 16.12. Codex – public/host.html, tests/layout/measure.js: Fanūs hinter goldener QR-Karte, Prüfung der Kartenecke und QR-Fläche. node tests/layout/measure.js 225 fehlerfrei, bash tests/run.sh alle 12 Gruppen grün (e2e 12/12), TV-Sichtprüfung 1280×720. Lokal, Veröffentlichung offen.
+- 16.12. Codex – Fanūs: Lobby und Reaktionen in allen 9 Spielen (public/ und tests/, Dateien siehe oben). 11 Gruppen im ersten Lauf grün, separat bash tests/run.sh e2e 12/12 in 3:33. node tests/layout/measure.js 225 Messungen fehlerfrei, 360 px wechselt korrekt zwischen Beitritt, Lobby und Spiel. Lokal, Veröffentlichung offen.
+- 16.12. Codex – Logo- und Fanūs-Entwürfe in `Designideen/Logos/`. Nur Vorschau.
+- 16.12. Codex – Veröffentlichung `0ea5de5` auf beiden Remotes, live geprüft.
+- 16.12. Codex – Kompakte Spielseiten, Teamduell, Baukasten 300.000, schwebende Taler (9 Spiele nebeneinander).
+- 16.12. Claude – Neues Spiel Stirnraten (`stn…`, `data/stirn.json`, `tests/stirn.js`). Volle Testreihe grün. Abzeichen und Raster von Codex.
+- 16.12. Codex – Showbühne für alle Spielseiten, C2-Abzeichen, Spielauswahl „Sternentaler“.
+- 16.12. Claude – Erzähleraussprache au/ch (`9c37cec`, cb5, Paket neu). Figurenbaukasten von Codex committet (`6934001`).
+- 16.12. Codex – Figurenbaukasten, gemeinsame Leitfäden (`AGENTS.md`, `CLAUDE.md`, Übergabe).

@@ -41,6 +41,16 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 #code::placeholder{letter-spacing:.02em;font:600 20px var(--body);text-transform:none}
 .bigteam{font:900 38px/1 var(--display);letter-spacing:-.04em;color:var(--c);margin:0}
 .mates{display:flex;flex-wrap:wrap;gap:6px}
+/* Wortbombe */
+.wb-topic{font:900 clamp(26px,8vw,40px)/1.05 var(--display);letter-spacing:-.03em;margin:0;text-wrap:balance}
+.wb-topic b{color:var(--gold)}
+.wb-has{font:900 26px/1.15 var(--display);margin:0}
+.wb-has.other{font-size:22px}
+.wb-btn{font-size:clamp(30px,10vw,46px);padding:clamp(34px,12vh,70px) 16px;border-radius:28px}
+.wb-pass{--c:#ff8a5c}
+.wb-obj{--c:var(--bad)}
+.wb-bang{font:900 64px/.9 var(--display);color:#ffcf3f;margin:0;text-shadow:4px 4px 0 #ff5a3c;transform:rotate(-5deg)}
+.wb-score{display:flex;flex-wrap:wrap;gap:6px}
 /* Stirnraten: alle Personen, die eigene als ??? */
 .stnlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .stnlist li{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:10px;background:var(--bg);border-radius:16px;padding:8px 12px;border:2px solid transparent}
@@ -263,6 +273,7 @@ function _render(c){
   else if (V.game === "spy") renderSpy(c);
   else if (V.game === "mafia") renderMafia(c);
   else if (V.game === "stn") renderStirn(c);
+  else if (V.game === "wb") renderWb(c);
   return head;
 }
 
@@ -736,6 +747,55 @@ function renderWho(c){
     c.appendChild(el("p", "secret", "Ein Versuch pro Hinweis. Tippfehler sind kein Problem."));
     focusOnce(wid);
   }
+}
+
+/* ---------- Wortbombe ---------- */
+let wbSeenN = -1, wbReT = null;
+function wbLater(ms){ clearTimeout(wbReT); wbReT = setTimeout(() => { wbReT = null; if (V && V.game === "wb") render(); }, Math.max(50, ms)); }
+function renderWb(c){
+  const now = Date.now() + clockOffset, me = V.you, h = V.holder;
+  c.appendChild(el("p", "eyebrow", "Wortbombe · Runde " + V.round));
+  const [a, b, z] = wbTopicParts(V.topic), tp = el("p", "wb-topic"); tp.append(a, el("b", null, b), z); c.appendChild(tp);
+  const sc = el("div", "wb-score");
+  V.teams.forEach((t, i) => { if (!t.members.length) return; const s = el("span", "chip team", t.name + " " + V.teamScores[i]); s.style.setProperty("--c", TC(i)); sc.appendChild(s); });
+  if (V.phase === "boom"){
+    const bo = V.boom || {}, mine = bo.team === me.team;
+    c.appendChild(el("p", "wb-bang", "BUMM!"));
+    c.appendChild(el("p", "result", mine ? (bo.id === me.id ? "Bei dir geplatzt! " : "Bei " + bo.name + " geplatzt. ") + "Die anderen kriegen den Punkt." : "Bei " + bo.name + " geplatzt, +1 für euch!"));
+    c.appendChild(sc);
+    return;
+  }
+  if (V.isHolder && V.passN !== wbSeenN && V.phase === "run"){ try { navigator.vibrate && navigator.vibrate([90, 50, 90]); } catch(e){} }
+  wbSeenN = V.isHolder ? V.passN : -1;
+  if (V.phase === "ready"){
+    if (V.isHolder){
+      c.appendChild(el("p", "q", "Du fängst an!"));
+      c.appendChild(el("p", "wait", "Zünde die Bombe, ruf laut ein passendes Wort und tippe dann auf „Weiter“."));
+      const go = el("button", "big full wb-btn", "🔥 Zünden"); go.onclick = () => act("wbPass"); c.appendChild(go);
+    } else c.appendChild(el("p", "wait", (h ? h.name : "Jemand") + " zündet gleich die Bombe …"));
+    c.appendChild(sc);
+    return;
+  }
+  if (V.prev && V.prev.obj) c.appendChild(el("p", "notice", "✋ Einspruch von " + (V.prev.byName || "?") + "! Die Bombe ist zurück bei " + V.prev.name + "."));
+  if (V.isHolder){
+    const left = V.passAt + V.lock - now;
+    c.appendChild(el("p", "wb-has", "💣 Du hast die Bombe!"));
+    c.appendChild(el("p", "wait", "Wort laut rufen, dann tippen:"));
+    const go = el("button", "big full wb-btn wb-pass", "WEITER"); go.disabled = left > 0; go.onclick = () => { go.disabled = true; act("wbPass"); };
+    c.appendChild(go);
+    if (left > 0) wbLater(left + 30);
+  } else {
+    const p = el("p", "wb-has other"); p.append("💣 bei "); const nb = el("b", null, h ? h.name : "?"); if (h && h.team != null) nb.style.color = TC(h.team); p.append(nb);
+    if (h && h.team != null) p.append(" (" + V.teams[h.team].name + ")");
+    c.appendChild(p);
+    const left = V.passAt + V.objMs - now;
+    if (V.canObject && left > 0){
+      const ob = el("button", "big full wb-btn wb-obj", "✋ EINSPRUCH"); ob.onclick = () => { ob.disabled = true; act("wbObject"); };
+      c.appendChild(ob); c.appendChild(el("p", "secret", "Falsch, doppelt oder nichts gesagt? Dann zurück damit!"));
+      wbLater(left + 30);
+    } else c.appendChild(el("p", "wait", h && h.team === me.team ? "Dein Team ist dran: helft mit und ruft Ideen rein!" : "Hört genau hin: Bei Schummeln dürft ihr Einspruch einlegen."));
+  }
+  c.appendChild(sc);
 }
 
 /* ---------- Stirnraten ---------- */

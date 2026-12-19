@@ -199,8 +199,16 @@ function aiLine(text){ const p = el("p", "aicomment"); p.append(el("span", "ai-t
 // Nur sichtbare Ereignisse auswerten. Keine Zufallswechsel bei Verbindungsupdates.
 const fanusSpiel = {
   sch:"frage", leo:"sterne", act:"lachen", slf:"start",
-  bluff:"psst", who:"frage", stn:"lupe", spy:"lupe", mafia:"psst"
+  bluff:"psst", who:"frage", stn:"lupe", spy:"lupe", mafia:"psst", wb:"nervoes"
 };
+// Wortbombe: Aufgabe als [davor, hervorgehoben, danach]
+function wbTopicParts(t){
+  if (!t) return ["", "", ""];
+  if (t.k === "anfang") return ["Wort, das mit ", t.t, " beginnt"];
+  if (t.k === "ende") return ["Wort, das auf ", "\u2011" + t.t, " endet"];
+  if (t.k === "mit") return ["Wort mit ", t.t, ""];
+  return ["", t.t, ""];
+}
 function fanusFortschritt(liste, feld, anfang, erste, halb){
   const n = liste.filter(p => p[feld]).length;
   return !n ? anfang : n * 2 >= liste.length ? halb : erste;
@@ -267,6 +275,11 @@ function fanusReaktion(v, auswahl, freigabe = 9){
       if (phase === "reveal") return you ? "traurig" : prog.some(p => p.solved) ? "sieg" : "staunen";
       if (!you && prog.some(p => p.solved)) return "lob";
       return ["frage","lupe","staunen","lupe","nervoes"][v.hint] || "frage";
+    case "wb":
+      if (phase === "boom") return you ? (v.boom?.team === you.team ? "traurig" : "lachen") : "staunen";
+      if (phase === "ready") return v.isHolder ? "start" : "psst";
+      if (v.prev?.obj) return "staunen";
+      return v.isHolder ? "nervoes" : v.passes > 6 ? "lachen" : "lupe";
     case "stn":
       if (mine?.solved) return "lob";
       if (phase === "write") return mine?.wrote ? "lob" : fanusFortschritt(prog,"wrote","psst","frage","sterne");

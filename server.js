@@ -16,6 +16,7 @@ const LEO = load("leopardy.json");                // {pool:[{name, lv:[[[q,a,not
 const ACT = load("begriffe.json");                 // {say|mime|draw: {1..5: []}}
 const BLF = load("bluff.json");                    // [frage, wahrheit, kategorie, zusatz]
 const WHO = load("werbinich.json");
+const WB = load("wortbombe.json");                 // {themen:[], teile:[[anfang|ende|mit, Silbe]]}
 const STN = load("stirn.json");                    // [Personen/Figuren für Stirnraten-Vorschläge]
 const SPY = load("spion.json");                    // [{o:Ort, r:[Rollen]}]                // [{a, alt:[], cat, h:[5 Hinweise, vage → eindeutig]}]
 const SCH_CATS = [...new Set(SCH.map(q => q[3]))];
@@ -1376,8 +1377,98 @@ function mafAdvance(r){
   else if (g.phase === "over"){ if (g.round + 1 >= g.total) finish(r); else mafRound(r); }
 }
 
+/* ---------------- Wortbombe (Team gegen Team, laut rufen) ----------------
+   Die Bombe hat immer eine Person. Sie ruft laut ein passendes Wort und tippt „Weiter“, dann springt die Bombe
+   zur nächsten Person im nächsten Team. Kurz nach einer Übergabe dürfen die anderen Teams Einspruch einlegen,
+   dann springt die Bombe zurück. Die Laufzeit ist geheim. Beim Knall bekommen alle anderen Teams einen Punkt. */
+const WB_FUSE = { kurz:[15,35], normal:[25,55], lang:[40,80] };
+const WB_SAFE = 3000, WB_LOCK = 1000, WB_OBJ = 4000, WB_AUTO = 9000;
+function wbStart(r, o){
+  r.g = { kind:"wb", goal:[3,5,7].includes(+o.goal) ? +o.goal : 5, art:["themen","teile","mix"].includes(o.art) ? o.art : "mix",
+          fuse:WB_FUSE[o.fuse] ? o.fuse : "normal", teamScores:Array(r.teamCount).fill(0), round:0, pi:{}, turnT:pickRand(activeTeams(r)) };
+  wbRound(r);
+}
+function wbTopic(r){
+  const g = r.g, themen = g.art === "themen" || (g.art === "mix" && Math.random() < 0.6);
+  const list = themen ? WB.themen.map(t => ["thema", t]) : WB.teile, key = x => "w|" + x[0] + "|" + x[1];
+  let opts = list.filter(x => !seenHas(r, key(x)));
+  if (!opts.length){ list.forEach(x => seenDel(r, key(x))); opts = list.slice(); }
+  const x = pickRand(opts); seenAdd(r, key(x)); return { k:x[0], t:x[1] };
+}
+// Reihum im Team, Leute ohne Verbindung werden übersprungen (Bots spielen mit)
+function wbPick(r, t){
+  const g = r.g, ms = membersOf(r, t), on = ms.filter(p => p.conns > 0 || p.bot), list = on.length ? on : ms;
+  if (!list.length) return null;
+  const i = (g.pi[t] || 0) % list.length; g.pi[t] = i + 1; return list[i].id;
+}
+const wbNextTeam = (r, t) => { const at = activeTeams(r); return at[(at.indexOf(t) + 1) % at.length] ?? at[0]; };
+const wbTeamOf = r => { const p = r.players.find(x => x.id === r.g.holder); return p ? p.team : r.g.turnT; };
+function wbRound(r){
+  const g = r.g; clearTimer(r);
+  if (!activeTeams(r).includes(g.turnT)) g.turnT = activeTeams(r)[0];
+  Object.assign(g, { round:g.round + 1, topic:wbTopic(r), phase:"ready", boom:null, log:[], prev:null, passN:0, runAt:null, endAt:null });
+  g.holder = wbPick(r, g.turnT); g.passAt = Date.now();
+}
+function wbLight(r){   // Zündschnur an, die Laufzeit bleibt geheim
+  const g = r.g; if (g.phase !== "ready") return;
+  const [a, b] = WB_FUSE[g.fuse];
+  g.phase = "run"; g.runAt = g.passAt = Date.now(); g.boomAt = g.runAt + (a + Math.random() * (b - a)) * 1000;
+  wbArm(r); wbBot(r);
+}
+function wbArm(r){ const g = r.g; setTimer(r, Math.max(0, g.boomAt - Date.now()), () => wbBoom(r)); }
+function wbGive(r, id){
+  const g = r.g, now = Date.now();
+  g.holder = id; g.passAt = now; g.passN++;
+  if (g.boomAt - now < WB_SAFE){ g.boomAt = now + WB_SAFE; wbArm(r); }   // direkt nach der Übergabe knallt es nie
+  wbBot(r);
+}
+// p = Halter am Handy, null = Host (Leertaste) oder Bot
+function wbPass(r, p){
+  const g = r.g; if (g.phase !== "run") return;
+  if (p && (p.id !== g.holder || Date.now() - g.passAt < WB_LOCK)) return;
+  const fromT = wbTeamOf(r), toT = wbNextTeam(r, fromT), to = wbPick(r, toT);
+  if (!to) return;
+  g.prev = { id:g.holder, team:fromT, to:toT, n:g.passN + 1, obj:false };
+  g.log.push({ id:g.holder, team:fromT }); if (g.log.length > 60) g.log.shift();
+  g.turnT = toT; wbGive(r, to);
+}
+function wbObject(r, p){
+  const g = r.g, pv = g.prev;
+  if (g.phase !== "run" || !pv || pv.obj || pv.n !== g.passN || p.team === pv.team || Date.now() - g.passAt > WB_OBJ) return;
+  if (!r.players.some(x => x.id === pv.id)) return;
+  pv.obj = true; pv.by = p.id;
+  g.pi[pv.to] = Math.max(0, (g.pi[pv.to] || 1) - 1);   // die Person, die sie bekommen hat, ist beim nächsten Mal wieder dran
+  const last = g.log[g.log.length - 1]; if (last) last.obj = true;
+  g.turnT = pv.team; wbGive(r, pv.id);
+}
+function wbBoom(r){
+  const g = r.g; if (g.phase !== "run") return;
+  const t = wbTeamOf(r);
+  activeTeams(r).forEach(x => { if (x !== t) g.teamScores[x]++; });
+  g.phase = "boom"; g.boom = { id:g.holder, team:t }; g.turnT = t;   // wer explodiert ist, fängt die nächste Runde an
+  setTimer(r, WB_AUTO, () => { if (r.g === g && g.phase === "boom") wbNext(r); });
+}
+function wbNext(r){
+  const g = r.g;
+  if (g.phase === "ready") wbLight(r);
+  else if (g.phase === "boom"){ if (g.teamScores.some(s => s >= g.goal)) finish(r); else wbRound(r); }
+}
+function wbBot(r){
+  const g = r.g, p = r.players.find(x => x.id === g.holder), n = g.passN;
+  if (!p || !p.bot || g.phase !== "run") return;
+  setTimeout(() => { if (r.g === g && g.phase === "run" && g.passN === n){ wbPass(r, null); broadcast(r); } }, 1500 + Math.random() * 3500);
+}
+// Halter weg (rausgeworfen): Bombe geht an die nächste Person im selben Team
+function wbFix(r){
+  const g = r.g; if (!g || g.kind !== "wb" || (g.phase !== "run" && g.phase !== "ready")) return;
+  if (r.players.some(x => x.id === g.holder)) return;
+  let t = g.turnT; if (!activeTeams(r).includes(t)) t = g.turnT = activeTeams(r)[0];
+  const id = t != null ? wbPick(r, t) : null; if (!id) return;
+  if (g.phase === "run") wbGive(r, id); else g.holder = id;
+}
+
 // Wenn alle (die online sind) fertig sind, geht es automatisch weiter. Auch nach einem Verbindungsabbruch prüfen.
-function autoAdvance(r){ schMaybeAuto(r); blfMaybeVote(r); blfMaybeReveal(r); whoMaybeReveal(r); spyMaybeVote(r); spyMaybeTally(r); mafAuto(r); stnMaybePlay(r); }
+function autoAdvance(r){ schMaybeAuto(r); blfMaybeVote(r); blfMaybeReveal(r); whoMaybeReveal(r); spyMaybeVote(r); spyMaybeTally(r); mafAuto(r); stnMaybePlay(r); wbFix(r); }
 
 /* ---------------- Spielende ---------------- */
 const SOLO_GAMES = ["slf", "bluff", "who", "spy", "mafia", "stn"];
@@ -1391,7 +1482,7 @@ function finish(r){
   // Gleiche Punktzahl, gleicher Platz (z. B. 1, 1, 3).
   ranking.forEach((x, i) => { x.rank = i && x.score === ranking[i-1].score ? ranking[i-1].rank : i+1; });
   g.phase = "end"; g.endAt = null; g.ranking = ranking; g.comment = "";
-  const names = { sch:"Schätz-Duell", leo:"Leopardy", act:"Erklären, Pantomime & Zeichnen", slf:"Stadt-Land-Fluss", bluff:"Bluff-Runde", who:"Wer bin ich?", spy:"Der Spion", mafia:"Mafia", stn:"Stirnraten" };
+  const names = { sch:"Schätz-Duell", leo:"Leopardy", act:"Erklären, Pantomime & Zeichnen", slf:"Stadt-Land-Fluss", bluff:"Bluff-Runde", who:"Wer bin ich?", spy:"Der Spion", mafia:"Mafia", stn:"Stirnraten", wb:"Wortbombe" };
   aiComment(r, "Spielende bei " + names[g.kind] + ". Endstand: " + ranking.map(x => x.rank + ". " + x.name + " " + x.score).join(", ") +
     (ranking[1]?.rank === 1 ? ". Es ist unentschieden. Würdige alle auf dem ersten Platz." : ". Gratuliere dem Sieger, tröste die Letzten."),
     t => { if (r.g !== g) return false; g.comment = t; });
@@ -1493,6 +1584,16 @@ function view(r, me, host){
       // Geheim: nur das eigene Handy erfährt Ort und Rolle bzw. dass man der Spion ist
       mine: me ? { spy:isSpy, place:isSpy ? null : spyP(g).o, role:isSpy ? null : g.roles[me.id] || null,
                    ready:!!g.ready[me.id], vote:g.votes[me.id] || null } : null });
+  }
+  if (g.kind === "wb"){
+    const pl = id => { const p = r.players.find(x => x.id === id); return p ? { id, name:p.name, av:p.av, team:p.team } : { id, name:"?", av:null, team:null }; };
+    const pv = g.prev, objOpen = g.phase === "run" && !!pv && !pv.obj && pv.n === g.passN;
+    Object.assign(v, { goal:g.goal, round:g.round, topic:g.topic, art:g.art, fuse:g.fuse, turn:g.turnT, holder:g.holder ? pl(g.holder) : null,
+      passAt:g.passAt, passN:g.passN, runAt:g.runAt, lock:WB_LOCK, objMs:WB_OBJ, passes:g.log.length,
+      log:g.log.slice(-8).map(x => ({ name:pl(x.id).name, team:x.team, obj:!!x.obj })),
+      prev: pv ? { name:pl(pv.id).name, team:pv.team, obj:pv.obj, byName:pv.by ? nameOf(pv.by) : null } : null,
+      objOpen, boom: g.boom ? { ...pl(g.boom.id), team:g.boom.team } : null,
+      isHolder: !!me && me.id === g.holder, canObject: !!me && objOpen && me.team !== pv.team });
   }
   if (g.kind === "stn"){
     const rev = g.phase === "reveal" || g.phase === "end", inGame = !!me && stnIn(g, me.id);
@@ -1856,6 +1957,7 @@ const server = http.createServer(async (req, res) => {
         else if (activeTeams(r).length < 2) return json(res, 400, { error:"Dafür braucht es mindestens 2 Teams mit Spielern." });
         else if (b.game === "leo") leoStart(r, b.opts || {});
         else if (b.game === "act") actStart(r, b.opts || {});
+        else if (b.game === "wb") wbStart(r, b.opts || {});
         break;
       case "lobby":   clearTimer(r); if (g && g.phase === "end") r.lastResult = { kind:k, ranking:g.ranking }; r.g = null; break;
       case "finish":  if (g) finish(r); break;
@@ -1865,7 +1967,8 @@ const server = http.createServer(async (req, res) => {
                       if (k === "sch") schReveal(r); if (k === "leo") leoAllEnd(r, true); break;
       case "next":    if (k === "sch") schNext(r); if (k === "leo") leoContinue(r); if (k === "act") actNext(r); if (k === "slf") slfNext(r);
                       if (k === "bluff") blfNext(r); if (k === "who"){ if (g.phase === "hints") whoNextHint(r); else whoNext(r); } if (k === "spy") spyNext(r); if (k === "mafia") mafAdvance(r);
-                      if (k === "stn"){ if (g.phase === "play") stnNo(r, b.n); else if (g.phase === "reveal") finish(r); } break;
+                      if (k === "stn"){ if (g.phase === "play") stnNo(r, b.n); else if (g.phase === "reveal") finish(r); } if (k === "wb") wbNext(r); break;
+      case "wbPass":  if (k === "wb") wbPass(r, null); break;
       case "narrDone": if (k === "mafia" && g.narr && String(b.key) === mafKey(g)) mafNarrDone(r); break;   // Erzähler ist fertig
       case "narrShow": if (k === "mafia") mafShown(r, String(b.key), Math.max(0, Math.min(9, +b.stage || 0))); break;   // Erzähler hat es gerade gesagt
       case "strike":  if (k === "bluff") blfStrike(r, +b.id); break;
@@ -1920,6 +2023,8 @@ const server = http.createServer(async (req, res) => {
       case "stnNo":      if (k === "stn" && stnIn(g, p.id)) stnNo(r, b.n); break;
       case "stnGuess":   if (k === "stn") stnGuess(r, p, b.text); break;
       case "stnOk":      if (k === "stn") stnConfirm(r, p); break;
+      case "wbPass":     if (k === "wb" && p.id === g.holder){ if (g.phase === "ready") wbLight(r); else wbPass(r, p); } break;
+      case "wbObject":   if (k === "wb") wbObject(r, p); break;
       case "answer": if (k === "leo") leoAllAnswer(r, p, b.text); break;
       case "claim":  if (k === "act" && g.phase === "who" && p.team === g.turn){ g.explainer = p.id; g.phase = "choose"; } break;
       case "unclaim":if (k === "act" && (g.phase === "choose" || g.phase === "ready") && p.id === g.explainer){ g.explainer = null; g.level = null; g.word = null; g.phase = "who"; } break;

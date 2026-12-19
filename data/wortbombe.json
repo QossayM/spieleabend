@@ -1,0 +1,22 @@
+{
+  "themen": [
+    "Automarken", "Fußballvereine", "Fußballer", "Rapper", "Länder in Europa", "Länder in Afrika", "Länder in Asien", "Hauptstädte",
+    "Deutsche Städte", "Tiere im Zoo", "Haustiere", "Vögel", "Tiere im Meer", "Insekten", "Obstsorten", "Gemüsesorten",
+    "Döner-Zutaten", "Gewürze", "Süßigkeiten", "Getränke", "Frühstück", "Gerichte aus aller Welt", "Dinge in der Küche", "Dinge im Bad",
+    "Möbel", "Kleidungsstücke", "Schuhmarken", "Modemarken", "Berufe", "Sportarten", "Musikinstrumente", "Körperteile",
+    "Farben", "Werkzeuge", "Fahrzeuge", "Dinge am Strand", "Dinge im Supermarkt", "Apps auf dem Handy", "Videospiele", "Zeichentrickfiguren",
+    "Superhelden", "Filme", "Serien", "Schauspieler", "Sänger und Sängerinnen", "Vornamen mit A", "Vornamen mit M", "Arabische Vornamen",
+    "Türkische Gerichte", "Arabische Gerichte", "Dinge auf einer Hochzeit", "Dinge im Ramadan", "Dinge in der Schule", "Schulfächer", "Dinge im Büro", "Dinge im Auto",
+    "Wetter", "Planeten und Weltall", "Flüsse", "Berge und Gebirge", "Inseln", "Sprachen", "Feiertage und Feste", "Brettspiele und Kartenspiele",
+    "Dinge, die man im Urlaub einpackt", "Dinge im Fitnessstudio", "Marken im Supermarkt", "Fast-Food-Ketten", "Softdrinks", "Elektrogeräte", "Dinge im Krankenhaus", "Gefühle",
+    "Märchenfiguren", "Instrumente in einem Orchester", "Dinge aus Holz", "Dinge, die rund sind", "Dinge, die rot sind", "Dinge, die stinken", "Dinge, die man nachts macht", "Ausreden fürs Zuspätkommen"
+  ],
+  "teile": [
+    ["anfang", "SCH"], ["anfang", "ST"], ["anfang", "KR"], ["anfang", "BR"], ["anfang", "PF"], ["anfang", "AB"], ["anfang", "UN"], ["anfang", "VER"],
+    ["anfang", "GR"], ["anfang", "FL"],
+    ["ende", "UNG"], ["ende", "ER"], ["ende", "CHEN"], ["ende", "HEIT"], ["ende", "LICH"], ["ende", "TOR"], ["ende", "ADE"], ["ende", "ISCH"],
+    ["ende", "EL"], ["ende", "AUS"],
+    ["mit", "EI"], ["mit", "AU"], ["mit", "TZ"], ["mit", "CK"], ["mit", "Ö"], ["mit", "Ü"], ["mit", "ACH"], ["mit", "ANN"],
+    ["mit", "OR"], ["mit", "IN"]
+  ]
+}

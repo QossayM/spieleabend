@@ -122,8 +122,8 @@ async function tab(url, w, h, mobile){
   }
   await sleep(800);
   for (const [p, n] of ps) console.log("03 lobby ph" + n, await measure(p));
-  await all("04-lobby-voll");
-  const games = ["sch","leo","act","slf","bluff","who","spy","mafia","stn"];
+  await all("04-lobby-voll"); await h.shot("lobby-tv.png");
+  const games = ["sch","leo","act","slf","bluff","who","spy","mafia","stn","wb"];
   for (const g of games){
     await h.ev(`openGame = "${g}"; render(); 1`);
     for (const [x] of hs.slice(1)) await x.ev(`openGame = "${g}"; render(); 1`);
@@ -134,8 +134,8 @@ async function tab(url, w, h, mobile){
   const start = async (g, opts) => { await h.ev(`host("start", { game:"${g}", opts:${JSON.stringify(opts || {})} }); 1`); };
   const next = async () => { await h.ev(`host("next"); 1`); };
   const lobby = async () => { await h.ev(`host("lobby"); 1`); await sleep(800); };
-  for (const g of ["sch","leo","act","slf","bluff","who","spy","mafia","stn"]){
-    await start(g); await shotAll("10-" + g + "-a");
+  for (const g of ["sch","leo","act","slf","bluff","who","spy","mafia","stn","wb"]){
+    await start(g, g === "wb" ? { fuse:"kurz" } : undefined); await shotAll("10-" + g + "-a");
     for (const [page,n] of [...hs,...ps]) if (await page.ev("V?.game") !== g) throw Error("Spiel fehlt auf " + n + " – " + g);
     if (g === "stn"){   // Ausdenken → Fragerunde → Auflösung, mit Bildern
       await h.shot("stn-a-tv.png"); await ps[0][0].shot("stn-a-ph.png");
@@ -148,6 +148,13 @@ async function tab(url, w, h, mobile){
       if (!await h.ev('!!document.querySelector(".bopt.truth:only-child")')) throw Error("Einzelantwort fehlt");
       await hs[3][0].shot("bluff-einzel.png");
       await h.ev('host("finish"); 1'); await shotAll("10-bluff-ende");
+    }
+    else if (g === "wb"){   // Bereit → Bombe läuft mit vielen Übergaben → Knall
+      await next(); for (let i = 0; i < 9; i++){ await h.ev('host("wbPass"); 1'); await sleep(120); }
+      await shotAll("10-wb-b"); await h.shot("wb-b-tv.png"); await ps[0][0].shot("wb-b-ph.png");
+      for (let i = 0; i < 450 && await h.ev("V.phase") !== "boom"; i++) await sleep(100);
+      if (await h.ev("V.phase") !== "boom") throw Error("Wortbombe knallt nicht");
+      await shotAll("10-wb-c");
     }
     else if (g === "leo"){ await h.ev(`(document.querySelector(".board button:not(:disabled)")||{click(){}}).click(); 1`); await shotAll("10-leo-b"); }
     else if (["sch","spy","who","slf"].includes(g)){

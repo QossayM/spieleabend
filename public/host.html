@@ -150,7 +150,7 @@ header.top{flex-wrap:wrap;row-gap:10px}
   .tools .ai-switch{flex-grow:1}
 }
 /* Schwebende Taler – ein Abzeichen pro Spiel, alle in einer Reihe */
-.shelf{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(7px,.85vw,16px);width:100%;max-width:1680px;container-type:inline-size}
+.shelf{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:clamp(7px,.85vw,16px);width:100%;max-width:1680px;container-type:inline-size}
 .gmini{--coin:min(5.6cqw,10vh);position:relative;text-align:center;border-radius:1.55cqw;color:var(--fg);
   margin-top:calc(var(--coin)*.52);padding:calc(var(--coin)*.61) 2px .8cqw;display:flex;flex-direction:column;align-items:center;
   background:linear-gradient(180deg,color-mix(in srgb,var(--gc) 23%,var(--panel)),var(--panel) 62%);
@@ -326,6 +326,32 @@ header.top{flex-wrap:wrap;row-gap:10px}
 .places span{flex:1 1 190px;max-width:235px;background:var(--ink);border:2px solid var(--line);border-radius:var(--r-ctl);padding:9px 12px;font:700 clamp(15px,1.3vw,20px) var(--body);text-align:center}
 .spyname{font:900 clamp(44px,6vw,96px)/1 var(--display);letter-spacing:-.04em;color:var(--bad);margin:0}
 .hq .spyname{font-size:inherit;display:inline}
+/* Wortbombe */
+.wb-topic{font:900 clamp(40px,min(6vw,9vh),100px)/1 var(--display);letter-spacing:-.03em;margin:0;text-wrap:balance}
+.wb-topic b{color:var(--beere,var(--gold))}
+.wb-topic.teil{font-size:clamp(30px,min(4.2vw,7vh),70px);color:#68415a}
+.wb-topic.teil b{font-size:1.45em;letter-spacing:.04em;white-space:nowrap}
+.wb-row{display:flex;align-items:center;justify-content:center;gap:clamp(16px,3vw,56px)}
+.wb-bomb{--beat:720ms;width:clamp(120px,min(14vw,24vh),240px);aspect-ratio:1;flex:none}
+.wb-bomb svg{width:100%;height:100%;overflow:visible}
+.wb-bomb.live svg{animation:wbPulse var(--beat) ease-in-out infinite}
+.wb-bomb.live .wb-spark{animation:wbSpark .18s steps(2) infinite;transform-origin:104px 14px}
+.wb-bomb:not(.live) .wb-spark{display:none}
+@keyframes wbPulse{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.07) rotate(2deg)}}
+@keyframes wbSpark{50%{transform:scale(1.35) rotate(20deg);opacity:.75}}
+.wb-holder{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.wb-holder .wb-av{width:clamp(80px,min(9vw,15vh),150px);height:clamp(80px,min(9vw,15vh),150px);border:5px solid var(--c);border-radius:50%}
+.wb-name{font:900 clamp(34px,min(4.6vw,8vh),76px)/1 var(--display);margin:0;letter-spacing:-.03em;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wb-name b{color:var(--c)}
+.wb-holder .muted{margin:0;font-weight:800;color:#68415a}
+.wb-obj{color:var(--bad);font-size:clamp(24px,3vw,44px)}
+.wb-log .chip{background:var(--panel);border:2px solid var(--c);color:var(--fg)}
+.wb-log .chip.obj{text-decoration:line-through;opacity:.7}
+.wb-boom{display:grid;place-items:center;animation:wbShake .5s ease-out}
+.wb-bang{font:900 clamp(80px,min(14vw,22vh),230px)/.9 var(--display);color:#ffcf3f;letter-spacing:-.04em;
+  text-shadow:0 0 0 #28132f,5px 5px 0 #ff5a3c,10px 10px 0 #28132f;transform:rotate(-6deg)}
+@keyframes wbShake{0%{transform:scale(.3)}40%{transform:scale(1.15) rotate(3deg)}60%{transform:translateX(-12px)}80%{transform:translateX(9px)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.wb-bomb.live svg,.wb-bomb.live .wb-spark,.wb-boom{animation:none}}
 /* Stirnraten */
 .stn-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(8px,1.2vw,16px);max-width:1500px}
 .stn-card{display:flex;flex-direction:column;align-items:center;gap:4px;width:clamp(120px,11vw,190px);padding:12px 8px;border-radius:20px;background:var(--panel);border:3px solid transparent;text-align:center}
@@ -413,6 +439,7 @@ if (!opts.spy || ![3,5,8].includes(opts.spy.rounds) || ![180,300,420].includes(o
 if (!opts.leo || !["kurz","voll"].includes(opts.leo.board)) opts.leo = { board:"kurz" };
 if (!Array.isArray(opts.leo.cats)) opts.leo.cats = [];
 if (!opts.stn || ![0,60,90].includes(opts.stn.tempo)) opts.stn = { tempo:0 };
+if (!opts.wb || ![3,5,7].includes(opts.wb.goal) || !["themen","teile","mix"].includes(opts.wb.art) || !["kurz","normal","lang"].includes(opts.wb.fuse)) opts.wb = { goal:5, art:"mix", fuse:"normal" };
 const MODE_N = { say:"Erklären", mime:"Pantomime", draw:"Zeichnen" }, MODE_C = { say:"var(--say)", mime:"var(--mime)", draw:"var(--draw)" };
 const board = makeBoard();
 const saveOpts = () => store.set("spieleabend-opts", opts);
@@ -559,6 +586,7 @@ function render(){
   mountCanvas("board-wrap", board);
   fitStage();
   narrate();
+  wbSync();
 }
 // Die Bühne behält ihre Achse. Nur der Platz über der Tafel gehört der Figur.
 function sternenbuehne(st, aktionen){
@@ -568,7 +596,7 @@ function sternenbuehne(st, aktionen){
   inhalt.append(...st.childNodes);
   tafel.append(inhalt);
   const links = el("div","spielname"), titel = el("div");
-  const namen = {sch:"Schätz-Duell",leo:"Leopardy",act:"Teamduell",slf:"Stadt-Land-Fluss",bluff:"Bluff-Runde",who:"Wer bin ich?",spy:"Der Spion",mafia:"Mafia",stn:"Stirnraten"};
+  const namen = {sch:"Schätz-Duell",leo:"Leopardy",act:"Teamduell",slf:"Stadt-Land-Fluss",bluff:"Bluff-Runde",who:"Wer bin ich?",spy:"Der Spion",mafia:"Mafia",stn:"Stirnraten",wb:"Wortbombe"};
   const name = namen[key];
   titel.append(el("strong",null,setup && key !== "mafia" ? "Spieleabend" : name));
   const info = inhalt.querySelector(":scope > .eyebrow, .gd-who");
@@ -671,6 +699,7 @@ function renderStage(st, inGame){
   else if (V.game === "spy") renderSpy(st);
   else if (V.game === "mafia") renderMafia(st);
   else if (V.game === "stn") renderStirn(st);
+  else if (V.game === "wb") renderWb(st);
 }
 
 // Den Fortschritt direkt beim Namen zeigen, damit auf der Tafel Platz für die Frage bleibt.
@@ -719,7 +748,7 @@ function renderScores(s){
   }
   V.teams.forEach((t, i) => {
     if (!t.members.length) return;
-    const d = el("div", "sc" + ((V.game === "leo" || V.game === "act") && V.turn === i ? " turn" : "")); d.style.setProperty("--c", TC(i));
+    const d = el("div", "sc" + (["leo","act","wb"].includes(V.game) && V.turn === i ? " turn" : "")); d.style.setProperty("--c", TC(i));
     d.append(el("span", "n", t.name), el("span", "p", V.teamScores[i]));
     const pm = el("div", "pm"); const step = V.game === "leo" ? 100 : 1;
     [["+", step], ["−", -step]].forEach(([l, dv]) => { const b = el("button", null, l + Math.abs(dv)); b.title = "Punkte korrigieren"; b.onclick = () => host("score", { team:i, delta:dv }); pm.appendChild(b); });
@@ -748,6 +777,7 @@ const GAME_MEDALS = {
   who: { color:"#c8eb69", svg:'<path d="M10 91 Q11 62 50 62 Q89 62 90 91Z" fill="#9676ff"/><circle cx="50" cy="37" r="31" fill="#fffadd"/><path d="M39 29 C39 13 67 15 61 31 L50 40 V43 M50 54V55" fill="none" stroke-width="7"/>' },
   spy: { color:"#ff819f", svg:'<path d="M58 62 85 89" stroke-width="19"/><path d="M58 62 85 89" stroke="#fdad44" stroke-width="10"/><circle cx="42" cy="42" r="34" fill="#8feaff"/><path d="M16 43 Q42 12 68 43 Q42 74 16 43Z" fill="white"/><circle cx="42" cy="43" r="11"/><circle cx="46" cy="39" r="4" fill="white" stroke="none"/>' },
   mafia: { color:"#bb9bff", svg:'<path d="M63 9 A42 42 0 1 0 92 67 Q42 76 63 9Z" fill="#ffdc68"/><path d="M79 9 83 21 94 25 83 30 79 42 74 30 63 25 74 21Z" fill="white"/><path d="M24 53 Q50 62 82 53 Q78 89 53 73 Q29 89 24 53Z"/><path d="M36 64 44 67 M62 67 70 64" stroke="white"/>' },
+  wb: { color:"#ff8a5c", svg:'<path d="M66 28 Q76 8 90 10" fill="none" stroke="#e8c896" stroke-width="7"/><circle cx="90" cy="10" r="8" fill="#ffe14d"/><rect x="52" y="22" width="22" height="16" rx="4" transform="rotate(35 63 30)" fill="#5b4470"/><circle cx="44" cy="62" r="34" fill="#5b4470"/><ellipse cx="32" cy="48" rx="9" ry="6" transform="rotate(-35 32 48)" fill="#ffffff66" stroke="none"/>' },
   stn: { color:"#ffb36b", svg:`
     <circle cx="14" cy="61" r="9" fill="#ffb57d"/><circle cx="86" cy="61" r="9" fill="#ffb57d"/>
     <rect x="14" y="18" width="72" height="75" rx="33" fill="#ffd199"/>
@@ -821,6 +851,16 @@ function lobbyGames(){
                  opt("Alle Teams raten", seg(["an","aus"], opts.act.all, m => m === "an" ? "An" : "Aus", m => opts.act.all = m)));
       note(box, "Punkte pro Begriff je nach Einstieg: Leicht 1, Mittel 2, Schwer 3. Die Begriffe werden nach jedem Treffer schwerer." +
         (opts.act.all === "an" ? " Etwa jede 7. Runde dürfen alle Teams mitraten." : ""));
+    } });
+
+  add("wb", { title:"Wortbombe", tag:"Ein Thema, eine tickende Bombe: Wort laut rufen, am Handy weitergeben. Wer sie beim Knall hat, schenkt den anderen den Punkt.", color:"#ff8a5c", need:"2+ Teams",
+    summary:[{ themen:"Themen", teile:"Silben", mix:"Themen & Silben" }[opts.wb.art], { kurz:"kurze", normal:"normale", lang:"lange" }[opts.wb.fuse] + " Zündschnur", "Ziel " + opts.wb.goal].join(" · "),
+    start:() => host("start", { game:"wb", opts:opts.wb }),
+    settings:box => {
+      box.append(opt("Aufgaben", seg(["mix","themen","teile"], opts.wb.art, x => ({ themen:"Nur Themen", teile:"Nur Silben", mix:"Gemischt" })[x], x => opts.wb.art = x)),
+                 opt("Zündschnur", seg(["kurz","normal","lang"], opts.wb.fuse, x => ({ kurz:"Kurz", normal:"Normal", lang:"Lang" })[x], x => opts.wb.fuse = x)),
+                 opt("Ziel", seg([3,5,7], opts.wb.goal, n => n + " Punkte", n => opts.wb.goal = n)));
+      note(box, "Die Bombe wandert abwechselnd zwischen den Teams, in jedem Team ist reihum jemand anderes dran. Wer sie hat, ruft laut ein passendes Wort und tippt am Handy auf „Weiter“. Falsch, doppelt oder nichts gesagt? Die anderen Teams tippen in den ersten 4 Sekunden auf „Einspruch“, dann springt die Bombe zurück. Wann sie knallt, weiß niemand. Wer sie dann hat, verliert die Runde, alle anderen Teams bekommen einen Punkt. Am TV gibt die Leertaste die Bombe weiter, falls ein Handy streikt.");
     } });
 
   add("slf", { title:"Stadt-Land-Fluss-Blitz", tag:"Ein Buchstabe, 5 Kategorien, die KI prüft jede Antwort.", color:"var(--ok)", need:"ab 1 Person",
@@ -1068,7 +1108,7 @@ function renderGamePage(st, g){
   const back = el("button", "btn", "← Andere Spiele"); back.onclick = () => { openGame = null; render(); };
   go.appendChild(back);
   if (g.key==="mafia") d.classList.add("mafia-setup");
-  if (["mafia","stn","spy","leo","bluff","act"].includes(g.key)){
+  if (["mafia","stn","spy","leo","bluff","act","wb"].includes(g.key)){
     const note=box.querySelector(".gt-note"), text=note.textContent;
     if (g.key==="mafia") note.remove();
     else note.textContent=g.tag;
@@ -1335,6 +1375,94 @@ function renderWho(st){
 }
 
 /* ---------- Der Spion ---------- */
+/* ---------- Wortbombe ---------- */
+let wbTickT = null, wbLastPhase = null;
+function wbTopicEl(cls){
+  const [a, b, c] = wbTopicParts(V.topic), p = el("p", cls);
+  p.append(a, el("b", null, b), c); return p;
+}
+function renderWb(st){
+  st.appendChild(el("p", "eyebrow", "Runde " + V.round + " · Ziel " + V.goal + " Punkte"));
+  st.appendChild(wbTopicEl("wb-topic" + (V.topic && V.topic.k !== "thema" ? " teil" : "")));
+  const h = V.holder, tc = h && h.team != null ? TC(h.team) : "var(--gold)";
+  if (V.phase === "boom"){
+    const bo = V.boom || {}, win = V.teams.map((t, i) => i).filter(i => i !== bo.team && V.teams[i].members.length);
+    const k = el("div", "wb-boom"); k.append(el("span", "wb-bang", "BUMM!"));
+    st.appendChild(k);
+    const who = el("p", "hq"), nb = el("b", null, bo.name || "?"); if (bo.team != null) nb.style.color = TC(bo.team);
+    who.append(nb, " hatte die Bombe."); st.appendChild(who);
+    const vd = el("p", "verdict"); vd.append("+1 für ", ...win.flatMap((i, n) => { const b = el("b", null, V.teams[i].name); b.style.color = TC(i); return n ? [" & ", b] : [b]; }));
+    st.appendChild(vd);
+    const done = V.teamScores.some(s => s >= V.goal);
+    const nx = el("button", "big", done ? "Zum Endstand" : "Nächste Runde"); nx.onclick = () => host("next"); st.appendChild(nx);
+    st.appendChild(el("p", "muted", done ? "Geht gleich von selbst weiter." : "Die nächste Runde beginnt gleich von selbst."));
+    return;
+  }
+  const row = el("div", "wb-row");
+  const bomb = el("div", "wb-bomb" + (V.phase === "run" ? " live" : "")); bomb.id = "wb-bomb"; bomb.innerHTML = WB_SVG;
+  const who = el("div", "wb-holder"); who.style.setProperty("--c", tc);
+  if (h){ const a = avatarEl(h.av); a.classList.add("wb-av"); who.append(a); }
+  const nm = el("p", "wb-name"); nm.append(el("b", null, h ? h.name : "…")); who.append(nm);
+  who.append(el("p", "muted", V.phase === "ready" ? "fängt an" : h && h.team != null ? V.teams[h.team].name : ""));
+  row.append(bomb, who); st.appendChild(row);
+  if (V.phase === "ready"){
+    st.appendChild(el("p", "hq", (h ? h.name : "Jemand") + " zündet die Bombe am Handy. Dann ruft ihr laut passende Wörter und gebt sie weiter!"));
+    const go = el("button", "big", "Bombe zünden"); go.onclick = () => host("next"); st.appendChild(go);
+    return;
+  }
+  if (V.prev && V.prev.obj){
+    const e = el("p", "verdict wb-obj"); e.append("✋ Einspruch von ", V.prev.byName || "?", "! Zurück zu ", V.prev.name, ".");
+    st.appendChild(e);
+  }
+  if (V.log && V.log.length){
+    const ch = el("div", "chips wb-log");
+    V.log.forEach(x => { const c = el("span", "chip" + (x.obj ? " obj" : ""), (x.obj ? "✋ " : "") + x.name); c.style.setProperty("--c", TC(x.team)); ch.appendChild(c); });
+    st.appendChild(ch);
+  }
+  const pass = el("button", "btn", "Weitergeben (Leertaste)"); pass.onclick = () => host("wbPass"); st.appendChild(pass);
+}
+const WB_SVG = `<svg viewBox="0 0 120 120" aria-hidden="true">
+  <path class="wb-fuse" d="M78 30 Q88 12 104 14" fill="none" stroke="#d9b98b" stroke-width="6" stroke-linecap="round"/>
+  <g class="wb-spark"><circle cx="104" cy="14" r="9" fill="#ffd24a"/><circle cx="104" cy="14" r="4.5" fill="#fff"/>
+    <path d="M104 0V5M104 23V28M90 14H95M113 14H118M94 4 97 7M111 21 114 24M114 4 111 7M97 21 94 24" stroke="#ffd24a" stroke-width="3" stroke-linecap="round"/></g>
+  <rect x="62" y="26" width="22" height="16" rx="4" transform="rotate(35 73 34)" fill="#3a2a4a" stroke="#28132f" stroke-width="4"/>
+  <circle cx="54" cy="70" r="40" fill="#3a2a4a" stroke="#28132f" stroke-width="5"/>
+  <ellipse cx="40" cy="54" rx="11" ry="7" transform="rotate(-35 40 54)" fill="#ffffff55"/></svg>`;
+// Ticken am Fernseher: wird mit der Zeit schneller, nach festem Muster (verrät die echte Restzeit nicht)
+function wbSync(){
+  const ph = V && V.game === "wb" ? V.phase : null;
+  if (ph === "boom" && wbLastPhase === "run") wbBang();
+  wbLastPhase = ph;
+  if (ph === "run" && V.runAt){ if (!wbTickT) wbTick(); }
+  else { clearTimeout(wbTickT); wbTickT = null; }
+}
+function wbTick(){
+  wbTickT = null;
+  if (!V || V.game !== "wb" || V.phase !== "run" || !V.runAt) return;
+  const t = (Date.now() + clockOffset - V.runAt) / 1000, gap = Math.max(170, 720 - t * 9);
+  const b = document.getElementById("wb-bomb"); if (b) b.style.setProperty("--beat", gap + "ms");
+  wbBeep(t > 30 ? 1400 : 1000, 0.035, 0.05);
+  wbTickT = setTimeout(wbTick, gap);
+}
+function wbBeep(freq, dur, vol){
+  const c = audioCtx(); if (!c) return;
+  const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+  o.type = "square"; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function wbBang(){
+  const c = audioCtx(); if (!c) return;
+  const n = c.sampleRate * 1.2, buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  f.type = "lowpass"; f.frequency.value = 900; g.gain.value = 0.6; s.buffer = buf;
+  s.connect(f).connect(g).connect(c.destination); s.start();
+}
+document.addEventListener("keydown", e => {
+  if (e.code !== "Space" || !V || V.game !== "wb" || V.phase !== "run" || e.target.closest("input,textarea,button,dialog")) return;
+  e.preventDefault(); host("wbPass");
+});
+
 function renderStirn(st){
   const pc = id => PC[V.prog.findIndex(p => p.id === id) % PC.length];
   const grid = rev => {
