@@ -36,6 +36,7 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
   pro Spiel `renderSch/Leo/Act/Slf/Bluff/Who/Spy/Mafia/End`, `renderLobby`, `renderGamePage`.
   `fitStage()` zoomt die Bühne, damit der TV nie scrollt. Mafia-Erzähler: `mafNarration`, `narrate`, `browserSay`, `ttsFetch`.
 - `public/player.html` (~1300 Z.): Handy, gleiche `render<Spiel>(c)`-Struktur.
+- `public/sfx/`: Erzähler-Geräusche (CC0, Quellen in `QUELLEN.md`), in host.html `sfx`, `narrFxOf`. Sätze wählt `pickV` mit Verlauf (`pickHist`, keine Wiederholungen).
 - `public/common.js` (`$`, `el`, `post`), `public/avatars.js` (`avatarEl`, `avs`, `withAv`), `public/style.css` (gemeinsam).
 - `ai.js`: Gemini/Groq-Helfer, ohne Schlüssel aus; `AI_MOCK=1` für Tests. `match.js`: Tippfehler-tolerante Antwortprüfung.
 - `stimme/` (Mac-TTS, Qwen3, Stimme „bruder“), `public/pocket/` (Browser-TTS), `public/pack/` (Stimmpaket):

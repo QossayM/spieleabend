@@ -1846,8 +1846,8 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type":TYPES[path.extname(f)], "Cache-Control":"no-store" });
     return fs.createReadStream(f).pipe(res);
   }
-  // Erzähler ohne Mac: Pocket TTS im Browser (/pocket/) und fertige Aufnahmen der Stimme „h“ (/pack/); Logo und Icon (/img/)
-  const sd = req.method === "GET" && /^\/(pocket|pack|img)\/([\w.-]+)$/.exec(url.pathname);
+  // Erzähler ohne Mac: Pocket TTS im Browser (/pocket/) und fertige Aufnahmen der Stimme „h“ (/pack/); Logo und Icon (/img/); Erzähler-Geräusche (/sfx/)
+  const sd = req.method === "GET" && /^\/(pocket|pack|img|sfx)\/([\w.-]+)$/.exec(url.pathname);
   if (sd){
     const f = path.join(ROOT, "public", sd[1], sd[2]), ext = path.extname(f);
     const type = { ".js":"text/javascript; charset=utf-8", ".json":"application/json; charset=utf-8", ".f32":"application/octet-stream", ".mp3":"audio/mpeg", ".png":"image/png", ".svg":"image/svg+xml" }[ext];

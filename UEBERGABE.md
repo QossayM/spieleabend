@@ -7,9 +7,10 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 ## Stand und offene Punkte
 - **Remote/live:** `origin/main` und `fork/main` mit Mafia-„Fertig, weiter“ (20.12.).
 - **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo; Auswahl teils offen (u. a. `Designideen/TV-Spiel/`).
-- **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 465 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
+- **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 481 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 20.12. Claude – Erzähler: Trommelwirbel beim Urteil (Musik aus), Schuss, Vögel, Ticken (echte CC0-Aufnahmen `public/sfx/`), pickV ohne Wiederholungen, Spielstand-Ansagen (`MAF_STAND`), seltener Fake beim Urteil. host.html, server.js, paket.js. Volle Reihe grün. Paket neu aufgenommen (481, +16 Spielstand; paket.js: MAF_ROLE → MAF_EXTRA repariert). Lokal.
 - 20.12. Claude – Mafia Augen zu: tote Rolle wird nur in der ersten Nacht nach dem Tod einmal verarscht, danach nicht mehr aufgerufen (`g.mocked`). server.js, tests/eyes.js. Lokal.
 - 20.12. Claude – Mafia „Augen zu“: Handy zeigt Schritte (①/②), „Deine Auswahl“ und festen Knopf „Fertig, weiter“; alle Aufgerufenen fertig → nach 1,5 s nächste Rolle (`mafDone`). server.js, player.html, tests/eyes.js. Volle Reihe grün. Auf origin und fork.
 - 19.12. Codex – Lobby 3463839 auf origin und fork veröffentlicht. Live geprüft, host.html und img/lobby.svg bytegleich.

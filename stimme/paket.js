@@ -19,7 +19,7 @@ const COLLECT = () => {
   const prog = NAMES.map((n, i) => ({ id:"p" + i, name:n, inGame:true, alive:true, online:true }));
   V.prog = prog;   // chunks() erkennt Namen an V.prog
   const ROLES = [...new Set(["Mafia", "Pate", "Detektiv", "Arzt", "Bürger", "Bürgermeister", "Narr", "Vigilante",
-    ...Object.values(MAF_ROLE), ...MAF_BAD_NAMES])];   // inkl. der neuen Rollen
+    "Zwilling", ...Object.values(MAF_EXTRA), ...MAF_BAD_NAMES])];   // inkl. der neuen Rollen
   const base = { game:"mafia", code:"ABCD", round:0, prog };
   const say = S => { try { mafNarration({ ...base, ...S }); } catch(e){ console.warn(e); } };
   const news = [{}, { saved:true }, { saved:true, shot:"Wanda", shotRole:"Bürger" }, { saved:true, shotSaved:true }, { shotSaved:true }];
@@ -43,7 +43,7 @@ const COLLECT = () => {
     [...new Set(["town", "mafia", "jester", ...Object.keys(MAF_WIN)])].forEach(winner => { say({ ...S0, phase:"over", winner, verdict:verdicts[3] }); say({ ...S0, phase:"over", winner, news:news[5] }); });
   }
   // feste Listen sicherheitshalber ganz
-  [MAF_CLOSE, MAF_GHOST, MAF_SAVED, MAF_WIN, MAF_OPEN].forEach(o => Object.values(o).forEach(l => Array.isArray(l) && lists.push(l)));
+  [MAF_CLOSE, MAF_GHOST, MAF_SAVED, MAF_WIN, MAF_OPEN, MAF_STAND].forEach(o => Object.values(o).forEach(l => Array.isArray(l) && lists.push(l)));
   Object.values(MAF_REACT).forEach(m => Object.values(m).forEach(l => lists.push(l)));
   Object.values(MAF_EXPLAIN).forEach(t => lists.push([t])); [MAF_EXPLAIN_INTRO, MAF_EXPLAIN_OUTRO].forEach(l => lists.push(l));   // Rollenerklärung am Anfang
   window.pickV = orig;
