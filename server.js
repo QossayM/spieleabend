@@ -931,7 +931,7 @@ function mafRound(r){
   g.alive = {}; Object.keys(g.roles).forEach(id => g.alive[id] = true);
   g.night = 0; g.lastProtect = null; g.checks = {}; g.visions = {}; g.tracks = {}; g.tips = {}; g.acts = {}; g.acts2 = {}; g.votes = {}; g.ready = {};
   g.shotUsed = false; g.mayor = null; g.witch = { heal:true, poison:true }; g.healNow = false; g.love = []; g.lovers = null; g.elderHit = {}; g.foolHit = {};
-  g.noVote = {}; g.muted = null; g.sabUsed = false; g.bomb = {}; g.mediumUsed = false; g.ghostCall = null; g.judgeUsed = false; g.judgeCancel = false; g.judgeDecreeUsed = false; g.decree = null; g.clownUsed = false; g.exposed = {}; g.clownNews = null;
+  g.noVote = {}; g.mocked = {}; g.muted = null; g.sabUsed = false; g.bomb = {}; g.mediumUsed = false; g.ghostCall = null; g.judgeUsed = false; g.judgeCancel = false; g.judgeDecreeUsed = false; g.decree = null; g.clownUsed = false; g.exposed = {}; g.clownNews = null;
   g.hunted = {}; g.hunt = null; g.ann = null; g.mentor = null; g.turned = null; g.exeTarget = {};
   // Henker: bekommt eine unschuldige Person als Ziel
   Object.keys(g.roles).filter(id => g.roles[id] === "exe").forEach(id => {
@@ -961,6 +961,7 @@ function mafNight(r){
   g.healNow = false; g.ghostCall = null; g.muted = null; g.clownNews = null;
   if (g.nightMode === "eyes"){
     g.steps = mafSteps(r); g.ghost = mafGhosts(r);
+    g.ghost.forEach(t => { g.mocked[t] = true; });   // jede tote Rolle wird nur einmal verarscht
     mafStep(r, 0); return;
   }
   mafTimed(r, MAF_NIGHT_MS, MAF_NIGHT_MS, () => mafMorning(r));
@@ -970,12 +971,14 @@ function mafWildPick(r){
   if (w && !g.mentor){ const opts = Object.keys(g.roles).filter(x => x !== w); if (opts.length) g.mentor = pickRand(opts); }
 }
 // Wer nachts aufgerufen wird: alle Rollen der Partie. Ist eine Rolle schon raus (dann ist sie ohnehin aufgedeckt), wird sie
-// trotzdem aufgerufen, aber nur, damit der Erzähler sich über sie lustig macht („ghost“): kurz, ohne auf jemanden zu warten.
+// in der ersten Nacht danach noch einmal aufgerufen, nur damit der Erzähler sich über sie lustig macht („ghost“): kurz,
+// ohne auf jemanden zu warten. Danach fällt ihr Schritt ganz weg (g.mocked).
 // Amor nur in der ersten Nacht.
 const MAF_NIGHT_ORDER = ["mafia", "killer", "witch", "guard", "doc", "det", "seer", "tracker", "medium", "vig"];
 function mafSteps(r){
   const g = r.g, has = t => Object.values(g.roles).includes(t);
-  return ["sleep", ...(has("cupid") && !g.lovers ? ["cupid"] : []), ...MAF_NIGHT_ORDER.filter(t => t === "mafia" || has(t))];
+  const dead = t => t !== "mafia" && !mafWho(r, t), old = t => dead(t) && (g.mocked || {})[t];
+  return ["sleep", ...(has("cupid") && !g.lovers ? ["cupid"] : []), ...MAF_NIGHT_ORDER.filter(t => (t === "mafia" || has(t)) && !old(t))];
 }
 const mafGhosts = r => mafSteps(r).filter(t => !["sleep", "mafia", "cupid"].includes(t) && !mafWho(r, t));
 function mafStep(r, i){

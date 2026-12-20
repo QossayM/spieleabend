@@ -10,6 +10,7 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 465 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 20.12. Claude – Mafia Augen zu: tote Rolle wird nur in der ersten Nacht nach dem Tod einmal verarscht, danach nicht mehr aufgerufen (`g.mocked`). server.js, tests/eyes.js. Lokal.
 - 20.12. Claude – Mafia „Augen zu“: Handy zeigt Schritte (①/②), „Deine Auswahl“ und festen Knopf „Fertig, weiter“; alle Aufgerufenen fertig → nach 1,5 s nächste Rolle (`mafDone`). server.js, player.html, tests/eyes.js. Volle Reihe grün. Auf origin und fork.
 - 19.12. Codex – Lobby 3463839 auf origin und fork veröffentlicht. Live geprüft, host.html und img/lobby.svg bytegleich.
 - 19.12. Codex – TV-Lobby Sternenbühne (host.html, img/lobby.svg, measure.js). Layout + 30 Bots grün. run.sh 14/15, rollen rot „Totenbeschwörer hört den Tipp des Geists“.

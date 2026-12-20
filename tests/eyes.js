@@ -58,5 +58,7 @@ async function until(fn, ms = 8000){ const t = Date.now(); while (Date.now() - t
   ok(Date.now() - d0 > 900, "aber mit kurzer Pause (" + Math.round((Date.now() - d0) / 100) / 10 + " s)");
   await host("next"); await until(() => V().phase === "morning" || V().phase === "over");
   ok(V().news.victim === CIT[1].name, "Mafia-Opfer der 2. Nacht: " + CIT[1].name);
+  await host("next"); await until(() => V().phase === "day");
+  ok(!V().steps.includes("doc") && JSON.stringify(V().ghost) === "[]", "toter Arzt wird nur einmal verarscht, danach nicht mehr aufgerufen: " + JSON.stringify(V().steps));
   console.log("\n" + pass + " bestanden, " + fail + " fehlgeschlagen"); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error("ABBRUCH", e); process.exit(2); });
