@@ -982,7 +982,7 @@ function mafStep(r, i){
   const g = r.g; if (g.phase !== "night") return;
   if (g.step === "cupid") mafLoveSeal(r);
   if (i >= g.steps.length){ g.step = null; mafMorning(r); return; }
-  g.stepI = i; g.step = g.steps[i]; mafSettle(r);
+  g.stepI = i; g.step = g.steps[i]; g.done = {}; g.stepEnd = false; mafSettle(r);
   const extra = g.step === "mafia" && g.night === 1 ? 6000 : 0;   // in der 1. Nacht erkennt sich die Mafia erst
   if ((g.ghost || []).includes(g.step)){ mafTimed(r, 0, MAF_GHOST_MS, () => mafStep(r, i + 1)); return; }   // tot: nur der Spruch
   mafTimed(r, MAF_STEP_MS[g.step] + extra, MAF_AFTER[g.step] + extra, () => mafStep(r, i + 1));
@@ -1041,6 +1041,13 @@ function mafHeal(r, p){
   if (g.phase !== "night" || g.roles[p.id] !== "witch" || !mafIn(r, p.id) || !g.witch.heal) return;
   if (g.nightMode === "eyes" && g.step !== "witch") return;
   g.healNow = !g.healNow; broadcast(r);
+}
+// Augen zu: „Fertig, weiter“ – sind alle Aufgerufenen fertig, geht es gleich zur nächsten Rolle (statt auf den Timer zu warten)
+function mafDone(r, p){
+  const g = r.g, role = g.roles[p.id];
+  if (g.phase !== "night" || g.nightMode !== "eyes" || !mafIn(r, p.id) || g.step !== mafStepOf(role) || g.stepEnd) return;
+  g.done = g.done || {}; g.done[p.id] = !g.done[p.id];
+  mafAuto(r); broadcast(r);
 }
 // Amor: zwei Verliebte antippen (ein drittes ersetzt das ältere)
 function mafLove(r, p, id){
@@ -1319,6 +1326,12 @@ function mafAuto(r){
     const agree = maf.every(p => g.acts[p.id]) && new Set(maf.map(p => g.acts[p.id])).size <= 1;   // Mafia muss sich einig sein
     // Alle fertig: noch 3 Sekunden, damit z. B. der Detektiv sein Ergebnis in Ruhe sieht
     if (on.length && on.every(p => g.acts[p.id] || !mafTargets(r, p.id).length) && agree && !g.closing){ g.closing = true; mafSettle(r); g.endAt = Date.now() + 3000; setTimer(r, 3000, () => mafMorning(r)); }
+  } else if (g.phase === "night" && g.step && g.step !== "sleep" && !g.stepEnd && !(g.ghost || []).includes(g.step)){
+    const on = mafLiving(r).filter(p => p.conns > 0 && mafStepOf(g.roles[p.id]) === g.step), d = g.done || {};
+    const agree = g.step !== "mafia" || (on.every(p => g.acts[p.id]) && new Set(on.map(p => g.acts[p.id])).size <= 1);
+    if (on.length && on.every(p => d[p.id]) && agree){
+      const i = g.stepI; g.stepEnd = true; mafSettle(r); g.endAt = Date.now() + 1500; setTimer(r, 1500, () => mafStep(r, i + 1));
+    }
   } else if (g.phase === "day"){
     const on = mafLiving(r).filter(p => p.conns > 0);
     if (on.length && on.filter(p => g.ready[p.id]).length * 2 > on.length) mafVote(r);
@@ -1628,7 +1641,7 @@ function view(r, me, host){
       // Geheim: nur das eigene Handy
       mine: me ? { role, roleName:role ? MAF_NAMES[role] : null, alive:alive(me.id), ready:!!g.ready[me.id],
         act: night ? g.acts[me.id] || null : null, act2: night ? g.acts2[me.id] || null : null, vote: g.phase === "vote" ? g.votes[me.id] || null : null,
-        myStep: night && g.nightMode === "eyes" && g.step === mafStepOf(role) && mineOf,
+        myStep: night && g.nightMode === "eyes" && g.step === mafStepOf(role) && mineOf, done: night && !!(g.done || {})[me.id], stepEnd: night && !!g.stepEnd,
         targets: myTurn ? mafTargets(r, me.id) : [], targets2: myTurn ? mafTargets2(r, me.id) : [],
         bullet: role === "vig" ? !g.shotUsed : undefined, canShow: role === "mayor" && !g.mayor && ["morning", "day", "vote"].includes(g.phase) && mineOf,
         canVote: mafCanVote(r, me.id), canJudge: role === "judge" && g.phase === "vote" && !g.judgeUsed && mineOf, judgeUsed: role === "judge" ? g.judgeUsed : undefined,
@@ -1636,7 +1649,7 @@ function view(r, me, host){
         canClown: role === "clown" && ["morning", "day", "vote"].includes(g.phase) && !g.clownUsed && mineOf, clownUsed: role === "clown" ? g.clownUsed : undefined,
         dayTargets: mineOf && (role === "judge" || role === "clown") ? mafLiving(r).map(x => x.id).filter(x => x !== me.id && !(role === "clown" && g.exposed[x])) : [],
         mates: isMaf ? r.players.filter(p => mafBad(g.roles[p.id]) && p.id !== me.id).map(p => ({ id:p.id, name:p.name, boss:g.roles[p.id] === "boss", roleName:rn(p.id), alive:!!g.alive[p.id],
-          pick: night && g.acts[p.id] ? nameOf(g.acts[p.id]) : null })) : null,
+          pick: night && g.acts[p.id] ? nameOf(g.acts[p.id]) : null, done: night && !!(g.done || {})[p.id] })) : null,
         checks: role === "det" ? list(g.checks, c => ({ night:c.night, name:nameOf(c.id), mafia:c.mafia, blocked:c.blocked })) : null,
         visions: role === "seer" ? list(g.visions, c => ({ night:c.night, name:nameOf(c.id), role:c.role, blocked:c.blocked })) : null,
         tracks: role === "tracker" ? list(g.tracks, c => ({ night:c.night, name:nameOf(c.id), visit:c.visit ? nameOf(c.visit) : null })) : null,
@@ -1983,6 +1996,7 @@ const server = http.createServer(async (req, res) => {
       case "mafMayor": if (k === "mafia") mafMayor(r, p); break;
       case "mafAct2":  if (k === "mafia") mafAct2(r, p, String(b.id)); break;
       case "mafHeal":  if (k === "mafia") mafHeal(r, p); break;
+      case "mafDone":  if (k === "mafia") mafDone(r, p); break;
       case "mafLove":  if (k === "mafia") mafLove(r, p, String(b.id)); break;
       case "mafTip":   if (k === "mafia") mafTip(r, p, String(b.id)); break;
       case "mafJudge": if (k === "mafia") mafJudge(r, p); break;

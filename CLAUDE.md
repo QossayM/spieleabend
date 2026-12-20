@@ -9,6 +9,8 @@
   - Screenshots und Bilder nur nach Layoutänderungen ansehen: eine Fernseher- und eine Handygröße. Den Rest prüft `measure.js` als Text.
   - Entwürfe nur auf Wunsch, höchstens zwei Varianten. Bei Unklarheit kurz fragen, statt mehrere Varianten zu bauen.
   - Tests: während der Arbeit nur die betroffenen Gruppen (`tests/run.sh stirn`), die volle Reihe einmal am Ende.
+  - Bei reinen Änderungen in `Designideen/` (kein Spielcode) keine Tests und kein `measure.js`, nur die Entwurfsdatei selbst prüfen.
+  - Lange Testläufe einmal starten und erst am Ende lesen, nicht zwischendurch nachsehen (jede Abfrage schickt den ganzen Verlauf erneut mit). Ein roter Test ohne Bezug zur Aufgabe kommt in die Übergabe, wird nicht untersucht.
   - Übergabe-Einträge höchstens drei Zeilen, im Verlauf eine Zeile pro Aufgabe. Die Datei unter etwa 50 Zeilen halten, Altes nach `UEBERGABE-ARCHIV.md` verschieben.
   - Für jede neue Aufgabe einen neuen Chat beginnen.
   - Erst `rg -n` nach Funktions-/Präfixnamen (Liste unten), dann nur den Treffer ±40 Zeilen lesen. Zeilenangaben unten sind Richtwerte.

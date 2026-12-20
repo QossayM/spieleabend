@@ -32,10 +32,13 @@ async function until(fn, ms = 8000){ const t = Date.now(); while (Date.now() - t
   for (const m of M) await act(m, "mafAct", { id:id(CIT[0]) });
   await sleep(300); ok(V().step === "mafia", "Schritt endet nicht vorzeitig, auch wenn die Mafia fertig ist");
   ok(V().prog.every(p => !p.acted), "Fernseher zeigt nicht, wer getippt hat");
-  await host("next"); await until(() => V().step === "doc" && P.every(p => me(p).step === "doc"));
-  ok(me(DOC).mine.myStep && M.every(p => !me(p).mine.myStep), "Arzt ist dran");
-  await act(DOC, "mafAct", { id:id(CIT[0]) });
-  await host("next"); await until(() => V().step === "det" && P.every(p => me(p).step === "det"));
+  await act(DOC, "mafDone"); await act(M[0], "mafDone"); await sleep(300);
+  ok(V().step === "mafia" && me(M[0]).mine.done, "„Fertig“ von nur einem Mafioso schaltet nicht weiter");
+  const f0 = Date.now(); for (const m of M.slice(1)) await act(m, "mafDone");
+  ok(await until(() => V().step === "doc" && P.every(p => me(p).step === "doc"), 4000), "alle Mafiosi „Fertig“ → gleich weiter zum Arzt (" + Math.round((Date.now() - f0) / 100) / 10 + " s)");
+  ok(me(DOC).mine.myStep && M.every(p => !me(p).mine.myStep) && !me(DOC).mine.done, "Arzt ist dran, „Fertig“ ist zurückgesetzt");
+  await act(DOC, "mafAct", { id:id(CIT[0]) }); await act(DOC, "mafDone");
+  ok(await until(() => V().step === "det" && P.every(p => me(p).step === "det"), 4000), "Arzt „Fertig“ → weiter zum Detektiv");
   await act(DET, "mafAct", { id:id(M[1]) }); await sleep(150);
   ok(me(DET).mine.checks.length === 1 && me(DET).mine.checks[0].mafia, "Detektiv sieht sein Ergebnis");
   await host("next"); ok(await until(() => V().phase === "morning"), "danach wird es Morgen");

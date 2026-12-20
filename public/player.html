@@ -108,6 +108,10 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .result{font:900 26px/1.15 var(--display);letter-spacing:-.03em;margin:0}
 .ans{font:900 28px/1.1 var(--display);letter-spacing:-.03em;color:var(--gold);margin:0}
 .full{width:100%}
+.mafstep{font:800 13px/1.2 var(--display);text-transform:uppercase;letter-spacing:.08em;color:var(--gold);margin:12px 0 -4px}
+.mafsum{background:var(--raise);border-radius:12px;padding:10px 14px;font-weight:700;font-size:15px;line-height:1.4}
+.mafsum div{display:flex;justify-content:space-between;gap:10px}.mafsum b{text-align:right}
+.mafgo{position:sticky;bottom:12px;z-index:3;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .clockline{display:flex;align-items:center;gap:12px}
 .clockline .clock{font-size:30px}
 .secret{font-size:14px;font-weight:600;color:var(--muted);text-align:center;margin:0}
@@ -1025,9 +1029,11 @@ function mafTargetList(c, me, nameOf){
   if (me.role === "witch"){
     const pt = me.potions;
     c.appendChild(el("p", "result", me.prey ? "Die Mafia will heute " + me.prey + " erwischen." : "Die Mafia hat sich noch nicht entschieden."));
+    c.appendChild(el("p", "mafstep", "① Heiltrank"));
     if (pt.heal){ const h = el("button", "btn full", pt.healNow ? "🧪 Heiltrank wird benutzt ✓" : "🧪 Heiltrank für das Opfer benutzen"); h.setAttribute("aria-pressed", !!pt.healNow); h.onclick = () => act("mafHeal"); c.appendChild(h); }
     else c.appendChild(el("p", "secret", "Dein Heiltrank ist verbraucht."));
-    if (pt.poison){ c.appendChild(el("p", "result", "Gifttrank: Wen erwischt es?"));
+    c.appendChild(el("p", "mafstep", "② Gifttrank"));
+    if (pt.poison){ c.appendChild(el("p", "result", "Wen erwischt es?"));
       const d = mafPick(c, me.targets, nameOf, id => me.act === id, id => act("mafAct", { id })); mafSkip(d, "Kein Gift heute", me.act === "skip", () => act("mafAct", { id:"skip" })); c.appendChild(d); }
     else c.appendChild(el("p", "secret", "Dein Gifttrank ist verbraucht."));
     return;
@@ -1046,13 +1052,34 @@ function mafTargetList(c, me, nameOf){
     if (last) c.appendChild(el("p", "result", last.blocked ? "Du wurdest heute Nacht abgelenkt und hast nichts gesehen." : last.name + " ist " + last.role + "."));
     return;
   }
+  const two = MAF_SIDE2[me.role] && me.targets2 && me.targets2.length;
+  if (two) c.appendChild(el("p", "mafstep", "① Opfer der Mafia (gemeinsam)"));
   mafTargetList1(c, me, nameOf);
-  if (MAF_SIDE2[me.role] && me.targets2 && me.targets2.length){
+  if (two){
+    c.appendChild(el("p", "mafstep", "② Deine Spezialaufgabe"));
     c.appendChild(el("p", "result", MAF_SIDE2[me.role]));
     const d = mafPick(c, me.targets2, nameOf, id => me.act2 === id, id => act("mafAct2", { id }));
     mafSkip(d, "Heute nicht", me.act2 === "skip", () => act("mafAct2", { id:"skip" })); c.appendChild(d);
     if (me.role === "bomber" && me.bomb) c.appendChild(el("p", "secret", "Deine Bombe liegt gerade bei " + me.bomb + "."));
   } else if (me.role === "sab" && me.sabUsed) c.appendChild(el("p", "secret", "Deine Sabotage ist verbraucht."));
+}
+// Augen zu: Übersicht der eigenen Wahl und „Fertig, weiter“ (alle Aufgerufenen fertig → nächste Rolle)
+function mafDoneBox(c, me, nameOf){
+  const nm = id => !id ? "noch nichts" : id === "skip" ? "heute nicht" : nameOf(id), rows = [];
+  const evil = mafEvil(me.role) && me.role !== "wild";
+  if (me.role === "witch"){
+    if (me.potions.heal) rows.push(["🧪 Heiltrank", me.potions.healNow ? "ja" : "nein"]);
+    if (me.potions.poison) rows.push(["☠️ Gift", me.act ? nm(me.act).replace("noch nichts", "keins") : "keins"]);
+  } else if (me.role === "cupid") rows.push(["💘 Verliebt", me.love && me.love.length ? me.love.map(nameOf).join(" + ") : "noch nichts"]);
+  else if (me.targets.length) rows.push([evil ? "🔪 Opfer" : "Deine Wahl", nm(me.act)]);
+  if (MAF_SIDE2[me.role] && me.targets2 && me.targets2.length) rows.push([me.role === "bomber" ? "💣 Bombe" : me.role === "sab" ? "🛠️ Sabotage" : "🤐 Erpressung", nm(me.act2)]);
+  if (me.mates) me.mates.filter(m => m.alive).forEach(m => rows.push([m.name + " wählt", (m.pick || "noch nichts") + (m.done ? " ✓" : "")]));
+  if (rows.length){ const s = el("div", "mafsum"); s.appendChild(el("small", null, "Deine Auswahl"));
+    rows.forEach(([a, b]) => { const d = el("div"); d.append(el("span", null, a), el("b", null, b)); s.appendChild(d); }); c.appendChild(s); }
+  const needAct = evil && me.targets.length && !me.act, b = el("button", "big full mafgo");
+  b.textContent = me.stepEnd ? "Gleich geht's weiter …" : needAct ? "Erst ein Opfer wählen" : me.done ? (me.mates && me.mates.some(m => m.alive && !m.done) ? "Fertig ✓ – warte auf die anderen" : "Fertig ✓") : "Fertig, weiter ➜";
+  b.disabled = !!(me.stepEnd || needAct); b.setAttribute("aria-pressed", !!me.done); b.onclick = () => act("mafDone"); c.appendChild(b);
+  if (me.mates && me.mates.some(m => m.alive)) c.appendChild(el("p", "secret", "Es geht weiter, wenn alle Mafiosi dasselbe Opfer haben und auf Fertig getippt haben."));
 }
 function mafTargetList1(c, me, nameOf){
   const det = me.role === "det", done = det && me.act;
@@ -1188,6 +1215,7 @@ function renderMafia(c){
     box.append(el("small", null, "Du bist " + me.roleName), el("span", "pl", mafTask(me.role)));
     c.appendChild(box);
     mafTargetList(c, me, nameOf);
+    mafDoneBox(c, me, nameOf);
     c.appendChild(el("p", "secret", "Danach wieder Augen zu, der Erzähler ruft die Nächsten auf."));
     return;
   }

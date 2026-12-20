@@ -5,12 +5,15 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 ## In Arbeit
 
 ## Stand und offene Punkte
-- **Remote/live:** `origin/main` und `fork/main` auf `b56e9d6` (Randfall-Fixes, Leitfaden-Umbau), live auf Render geprüft.
+- **Remote/live:** `origin/main` und `fork/main` mit Mafia-„Fertig, weiter“ (20.12.).
 - **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo; Auswahl teils offen (u. a. `Designideen/TV-Spiel/`).
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 465 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 20.12. Claude – Mafia „Augen zu“: Handy zeigt Schritte (①/②), „Deine Auswahl“ und festen Knopf „Fertig, weiter“; alle Aufgerufenen fertig → nach 1,5 s nächste Rolle (`mafDone`). server.js, player.html, tests/eyes.js. Volle Reihe grün. Auf origin und fork.
+- 19.12. Codex – Lobby 3463839 auf origin und fork veröffentlicht. Live geprüft, host.html und img/lobby.svg bytegleich.
 - 19.12. Codex – TV-Lobby Sternenbühne (host.html, img/lobby.svg, measure.js). Layout + 30 Bots grün. run.sh 14/15, rollen rot „Totenbeschwörer hört den Tipp des Geists“.
+- 19.12. Claude – CLAUDE.md: zwei Sparregeln (keine Tests bei `Designideen/`, lange Testläufe nicht zwischendurch abfragen). Nur Doku, keine Tests. Lokal.
 - 19.12. Claude – Lobby-Entscheidung (Entwurf 1 „Sternenbühne“, Umsetzung später) in „Stand“ vermerkt. Nur UEBERGABE.md.
 - 19.12. Codex – Drei TV-Lobby-Entwürfe lokal in `Designideen/Lobby/Vergleich.html`. 36 Layouts + measure grün. run.sh 14/15, randfaelle „Fußball“ auch in leoCats, wer einzeln grün.
 - 19.12. Claude – Erklären: Host-Doppelklick auf „Begriff überspringen“ zählt nur einmal (`actGot` mit `wn`-Schutz). server.js, host.html, tests/randfaelle.js; randfaelle 84 + full 45 grün; auf origin und fork gepusht.
