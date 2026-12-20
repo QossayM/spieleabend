@@ -2296,8 +2296,91 @@ function mafExplain(S, seed){
   if (!list.length) return "";
   return " <br> " + pickV(MAF_EXPLAIN_INTRO, seed) + " <br> " + list.map(k => MAF_EXPLAIN[k]).join(" <br> ") + " <br> " + pickV(MAF_EXPLAIN_OUTRO, seed);
 }
+// Running Gags über mehrere Abende: Der Fernseher führt pro Name eine kleine Bilanz (localStorage, nicht auf dem Server:
+// Render vergisst beim Einschlafen alles). Gezählt wird am Ende jeder Partie (mafBilanzSave), die Sprüche nutzen nur
+// frühere Partien. So bleiben sie während der Partie gleich und passen zur Vorab-Bestellung beim Mac.
+// Nur Vergangenes, das am Ende einer Partie alle gesehen haben: verrät nichts über die laufende Partie.
+let mafBilanz = store.get("spieleabend-bilanz") || { p:{}, done:[] }, mafTode = { key:"", order:[], unsure:false };
+const bilKey = n => String(n || "").trim().toLowerCase();
+const bilOf = n => mafBilanz.p[bilKey(n)] || {};
+const zahlW = k => ["null", "einmal", "zweimal", "dreimal", "viermal", "fünfmal", "sechsmal", "siebenmal", "achtmal", "neunmal", "zehnmal"][k] || k + " Mal";
+const ordW = k => ["", "erste", "zweite", "dritte", "vierte", "fünfte", "sechste", "siebte", "achte", "neunte", "zehnte"][k] || k + ".";
+function mafDeathsTrack(){                           // Reihenfolge der Tode in der laufenden Partie mitschreiben
+  if (!V || V.game !== "mafia" || !V.prog) return;
+  const key = V.code + "|" + V.round, dead = V.prog.filter(p => p.inGame && !p.alive).map(p => bilKey(p.name));
+  if (mafTode.key !== key) mafTode = { key, order:[], unsure:dead.length > 1 };   // nach Neuladen mitten im Spiel: Reihenfolge unklar
+  const neu = dead.filter(n => !mafTode.order.includes(n));
+  if (neu.length > 1 && !mafTode.order.length) mafTode.unsure = true;          // zwei Tote gleichzeitig: keiner war „der Erste“
+  mafTode.order.push(...neu);
+}
+function mafBilanzSave(){                            // Ende der Partie: einmal pro Partie zählen
+  if (!V || V.game !== "mafia" || V.phase !== "over" || !V.winner || !V.prog) return;
+  const key = V.code + "|" + V.round; if (mafBilanz.done.includes(key)) return;
+  mafDeathsTrack();
+  const first = mafTode.key === key && !mafTode.unsure ? mafTode.order[0] : null, outed = V.verdict && V.verdict.out ? bilKey(V.verdict.out) : null;
+  for (const p of V.prog.filter(p => p.inGame && p.name)){
+    const k = bilKey(p.name), b = mafBilanz.p[k] || (mafBilanz.p[k] = { g:0, first:0, firstLast:false, out:0, outInno:0, maf:0, mafWin:0, win:0 });
+    const bad = MAF_BAD_NAMES.includes(p.role), neutral = ["Narr", "Henker", "Serienmörder", "Überlebender"].includes(p.role);
+    b.g++; b.firstLast = k === first; if (k === first) b.first++;
+    if (bad) b.maf++;
+    const won = V.winner === "mafia" ? bad : V.winner === "town" ? !bad && !neutral : false;
+    if (won){ b.win++; if (bad) b.mafWin++; }
+    b.at = Date.now();
+  }
+  mafBilanz.done = [...mafBilanz.done, key].slice(-50);
+  store.set("spieleabend-bilanz", mafBilanz);
+}
+// Rauswürfe zählen schon beim Urteil (dann steht die Rolle fest), aber erst nach dem Spruch dazu
+function mafBilanzOut(){
+  if (!V || V.game !== "mafia" || !(V.phase === "verdict" || (V.phase === "over" && V.ann === "verdict")) || !V.verdict || !V.verdict.out || V.verdict.fool) return;
+  const key = V.code + "|" + V.round + "|" + V.night + "|out"; if (mafBilanz.done.includes(key)) return;
+  const k = bilKey(V.verdict.out), b = mafBilanz.p[k] || (mafBilanz.p[k] = { g:0, first:0, firstLast:false, out:0, outInno:0, maf:0, mafWin:0, win:0 });
+  b.out++; if (!MAF_BAD_NAMES.includes(V.verdict.outRole)) b.outInno++;
+  mafBilanz.done = [...mafBilanz.done, key].slice(-50); store.set("spieleabend-bilanz", mafBilanz);
+}
+function mafGag(S, seed){
+  const pl = (S.prog || []).filter(p => p.inGame && p.name), at = " <br> ";
+  if (S.phase === "roles"){                          // Begrüßung: den mit der auffälligsten Bilanz aufziehen
+    const c = pl.map(p => { const b = bilOf(p.name), x = p.name;
+      return b.firstLast && b.first >= 2 ? [5, [x + ", letztes Mal warst du wieder als Erster tot. Schon " + zahlW(b.first) + ". Heute schaffst du's vielleicht bis zum Frühstück, Bro.",
+                                                 "Kleiner Rückblick: " + x + " ist schon " + zahlW(b.first) + " als Erster gestorben. Letztes Mal auch. Mal gucken, ob die Serie hält.",
+                                                 x + ", " + zahlW(b.first) + " als Erster tot. Bei Allah, heute pass ich auf dich auf. <short pause> Spaß, kann ich nicht."]]
+           : b.maf >= 3 && b.maf * 2 >= b.g ? [4, [x + " war schon " + zahlW(b.maf) + " Mafia. Ich sag nichts. Ich guck nur.",
+                                                   "Leute, " + x + " hatte schon " + zahlW(b.maf) + " die Mafia-Karte. Zufall? Bestimmt. <short pause> Bestimmt nicht."]]
+           : b.outInno >= 2 ? [3, [x + ", du wurdest schon " + zahlW(b.outInno) + " unschuldig rausgewählt. Die Stadt hat dich echt auf dem Kieker, Bruder.",
+                                   "Gruß an " + x + ". " + zahlW(b.outInno).replace(/^./, m => m.toUpperCase()) + " unschuldig rausgeflogen. Heute glaubt dir bestimmt einer. <short pause> Vielleicht."]]
+           : b.win >= 3 && b.win * 2 > b.g ? [2, [x + " hat schon " + zahlW(b.win) + " gewonnen. Ehrenmann. Oder einfach der beste Lügner hier.",
+                                                 "Achtung, Leute: " + x + " gewinnt irgendwie immer. Schon " + zahlW(b.win) + ". Behaltet den im Auge."]]
+           : b.first >= 3 ? [1, [x + " stirbt gern als Erster. Schon " + zahlW(b.first) + ". Tradition ist Tradition, Leute."]] : null; })
+      .map((v, i) => v && { s:v[0], l:v[1], n:pl[i].name }).filter(Boolean).sort((a, b) => b.s - a.s || a.n.localeCompare(b.n));
+    return c.length ? at + pickV(c[0].l, seed + "|gag") : "";
+  }
+  if (S.phase === "morning" && S.news && S.news.victim && pl.filter(p => !p.alive).length === 1){   // als Erster tot, und das nicht zum ersten Mal
+    const x = S.news.victim, b = bilOf(x); if (!b.first) return "";
+    return at + pickV([x + " schon wieder als Erster! Das ist jetzt das " + ordW(b.first + 1) + " Mal. Langsam wird das zur Tradition, Bro.",
+                       "Und wieder " + x + ". Wie jedes Mal als Erster tot. Ich glaub, die Mafia hat dich einfach gern.",
+                       x + ", als Erster raus. Wie immer. Wir können die Uhr nach dir stellen."], seed + "|gag");
+  }
+  if (S.phase === "verdict" && S.verdict && S.verdict.out && !S.verdict.fool && !S.verdict.cancel){
+    const x = S.verdict.out, b = bilOf(x); if (!b.out) return "";
+    return at + pickV([x + " fliegt schon wieder raus. Das " + ordW(b.out + 1) + " Mal, Leute. Ihr seid echt nachtragend.",
+                       "Ach, " + x + ". Mal wieder rausgewählt. Die Stadt hat dich einfach im Visier, Bruder.",
+                       "Schon wieder " + x + ". Ihr habt euch echt auf " + x + " eingeschossen, Leute."], seed + "|gag");
+  }
+  if (S.phase === "over" && S.winner === "mafia"){   // Serien-Gangster
+    const w = pl.filter(p => MAF_BAD_NAMES.includes(p.role) && bilOf(p.name).mafWin >= 1).sort((a, b) => bilOf(b.name).mafWin - bilOf(a.name).mafWin || a.name.localeCompare(b.name))[0];
+    if (!w) return "";
+    const k = bilOf(w.name).mafWin + 1;
+    return at + pickV(["Und " + w.name + " gewinnt schon wieder mit der Mafia. Das " + ordW(k) + " Mal. Langsam wird's verdächtig, Leute.",
+                       w.name + ", " + (k <= 10 ? ordW(k) + "r" : k + ".") + " Mafia-Sieg. Bro, du bist ein Profi. Das macht mir Angst."], seed + "|gag");
+  }
+  return "";
+}
 function mafNarration(S){
   S = S || V;
+  return mafNarrBase(S) + mafGag(S, [S.code, S.round, S.night, S.phase, S.step].join("|"));
+}
+function mafNarrBase(S){
   const solo = !!(S.setup && S.setup.mafia === 1), later = (S.night || 0) >= 2;
   const eyes = S.nightMode === "eyes", st = S.steps || [], prev = st[st.indexOf(S.step) - 1], seed = [S.code, S.round, S.night, S.phase, S.step].join("|");
   const gh = S.ghost || [], close = k => k && !gh.includes(k) && MAF_CLOSE[k] ? pickV(MAF_CLOSE[k], seed) + " <br> " : "";
@@ -2467,9 +2550,11 @@ function narrate(){
   if (k !== narrKey){
     const first = !narrKey, sk = V.narrKey; narrKey = k;
     const done = () => { if (sk) host("narrDone", { key:sk }); };   // Server wartet mit der Zeit, bis der Erzähler fertig ist
+    mafDeathsTrack();
     if (!first || V.phase === "roles"){ pickLog = []; const t = mafNarration(); pickCommit(pickLog); pickLog = null;
       say(t, narrFxOf(V)).then(ok => { if (ok) done(); }); }   // nach Neuladen mitten im Spiel nicht nachplappern
     else { narrShow(); done(); }
+    mafBilanzOut(); mafBilanzSave();               // erst nach dem Spruch zählen, der Spruch nutzt die alte Bilanz
   }
   prefetchPlan();                                // auch wenn sich nur die Vorschau ändert (z. B. neue Stimme bei der Abstimmung)
 }
