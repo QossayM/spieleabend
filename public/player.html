@@ -1299,6 +1299,9 @@ function renderWords(c){
 function renderEnd(c){
   const r = V.ranking || [];
   c.appendChild(el("p", "eyebrow", "Spielende"));
+  const rest = (V.feierAt || 0) - Date.now() - clockOffset;   // Siegerehrung läuft am Fernseher: Ergebnis noch nicht verraten
+  clearTimeout(renderEnd.t);
+  if (rest > 0){ renderEnd.t = setTimeout(render, rest + 30); c.appendChild(el("p", "title", "Schaut auf den Fernseher!")); return; }
   const tie = r[1]?.rank === 1, alleGleich = tie && r.at(-1).rank === 1;
   c.appendChild(el("p", "title", tie ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
   const d = el("div", "rank");

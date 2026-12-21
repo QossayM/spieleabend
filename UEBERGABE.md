@@ -5,12 +5,13 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 ## In Arbeit
 
 ## Stand und offene Punkte
-- **Remote/live:** `origin/main` und `fork/main` mit Mafia-„Fertig, weiter“ (20.12.).
+- **Remote/live:** `origin/main` und `fork/main` mit gemeinsamen Effekten und Siegerehrung (21.12.).
 - **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo; Auswahl teils offen (u. a. `Designideen/TV-Spiel/`).
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 481 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
-- 21.12. Claude – Wortbombe: Ticken lauter/länger, leises Rauschen hält Bluetooth-Box wach, Musik beim Ticken leiser. host.html. Reihe grün außer rollen (53/56, Liebeskummer/Hexe, reiner Servertest, nicht untersucht). Offen: an echter Box prüfen. Auf fork.
+- 21.12. Claude – Gemeinsame Effekte + Siegerehrung (`public/klang.js`, `klang/effekte.py`, `public/sfx/`, host/player/server, tests/klang.js). Volle Reihe grün; waketest nur auf freiem Port, auf 3016 läuft ein alter Server (PID 18893, seit 15.12.). Offen: an echter Box anhören; Schritt 2 (pro Modus). Auf origin und fork.
+- 21.12. Claude – Wortbombe: Ticken lauter/länger, leises Rauschen hält Bluetooth-Box wach, Musik beim Ticken leiser. host.html. Reihe grün außer rollen (53/56, Liebeskummer/Hexe, reiner Servertest, nicht untersucht). Offen: an echter Box prüfen. Auf origin und fork.
 - 20.12. Claude – Erzähler: Running Gags pro Name über Abende (`mafGag`, Bilanz `mafBilanz` in localStorage am TV, nicht Server wegen Render). host.html. Volle Reihe grün. Lokal.
 - 20.12. Claude – Erzähler: Trommelwirbel beim Urteil (Musik aus), Schuss, Vögel, Ticken (echte CC0-Aufnahmen `public/sfx/`), pickV ohne Wiederholungen, Spielstand-Ansagen (`MAF_STAND`), seltener Fake beim Urteil. host.html, server.js, paket.js. Volle Reihe grün. Paket neu aufgenommen (481, +16 Spielstand; paket.js: MAF_ROLE → MAF_EXTRA repariert). Lokal.
 - 20.12. Claude – Mafia Augen zu: tote Rolle wird nur in der ersten Nacht nach dem Tod einmal verarscht, danach nicht mehr aufgerufen (`g.mocked`). server.js, tests/eyes.js. Lokal.

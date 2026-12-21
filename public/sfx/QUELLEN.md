@@ -9,3 +9,10 @@ Geschnitten, gemischt und in der Lautstärke angeglichen mit ffmpeg.
   https://opengameart.org/content/the-free-firearm-sound-library
 - `voegel.mp3`: „ambient bird sounds“ (isaiah658), CC0: https://opengameart.org/content/ambient-bird-sounds
 - `voegel2.mp3`: „bird chirping“, CC0: https://opengameart.org/node/25952
+
+## Gemeinsame Spielgeräusche
+
+`ab1–8`, `treffer1–5`, `puls1–3`, `fertig`, `richtig`, `falsch`, `aufloesung`, `volltreffer`, `posaune`, `zeit`, `wirbel`, `platz2`, `platz3`, `sieg`:
+arrangiert mit `klang/effekte.py` aus VS Chamber Orchestra Community Edition, CC0: https://github.com/sgossner/VSCO-2-CE
+
+- Applaus in `sieg.mp3`: „applause cheer medium int theater“ (kyles), CC0: https://freesound.org/people/kyles/sounds/637159/

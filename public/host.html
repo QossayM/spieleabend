@@ -485,6 +485,7 @@ i{border-radius:50%;font:900 25px/1 var(--disp);display:inline-grid;place-items:
 <script src="/qrcode.js"></script>
 <script src="/common.js"></script>
 <script src="/avatars.js"></script>
+<script src="/klang.js"></script>
 <script>
 let V = null, H = store.get("spieleabend-host"), sse = null, confirmEnd = false, lastPhase = "";
 const opts = store.get("spieleabend-opts") || { sch:{ mode:"solo", rounds:10, time:60, cats:[] }, leo:{ board:"kurz" }, act:{ time:90, goal:50, input:"rufen" } };
@@ -535,6 +536,7 @@ function flash(msg, ms = 4000){ const p = el("p", "err", msg); p.style.textAlign
 /* Hintergrundmusik: nur hier am Host, in Dauerschleife. Browser erlauben Ton erst nach dem ersten Klick. */
 const music = new Audio("/music.mp3"); music.loop = true; music.volume = 0.35; music.preload = "none";
 let musicOn = store.get("spieleabend-music") !== false;
+klangAn = store.get("spieleabend-klang") !== false;
 function setMusic(on){
   musicOn = on; store.set("spieleabend-music", on);
   if (on) music.play().catch(() => {}); else music.pause();
@@ -555,7 +557,7 @@ async function boot(){
   if (sse) sse.close();
   sse = connect({ room:H.room, host:H.hostToken }, v => {
     if (!v.host){ roomGone(); return; }
-    V = v; render();
+    klangEmpfang(v, v => { V = v; render(); });
   }, ok => { $("conn").textContent = ok ? "" : "Verbindung weg …"; $("conn").classList.toggle("off", !ok); },
   (t, d) => { if (t === "seen") updateSeen(d); else if (t === "draw") board.add(d); else board.sync(d); },
   roomGone);
@@ -627,6 +629,7 @@ $("menue").onclick = () => menue(!document.body.classList.contains("offen"));
 document.addEventListener("pointerdown", e => { if (!e.target.closest("#werkzeuge,#menue")) menue(false); });
 document.addEventListener("keydown", e => { if (e.key==="Escape" && document.body.classList.contains("offen")){ menue(false); e.stopImmediatePropagation(); } });
 function render(){
+  klangSync();
   $("code").textContent = V.code;
   const inGame = !!V.game;
   patchInto($("miniqr"), mq => { mq.hidden = !inGame;
@@ -751,6 +754,11 @@ function renderTop(tb, inGame){
   }
   const mb = el("button", "btn music", musicOn ? "Musik an" : "Musik aus"); mb.setAttribute("aria-pressed", musicOn);
   mb.title = "Hintergrundmusik ein- oder ausschalten"; mb.onclick = () => setMusic(!musicOn); tb.appendChild(mb);
+  if (V.game && V.game !== "mafia"){   // Mafia: Geräusche hängen am Erzähler
+    const kb = el("button", "btn music", klangAn ? "Effekte an" : "Effekte aus"); kb.setAttribute("aria-pressed", klangAn);
+    kb.title = "Spielgeräusche ein- oder ausschalten";
+    kb.onclick = () => { klangAn = !klangAn; store.set("spieleabend-klang", klangAn); if (klangAn) klangLaden(); else ehrungAus(); klangMelden(); render(); }; tb.appendChild(kb);
+  }
   if (V.game === "mafia"){
     const vb = el("button", "btn music", voiceOn ? (V.voice ? "Erzähler: KI-Stimme" : "Erzähler: Browser") : "Erzähler aus"); vb.setAttribute("aria-pressed", voiceOn);
     vb.title = "Erzählerstimme ein- oder ausschalten";
@@ -1599,13 +1607,13 @@ function wbWach(on){
   g.gain.value = 0.003; wbNoise = c.createBufferSource(); wbNoise.buffer = buf; wbNoise.loop = true;
   wbNoise.connect(g).connect(c.destination); wbNoise.start();
 }
-function wbBeep(freq, dur, vol){   // kurz halten, dann ausklingen: ein zu kurzer Ton geht über Bluetooth verloren
+function wbBeep(freq, dur, vol){ if (!klangAn) return;   // kurz halten, dann ausklingen: ein zu kurzer Ton geht über Bluetooth verloren
   const c = audioCtx(); if (!c || c.state !== "running") return;
   const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + 0.02;
   o.type = "square"; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
 }
-function wbBang(){
+function wbBang(){ if (!klangAn) return;
   const c = audioCtx(); if (!c) return;
   const n = c.sampleRate * 1.2, buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
@@ -2758,10 +2766,10 @@ function renderEnd(st){
   const r = V.ranking || [];
   const tie = r[1]?.rank === 1, alleGleich = tie && r.at(-1).rank === 1;
   st.append(el("p", "eyebrow", "Endstand"),
-    el("p", "huge sieger", tie ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
+    el("p", "huge sieger", !ehrungZeigt(1) ? "Und gewonnen hat …" : tie ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
   const p = el("div", "podium");
   for (const x of r){
-    const zeile = el("div", x.rank === 1 && !alleGleich ? "erster" : "");
+    const zeile = el("div", (x.rank === 1 && !alleGleich ? "erster" : "") + (ehrung ? ehrungZeigt(x.rank) ? " auf" : " zu" : ""));
     if (!isSolo(V)) zeile.style.setProperty("--team", TC(x.team));
     if (!alleGleich) zeile.append(el("span","platz", x.rank + "."));
     if (isSolo(V)) zeile.append(...avs(x,"pod-av"));

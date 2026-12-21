@@ -178,6 +178,10 @@ body.show{
   border-radius:.72em;background:#3c1b44;box-shadow:inset 0 -.16em #240e2d;
   border-left:.3em solid var(--team,transparent);color:var(--creme);
 }
+/* Siegerehrung: Plätze erscheinen im Takt der Musik (klang.js) */
+.podium .zu{visibility:hidden}
+.podium .auf{animation:platz-auf .45s cubic-bezier(.2,1.5,.4,1)}
+@keyframes platz-auf{from{opacity:0;transform:scale(.8)}}
 .podium .erster{background:var(--gold);color:var(--pflaume);box-shadow:inset 0 -.16em #df932d}
 .podium .platz{font-weight:900;opacity:.85}
 .podium .pod-av{box-shadow:0 0 0 .1em var(--creme)}

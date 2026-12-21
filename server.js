@@ -1477,6 +1477,7 @@ function finish(r){
   // Gleiche Punktzahl, gleicher Platz (z. B. 1, 1, 3).
   ranking.forEach((x, i) => { x.rank = i && x.score === ranking[i-1].score ? ranking[i-1].rank : i+1; });
   g.phase = "end"; g.endAt = null; g.ranking = ranking;
+  g.feierAt = r.fx && ranking.length > 1 && ranking[ranking.length - 1].rank > 1 ? Date.now() + 5400 : null;   // Siegerehrung am Fernseher, die Handys verraten vorher nichts
 }
 
 /* ---------------- Ansichten ---------------- */
@@ -1500,7 +1501,7 @@ function view(r, me, host){
     voice: host ? (voiceOnline() ? voice.tag || true : false) : undefined   // Mac-Stimme verbunden? (welche Stimme)
   };
   if (!g) return v;
-  v.phase = g.phase; v.endAt = g.endAt || null; v.ranking = g.ranking || null;
+  v.phase = g.phase; v.endAt = g.endAt || null; v.ranking = g.ranking || null; v.feierAt = g.feierAt || null;
   if (g.teamScores) v.teamScores = g.teamScores;
   const nameOf = id => (r.players.find(p => p.id === id) || {}).name || "?";
 
@@ -1816,7 +1817,7 @@ function body(req){
     req.on("end", () => { try { res(JSON.parse(s || "{}")); } catch { res({}); } }); });
 }
 function json(res, code, obj){ res.writeHead(code, { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store" }); res.end(JSON.stringify(obj)); }
-const FILES = { "/":"player.html", "/host":"host.html", "/style.css":"style.css", "/sterne.css":"sterne.css", "/common.js":"common.js", "/qrcode.js":"qrcode.js", "/avatars.js":"avatars.js" };
+const FILES = { "/":"player.html", "/host":"host.html", "/style.css":"style.css", "/sterne.css":"sterne.css", "/common.js":"common.js", "/qrcode.js":"qrcode.js", "/avatars.js":"avatars.js", "/klang.js":"klang.js" };
 const TYPES = { ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"text/javascript; charset=utf-8" };
 // Hintergrundmusik für den Host-Bildschirm: mit Range-Anfragen, damit der Browser streamen und loopen kann
 const MUSIC = path.join(ROOT, "public", "music.mp3");
@@ -1951,6 +1952,7 @@ const server = http.createServer(async (req, res) => {
         break;
       case "lobby":   clearTimer(r); if (g && g.phase === "end") r.lastResult = { kind:k, ranking:g.ranking }; r.g = null; break;
       case "finish":  if (g) finish(r); break;
+      case "fx":      r.fx = !!b.on; break;                       // Fernseher macht Ton (für die Siegerehrung)
       case "reveal":  if (k === "bluff"){ if (g.phase === "write") blfVote(r); else blfReveal(r); } if (k === "who") whoReveal(r); if (k === "stn"){ if (g.phase === "write") stnPlay(r); else stnReveal(r); }
                       if (k === "mafia") mafAdvance(r);
                       if (k === "spy"){ if (g.phase === "talk") spyVote(r); else if (g.phase === "vote") spyTally(r); else if (g.phase === "last") spyReveal(r, "caught"); }
