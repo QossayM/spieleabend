@@ -1596,16 +1596,15 @@ function wbTick(){
   wbBeep(t > 30 ? 1400 : 1000, 0.09, 0.2);
   wbTickT = setTimeout(wbTick, gap);
 }
-// Bluetooth-Boxen schlafen bei Stille ein und verschlucken dann kurze Töne: ganz leises Rauschen hält sie die Partie über wach
-let wbNoise = null;
+// Bluetooth-Boxen schlafen bei Stille ein und verschlucken dann kurze Töne: ein unhörbar tiefer, leiser Ton hält sie wach (Rauschen war zu hören)
+let wbHum = null;
 function wbWach(on){
-  if (!on){ if (wbNoise){ wbNoise.stop(); wbNoise = null; } return; }
-  if (wbNoise) return;
+  if (!on){ if (wbHum){ wbHum.stop(); wbHum = null; } return; }
+  if (wbHum) return;
   const c = audioCtx(); if (!c) return;
-  const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = buf.getChannelData(0), g = c.createGain();
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  g.gain.value = 0.003; wbNoise = c.createBufferSource(); wbNoise.buffer = buf; wbNoise.loop = true;
-  wbNoise.connect(g).connect(c.destination); wbNoise.start();
+  const g = c.createGain(); g.gain.value = 0.003;
+  wbHum = c.createOscillator(); wbHum.frequency.value = 20;
+  wbHum.connect(g).connect(c.destination); wbHum.start();
 }
 function wbBeep(freq, dur, vol){ if (!klangAn) return;   // kurz halten, dann ausklingen: ein zu kurzer Ton geht über Bluetooth verloren
   const c = audioCtx(); if (!c || c.state !== "running") return;
