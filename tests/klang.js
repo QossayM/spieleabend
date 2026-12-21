@@ -14,6 +14,10 @@ check(namen(sch("guess", []), sch("reveal", [])) === "falsch", "Keiner hat gesch
 const spy = (phase, r, v) => ({ game:"spy", code:"A", phase, round:0, prog:[{ ready:r, voted:v }] });
 check(namen(spy("talk", false), spy("talk", true)) === "" && namen(spy("vote", 0, false), spy("vote", 0, true)) === "", "Spion: kein Ton für einzelne Handlungen");
 check(namen({ game:"mafia", code:"A", phase:"night" }, { game:"mafia", code:"A", phase:"morning" }) === "", "Mafia: nur der Erzähler");
+const lobby = (...ids) => ({ game:null, code:"A", teams:[{ members:ids.map(id => ({ id })) }, { members:[] }] });
+check(namen(lobby("a"), lobby("a", "b")) === "dazu2" && namen(lobby("a", "b"), lobby("a")) === "" && namen(lobby("a"), lobby("a")) === "" && namen(null, lobby("a")) === "", "Lobby: nur Beitritte klingen");
+check(namen(lobby("a"), sch("guess", [null])) === "start" && namen(lobby("a"), { game:"mafia", code:"A", phase:"roles" }) === "" && namen(sch("end", []), lobby("a")) === "", "Spielstart klingt, Mafia eröffnet der Erzähler");
+check(namen(sch("reveal", [1]), sch("guess", [null])) === "runde" && namen(spy("reveal"), spy("talk")) === "runde", "Neue Runde klingt");
 const act = n => ({ game:"act", code:"A", phase:"run", guessed:n });
 check(namen(act(0), act(1)) === "treffer1" && namen(act(7), act(8)) === "treffer5", "Erklären: Serie steigt");
 const uhr = { game:"sch", phase:"guess", endAt:1, time:60 };
@@ -38,17 +42,27 @@ setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 90000);
   const post = async (p, d) => (await fetch(B + "/api/" + p, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(d) })).json();
   await cmd("Runtime.enable"); await cmd("Page.enable"); await cmd("Page.navigate", { url:B + "/host" }); await bis(`typeof V !== "undefined" && !!V`);
   await ev(`window.__k = []; { const k = klang; klang = (n, a, v) => { const s = k(n, a, v); __k.push(n + (s ? "" : "!stumm")); return s; }; } 0`);
+  await ev(`audioCtx(); klangLaden(); 0`); await bis(`klangHoerbar() && klangBufs.start && klangBufs.dazu3`);
   const room = await ev(`H.room`), P = []; for (const name of ["Ali", "Bea", "Cem"]) P.push((await post("join", { room, name })).token);
   await ev(`host("start", { game:"sch", opts:{ mode:"solo", rounds:2, time:60, cats:[] } })`);
   check(await bis(`klangHoerbar() && klangFx === true`), "Klänge geladen, Server weiß Bescheid");
   check(await ev(`KLANG_NAMEN.every(x => klangBufs[x])`) || (await sleep(1500), await ev(`KLANG_NAMEN.every(x => klangBufs[x])`)), "Alle Dateien da und lesbar");
+  check(await ev(`/^dazu/.test(__k[0]) && __k.at(-1) === "start" && !/stumm/.test(__k.join())`), "Beitritt und Start klingt: " + await ev(`__k.join()`)); await ev(`__k.length = 0`);
+  // Mischpult: laute Summe bleibt unter Vollaussteuerung, Regler wirken und werden gemerkt
+  const spitze = await ev(`(async () => { const echt = actx, p0 = pult; let r; try { actx = new OfflineAudioContext(1, 44100, 44100); pult = null;
+    for (const k of ["effekte", "erzaehler"]) { const o = actx.createOscillator(), g = actx.createGain(); g.gain.value = 0.9; o.connect(g).connect(tonZiel(k)); o.start(); }
+    r = (await actx.startRendering()).getChannelData(0).slice(4410).reduce((m, x) => Math.max(m, Math.abs(x)), 0); } finally { actx = echt; pult = p0; } return r; })()`);
+  check(spitze > 0.4 && spitze < 1, "Limiter: Summe 1,8 kommt mit " + spitze.toFixed(2) + " heraus");
+  await ev(`lautDialog(); { const i = document.querySelectorAll(".laut input"); i[0].value = 0.5; i[0].oninput(); i[1].value = 0.2; i[1].oninput(); } 0`); await sleep(300);
+  check(await ev(`Math.abs(music.volume - 0.175) < 0.001 && Math.abs(pult.effekte.gain.value - 0.2) < 0.01 && store.get("spieleabend-laut").effekte === 0.2`), "Lautstärke-Regler wirken und werden gemerkt");
+  await ev(`document.querySelector(".laut").close(); setLaut("musik", 1); setLaut("effekte", 1); __k.length = 0`);
   const guess = (i, value) => post("act", { room, token:P[i], do:"guess", value });
   await guess(0, 1); await bis(`__k.length === 1`); await guess(1, 2); await bis(`__k.length === 2`);
   check(await ev(`__k.join()`) === "ab1,ab2", "Zwei Abgaben: " + await ev(`__k.join()`));
   await guess(2, 3); check(await bis(`__k.at(-1) === "fertig"`), "Letzte Abgabe löst den Akkord auf");
   await ev(`host("reveal")`); await sleep(120);
   check(await ev(`V.phase`) === "guess", "Kurze Stille vor der Auflösung");
-  await bis(`V.phase === "reveal"`); check(/aufloesung|volltreffer/.test(await ev(`__k.at(-1)`)), "Auflösung klingt: " + await ev(`__k.at(-1)`));
+  await bis(`V.phase === "reveal"`); check(await ev(`__k.some(x => /^(aufloesung|volltreffer)$/.test(x))`), "Auflösung klingt: " + await ev(`__k.join()`));   // danach kommt manchmal noch die Posaune
   await ev(`__k.length = 0; host("finish")`); await bis(`V.phase === "end"`);
   const gleich = await ev(`V.ranking.at(-1).rank === 1`);
   if (!gleich){

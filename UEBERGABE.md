@@ -9,7 +9,12 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 - **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo; Auswahl teils offen (u. a. `Designideen/TV-Spiel/`).
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 481 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
 
+- **Sounddesign, Pakete für eigene Chats** (Nutzer will alle; Hörprobe nach `Designideen/Klang/`, Klänge in `klang/effekte.py`, abspielen über `tonZiel(...)`):
+  A) Startmotiv und Klangfarbe pro Spiel (ersetzt gemeinsames `start`; Spion/Mafia ohne verräterische Töne). B) Musik: Lobby, Nachdenken, Zeitdruck mit weichen Übergängen.
+  C) `richtig`/`falsch` je 3–4 Varianten. D) Wortbombe: Ticken und Knall aus echten Aufnahmen (`wbBeep`, `wbBang`).
+
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 21.12. Claude – Sound Paket 1: Limiter, Lautstärke-Regler, Töne für Beitritt/Countdown/Spielstart/Runde. host.html, klang.js, effekte.py, sfx, tests/klang.js. measure + volle Reihe grün, waketest nur auf freiem Port (alter Server auf 3016). Offen: an echter Box prüfen. Auf origin und fork.
 - 21.12. Claude – Wortbombe: hörbares Wach-Rauschen durch unhörbaren 20-Hz-Ton ersetzt (`wbWach`). host.html. endtest grün, wortbombe 3× grün, 1× rot (Punkte-Prüfung; wohl Testwackler, wenn es vor dem Merken der Punkte knallt). Offen: an echter Box prüfen. Auf origin und fork.
 - 21.12. Claude – Gemeinsame Effekte + Siegerehrung (`public/klang.js`, `klang/effekte.py`, `public/sfx/`, host/player/server, tests/klang.js). Volle Reihe grün; waketest nur auf freiem Port, auf 3016 läuft ein alter Server (PID 18893, seit 15.12.). Offen: an echter Box anhören; Schritt 2 (pro Modus). Auf origin und fork.
 - 21.12. Claude – Wortbombe: Ticken lauter/länger, leises Rauschen hält Bluetooth-Box wach, Musik beim Ticken leiser. host.html. Reihe grün außer rollen (53/56, Liebeskummer/Hexe, reiner Servertest, nicht untersucht). Offen: an echter Box prüfen. Auf origin und fork.

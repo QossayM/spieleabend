@@ -4,6 +4,7 @@
 // Phasen mit Zeitdruck: hier tickt es zum Schluss. Mafia und Wortbombe haben eigene Uhren.
 const KLANG_UHR = { sch:["guess"], leo:["all"], act:["run"], slf:["write"], bluff:["write", "vote"], who:["hints"], spy:["talk", "vote", "last"], stn:["play"] };
 const KLANG_AUFL = { sch:"reveal", leo:"result", bluff:"reveal", who:"reveal", spy:"reveal", stn:"reveal" };
+const KLANG_RUNDE = { sch:"guess", leo:"all", act:"run", slf:"write", bluff:"write", who:"hints", spy:"talk" };   // hier geht es los (Wortbombe tickt selbst)
 const klangUhr = v => !!v && !!v.endAt && (KLANG_UHR[v.game] || []).includes(v.phase);
 // Kurze Uhren (20 s pro Hinweis) ticken kürzer, sonst nervt es
 const klangFenster = v => { const t = v.time || v.tempo || (v.cur && v.cur.secs) || 60; return Math.max(3, Math.min(10, Math.round(t / 4))); };
@@ -23,7 +24,14 @@ function klangFertig(v){   // wie viele haben schon abgegeben? (steht auch am Fe
 }
 // Unterschied zweier Stände -> Geräusche [[Name, Verzögerung in s, Lautstärke]]. „gag“ = nur selten spielen.
 function klangDiff(a, b){
-  if (!a || !b || !a.game || a.game !== b.game || a.code !== b.code) return [];
+  if (!a || !b || a.code !== b.code) return [];
+  if (!b.game && a.game) return [];
+  if (!b.game){   // Lobby: wer dazukommt, klingt; jeder Weitere einen Ton höher
+    const da = v => v.teams.flatMap(t => t.members).map(p => p.id), alt = new Set(da(a)), n = da(b);
+    return n.some(id => !alt.has(id)) ? [["dazu" + ((n.length - 1) % 5 + 1), 0]] : [];
+  }
+  if (b.phase !== "end" && (a.game !== b.game || a.phase === "end")) return b.game === "mafia" ? [] : [["start", 0]];   // Mafia eröffnet der Erzähler
+  if (a.game !== b.game) return [];
   const g = b.game, neu = a.phase !== b.phase;
   if (b.phase === "end") return neu ? [["ENDE", 0]] : [];
   if (klangAufl(a, b)){
@@ -42,6 +50,7 @@ function klangDiff(a, b){
   if (neu){
     if ((g === "act" && a.phase === "run") || (g === "slf" && a.phase === "write") || (g === "spy" && b.phase === "vote")) return [["zeit", 0]];
     if ((g === "bluff" && b.phase === "vote") || (g === "stn" && a.phase === "write")) return [["fertig", 0]];
+    if (KLANG_RUNDE[g] === b.phase) return [["runde", 0]];
     return [];
   }
   if (a.round !== b.round) return [];
@@ -64,8 +73,8 @@ function klangEhrung(ranking){
 }
 if (typeof module !== "undefined") module.exports = { klangDiff, klangTick, klangAufl, klangEhrung };
 
-/* ---------- Abspielen (nutzt audioCtx, actx, music, V, render, host aus host.html) ---------- */
-const KLANG_NAMEN = ["tick", "tack", ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => "ab" + i), ...[1, 2, 3, 4, 5].map(i => "treffer" + i), "puls1", "puls2", "puls3",
+/* ---------- Abspielen (nutzt audioCtx, actx, tonZiel, music, V, render, host aus host.html) ---------- */
+const KLANG_NAMEN = ["tick", "tack", "start", "runde", ...[1, 2, 3, 4, 5].map(i => "dazu" + i), ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => "ab" + i), ...[1, 2, 3, 4, 5].map(i => "treffer" + i), "puls1", "puls2", "puls3",
   "fertig", "richtig", "falsch", "aufloesung", "volltreffer", "posaune", "zeit", "wirbel", "platz3", "platz2", "sieg"];
 let klangAn = true, klangBufs = {}, klangVor = null, klangFx = null, musG = null, musF = null, gagAt = 0, falschAt = 0, uhrLast = "", dumpf = false;
 let ehrung = null;   // { ab: Plätze ab hier sichtbar, srcs, timer }
@@ -79,14 +88,14 @@ function klangLaden(){
 function klang(name, in_ = 0, vol = 1){
   if (!klangAn || !actx || actx.state !== "running" || !klangBufs[name]) return null;
   const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = klangBufs[name]; g.gain.value = 0.9 * vol;
-  s.connect(g).connect(actx.destination); s.start(actx.currentTime + 0.01 + in_); return s;
+  s.connect(g).connect(tonZiel("effekte")); s.start(actx.currentTime + 0.01 + in_); return s;
 }
 // Musik läuft über Web Audio, sobald es wach ist: so kann sie für Effekte leiser und bei Zeitdruck dumpf werden
 function musikWeg(){
   if (musG || !actx || actx.state !== "running") return;
   try {
     const s = actx.createMediaElementSource(music); musG = actx.createGain(); musF = actx.createBiquadFilter();
-    musF.type = "lowpass"; musF.frequency.value = 20000; musF.Q.value = 0.5; s.connect(musF).connect(musG).connect(actx.destination);
+    musF.type = "lowpass"; musF.frequency.value = 20000; musF.Q.value = 0.5; s.connect(musF).connect(musG).connect(tonZiel("musik"));
     actx.addEventListener("statechange", () => { if (actx.state !== "running") actx.resume().catch(() => {}); });   // sonst bliebe die Musik mit stehen
   } catch(e){ musG = null; }
 }
@@ -110,14 +119,14 @@ const ehrungZeigt = rank => !ehrung || rank >= ehrung.ab;
 // Vor jedem Zeichnen: was hat sich geändert?
 function klangSync(){
   const a = klangVor, b = V; if (a === b) return; klangVor = b;
-  if (b.game){ klangLaden(); musikWeg(); klangMelden(); }
+  if (b.game || (actx && actx.state === "running")){ klangLaden(); musikWeg(); klangMelden(); }
   if (ehrung && b.phase !== "end") ehrungAus();
   if (!klangHoerbar()) return;
   for (let [n, at, vol] of klangDiff(a, b)){
     if (n === "ENDE"){ ehrungAn(b.ranking); continue; }
     if (n === "gag"){ if (Date.now() - gagAt < 240000 || Math.random() < 0.4) continue; gagAt = Date.now(); n = "posaune"; }   // selten, sonst ist er nicht mehr lustig
     if (n === "falsch"){ if (Date.now() - falschAt < 1200) continue; falschAt = Date.now(); }
-    if (klang(n, at, vol) && !/^ab/.test(n)) musikLeise(/^treffer/.test(n) ? 0.55 : 0.25, at + (/^treffer/.test(n) ? 0.5 : 1.4));
+    if (klang(n, at, vol) && !/^ab/.test(n)) musikLeise(/^(treffer|dazu)/.test(n) ? 0.55 : 0.25, at + (/^(treffer|dazu)/.test(n) ? 0.5 : 1.4));
   }
 }
 // Neuer Stand vom Server: vor einer Auflösung 0,45 s Stille, dann erst zeigen

@@ -12,7 +12,7 @@ Geschnitten, gemischt und in der Lautstärke angeglichen mit ffmpeg.
 
 ## Gemeinsame Spielgeräusche
 
-`ab1–8`, `treffer1–5`, `puls1–3`, `fertig`, `richtig`, `falsch`, `aufloesung`, `volltreffer`, `posaune`, `zeit`, `wirbel`, `platz2`, `platz3`, `sieg`:
+`ab1–8`, `dazu1–5`, `runde`, `start`, `treffer1–5`, `puls1–3`, `fertig`, `richtig`, `falsch`, `aufloesung`, `volltreffer`, `posaune`, `zeit`, `wirbel`, `platz2`, `platz3`, `sieg`:
 arrangiert mit `klang/effekte.py` aus VS Chamber Orchestra Community Edition, CC0: https://github.com/sgossner/VSCO-2-CE
 
 - Applaus in `sieg.mp3`: „applause cheer medium int theater“ (kyles), CC0: https://freesound.org/people/kyles/sounds/637159/

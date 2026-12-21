@@ -189,6 +189,9 @@ header.top{flex-wrap:wrap;row-gap:10px}
 
 .rules-dialog{width:min(90vw,780px);background:var(--panel);color:var(--fg);border:2px solid var(--line);border-radius:24px;padding:28px;font-size:19px;line-height:1.5}
 .rules-dialog::backdrop{background:#160919ce}
+.laut label{display:grid;grid-template-columns:6em 1fr 4em;gap:16px;align-items:center;margin:20px 0}
+.laut input{width:100%;accent-color:var(--gold)}
+.laut output{text-align:right;font-variant-numeric:tabular-nums}
 .rules-dialog h2{margin:0;font:800 26px var(--display)}
 @media(max-width:844px){.gd .gt-body{grid-template-columns:1fr}.gd.dense .opt:nth-child(4):not(.wide){grid-column:1}.gd-side{width:100%}.gd-go .btn{font-size:14px}.gd-go .start{font-size:18px;padding:10px}}
 
@@ -534,7 +537,12 @@ function qrImg(text, cell){
 function flash(msg, ms = 4000){ const p = el("p", "err", msg); p.style.textAlign = "center"; $("stage").before(p); setTimeout(() => p.remove(), ms); }
 
 /* Hintergrundmusik: nur hier am Host, in Dauerschleife. Browser erlauben Ton erst nach dem ersten Klick. */
-const music = new Audio("/music.mp3"); music.loop = true; music.volume = 0.35; music.preload = "none";
+const music = new Audio("/music.mp3"); music.loop = true; music.preload = "none";
+const LAUT = { musik:"Musik", effekte:"Effekte", erzaehler:"Erzähler" }, laut = { musik:1, effekte:1, erzaehler:1 };   // 1 = Grundmischung, bis 1,5
+{ const l = store.get("spieleabend-laut") || {}; for (const k in laut) if (l[k] >= 0 && l[k] <= 1.5) laut[k] = +l[k]; }
+let musikGrund = 0.35;
+const musikVol = v => { musikGrund = v; music.volume = v * laut.musik; };
+musikVol(0.35);
 let musicOn = store.get("spieleabend-music") !== false;
 klangAn = store.get("spieleabend-klang") !== false;
 function setMusic(on){
@@ -764,6 +772,7 @@ function renderTop(tb, inGame){
     vb.title = "Erzählerstimme ein- oder ausschalten";
     vb.onclick = () => { voiceOn = !voiceOn; store.set("spieleabend-voice", voiceOn); if (!voiceOn){ stopNarr(); narrShow(); if (V.narrKey) host("narrDone", { key:V.narrKey }); } else say(mafNarration()); render(); }; tb.appendChild(vb);
   }
+  const lb = el("button", "btn", "Lautstärke"); lb.onclick = lautDialog; tb.appendChild(lb);
   const fs = el("button", "btn", "Vollbild"); fs.onclick = () => document.documentElement.requestFullscreen?.().catch(() => {}); tb.appendChild(fs);
 }
 function renderStage(st, inGame){
@@ -1115,6 +1124,7 @@ const arc=`<svg class="arc" viewBox="0 0 150 66" fill="none" stroke="#ffdf84" st
     const sh = el("button","btn","↻  Neu mischen");
     sh.onclick = () => host("shuffle");
     tools.appendChild(sh);
+    const lb = el("button","btn","Lautstärke"); lb.onclick = lautDialog; tools.appendChild(lb);
     const bots=all.filter(p=>p.bot), counter=el("div","bot-count");
     function botButton(text,title,disabled,fn){
       const b=el("button","btn",text);
@@ -1224,6 +1234,7 @@ function vorstart(g){
   document.body.appendChild(dialog);
   dialog.showModal();
   const ende = performance.now() + 3000;
+  let zuletzt = 0; klangLaden();
   function schliessen(){
     clearInterval(timer);
     dialog.close();
@@ -1232,7 +1243,7 @@ function vorstart(g){
   const timer = setInterval(() => {
     if (!dialog.open || V.game || openGame !== g.key || !gamePlayable(g.key)) return schliessen();
     const rest = Math.ceil((ende - performance.now()) / 1000);
-    if (rest > 0) zahl.textContent = rest;
+    if (rest > 0){ zahl.textContent = rest; if (rest !== zuletzt){ zuletzt = rest; klang("puls" + Math.max(1, 4 - rest)); } }
     else {
       schliessen();
       g.start();
@@ -1610,7 +1621,7 @@ function wbBeep(freq, dur, vol){ if (!klangAn) return;   // kurz halten, dann au
   const c = audioCtx(); if (!c || c.state !== "running") return;
   const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + 0.02;
   o.type = "square"; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g).connect(tonZiel("effekte")); o.start(t); o.stop(t + dur + 0.02);
 }
 function wbBang(){ if (!klangAn) return;
   const c = audioCtx(); if (!c) return;
@@ -1618,7 +1629,7 @@ function wbBang(){ if (!klangAn) return;
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
   const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
   f.type = "lowpass"; f.frequency.value = 900; g.gain.value = 0.6; s.buffer = buf;
-  s.connect(f).connect(g).connect(c.destination); s.start();
+  s.connect(f).connect(g).connect(tonZiel("effekte")); s.start();
 }
 document.addEventListener("keydown", e => {
   if (e.code !== "Space" || !V || V.game !== "wb" || V.phase !== "run" || e.target.closest("input,textarea,button,dialog")) return;
@@ -1767,7 +1778,7 @@ function browserSay(text){
     narrStop = () => ok(false);
     const end = () => ok(my === narrSeq), guard = setTimeout(end, 4000 + plain(text).length * 90);   // falls der Browser „fertig“ nie meldet
     const go = () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(plain(text)), v = bestBrowserVoice();
-      if (v) u.voice = v; u.lang = v ? v.lang : "de-DE"; u.rate = 1.0; u.pitch = 1.05; u.onend = u.onerror = () => { clearTimeout(guard); end(); }; speechSynthesis.speak(u); };
+      if (v) u.voice = v; u.lang = v ? v.lang : "de-DE"; u.rate = 1.0; u.pitch = 1.05; u.volume = Math.min(1, laut.erzaehler); u.onend = u.onerror = () => { clearTimeout(guard); end(); }; speechSynthesis.speak(u); };
     if (speechSynthesis.getVoices().length) go(); else { speechSynthesis.onvoiceschanged = () => { speechSynthesis.onvoiceschanged = null; go(); }; setTimeout(go, 600); }
   });
 }
@@ -1828,6 +1839,36 @@ function audioCtx(){
   if (actx && actx.state === "suspended") actx.resume().catch(() => {});
   return actx;
 }
+// Mischpult: Musik, Effekte und Erzähler haben je einen Regler und laufen durch einen gemeinsamen Limiter, damit nichts übersteuert
+let pult = null;
+function tonZiel(art){
+  if (!pult){
+    const l = actx.createDynamicsCompressor(), aus = actx.createGain(); pult = {};
+    l.threshold.value = -3; l.knee.value = 0; l.ratio.value = 20; l.attack.value = 0.002; l.release.value = 0.15;
+    aus.gain.value = 0.82;   // der Browser hebt hinter dem Limiter um 1,7 dB an, das hier gleicht es aus
+    l.connect(aus).connect(actx.destination);
+    for (const k in laut){ pult[k] = actx.createGain(); pult[k].gain.value = k === "musik" ? 1 : laut[k]; pult[k].connect(l); }   // Musik regelt musikVol
+  }
+  return pult[art];
+}
+function setLaut(art, v){
+  laut[art] = v; store.set("spieleabend-laut", laut);
+  if (art === "musik") musikVol(musikGrund); else if (pult) pult[art].gain.setTargetAtTime(v, actx.currentTime, 0.02);
+}
+function lautDialog(){
+  const d = el("dialog", "rules-dialog laut"), zu = el("button", "btn", "Schließen"); d.setAttribute("aria-label", "Lautstärke");
+  d.append(el("h2", null, "Lautstärke"));
+  for (const k in LAUT){
+    const z = el("label"), i = el("input"), o = el("output"), zeig = () => o.textContent = Math.round(i.value * 100) + " %";
+    i.type = "range"; i.min = 0; i.max = 1.5; i.step = 0.05; i.value = laut[k]; zeig();
+    i.oninput = () => { setLaut(k, +i.value); zeig(); };
+    i.onchange = () => { if (k === "effekte"){ klangLaden(); klang("richtig"); } };   // Hörprobe
+    z.append(el("span", null, LAUT[k]), i, o); d.append(z);
+  }
+  d.append(zu); zu.onclick = () => d.close();
+  d.onkeydown = e => { if (e.key === "Escape") e.stopPropagation(); };
+  d.onclose = () => d.remove(); document.body.appendChild(d); d.showModal();
+}
 // Geräusche zum Erzähler: echte Aufnahmen (CC0, Quellen in public/sfx/QUELLEN.md), über Web Audio genau getaktet.
 // at = Zeitpunkt auf der Audio-Uhr (sonst sofort). Ergebnis: wie lange der Erzähler danach noch warten soll (Sekunden).
 // Hängt am Erzähler-Schalter. Noch nicht geladen = diesmal still (geladen wird beim Start der Mafia-Partie, sfxLoad).
@@ -1846,7 +1887,7 @@ function sfx(kind, at){
   const list = SFX[kind], buf = sfxBufs[list[sfxN++ % list.length]];
   if (!buf){ sfxLoad(); return 0; }
   const src = actx.createBufferSource(), g = actx.createGain(); src.buffer = buf; g.gain.value = SFX_VOL[kind] || 0.7;
-  src.connect(g); g.connect(actx.destination); src.start(Math.max(actx.currentTime + 0.02, at || 0));
+  src.connect(g); g.connect(tonZiel("erzaehler")); src.start(Math.max(actx.currentTime + 0.02, at || 0));
   if (kind !== "tick" && kind !== "tock") narrSrcs.push(src);
   return SFX_LEAD[kind] || 0;
 }
@@ -1976,7 +2017,7 @@ async function say(text, fx = {}){
     let t = actx.currentTime + 0.05 + (fx.lead ? sfx(fx.lead) : 0);
     ready.forEach((buf, i) => { if (i) t += Math.max(parts[i].pause, GAP) / 1000;
       const hk = hitOf(parts[i]); if (hk){ t += 0.6; sfx(hk, t - 0.55); }
-      const src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination); src.start(t); narrSrcs.push(src);
+      const src = actx.createBufferSource(); src.buffer = buf; src.connect(tonZiel("erzaehler")); src.start(t); narrSrcs.push(src);
       revealAt(parts[i], t, buf.duration, my, n); t += buf.duration; });
     const ok = await untilAudio(t);
     if (my === narrSeq){ narrSrcs = []; narrStop = null; narrShow(); }
@@ -1992,7 +2033,7 @@ async function say(text, fx = {}){
       if (my !== narrSeq) return false;
       narrShow(); return browserSay(parts.slice(i).map(p => p.t).join(" "));
     }
-    const src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination);
+    const src = actx.createBufferSource(); src.buffer = buf; src.connect(tonZiel("erzaehler"));
     if (!i && fx.lead) lead = sfx(fx.lead);
     const hk = hitOf(parts[i]), at = Math.max(actx.currentTime + 0.05 + lead, end + (i ? Math.max(parts[i].pause, GAP) : 0) / 1000) + (hk ? 0.6 : 0);
     if (hk) sfx(hk, at - 0.55);
@@ -2563,8 +2604,8 @@ function narrate(){
   if (V.game === "mafia" && voiceOn) sfxLoad();      // Geräusche schon mal laden (nur beim ersten Mal)
   if (V.game !== "mafia" || V.phase === "end"){           // „Spiel beenden“ lässt game auf mafia, nur die Phase wird end
     if (narrKey){ stopNarr(); if (window.PocketTTS) PocketTTS.drop(); planSent = ""; }   // Mafia beendet: Erzähler sofort still
-    narrKey = ""; music.volume = V.game === "wb" && V.phase === "run" ? 0.15 : 0.35; if (V.game == null) prefetchPlan(); return; }
-  music.volume = V.phase === "verdict" || V.phase === "hunt" ? 0 : V.phase === "night" || V.phase === "morning" ? 0.12 : 0.25;   // beim Urteil ganz aus (Trommelwirbel)   // Musik leiser, damit man den Erzähler versteht
+    narrKey = ""; musikVol(V.game === "wb" && V.phase === "run" ? 0.15 : 0.35); if (V.game == null) prefetchPlan(); return; }
+  musikVol(V.phase === "verdict" || V.phase === "hunt" ? 0 : V.phase === "night" || V.phase === "morning" ? 0.12 : 0.25);   // beim Urteil ganz aus (Trommelwirbel)   // Musik leiser, damit man den Erzähler versteht
   const k = [V.code, V.round, V.phase, V.night, V.step].join("|");
   if (k !== narrKey){
     const first = !narrKey, sk = V.narrKey; narrKey = k;

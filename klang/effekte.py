@@ -132,6 +132,23 @@ def ab(i):
 def treffer(i):
     m = Mix(1.5); p = [72, 74, 76, 79, 81][i]
     return m.n("marimba", p, 0, .7, -.2, .25).n("marimba", p + 7, .085, .8, .1, .25).n("glock", p + 12, .085, .28, .2, .4).n("geige", p, 0, .35, -.3, .3).out(.6)
+def dazu(i):
+    """Jemand kommt in die Lobby: zwei Zupfer nach oben, wie ein Hallo."""
+    m = Mix(1.5); p = [60, 62, 64, 67, 69][i]
+    return m.n("geige", p, 0, .6, -.2, .3).n("harfe", p + 7, .11, .6, .1, .35).n("geige", p + 7, .11, .5, .2, .3).n("glock", p + 19, .11, .1, .2, .45).out(.6)
+def runde():
+    """Neue Runde: kurzer Auftakt G–C, leichter als die Auflösung."""
+    m = Mix(1.8)
+    for at, p in ((0, 67), (.12, 67), (.24, 72)): m.n("marimba", p, at, .6, -.15, .25).n("geige", p, at, .45, .2, .3)
+    for k, p in enumerate((60, 64, 67)): m.n("geige", p, .24, .3, -.3 + .3 * k, .3)
+    return m.n("cello", 48, .24, .6, 0, .3).n("glock", 84, .24, .12, .2, .45).out(.7)
+def start():
+    """Spielstart: Harfenlauf in einen kurzen Orchesterschlag."""
+    m = Mix(2.8)
+    for k, p in enumerate((55, 60, 64, 67, 72, 76, 79)): m.n("harfe", p, k * .05, .5, -.4 + k * .13, .35)
+    for at in (.35, .47): m.n("trpk", 67, at, .3, .1, .3, .08, .05).n("marimba", 67, at, .4, -.2, .25)
+    schlag(m, .59, (55, 60, 64, 67), .8); pauke(m, .5, .59)
+    return m.n("glock", 84, .6, .2, .2, .5).out(1.1)
 def fertig():
     m = Mix(2.2)
     for k, p in enumerate((60, 67, 72, 76, 79, 84)): m.n("harfe", p, k * .045, .6, -.4 + k * .16, .4)
@@ -225,6 +242,7 @@ def sieg():
 # Name -> (Funktion, Lautheit). Kleine Klänge liegen deutlich unter den großen Momenten.
 ALLE = {**{"ab%d" % (i + 1): (lambda i=i: ab(i), -24) for i in range(8)}, **{"treffer%d" % (i + 1): (lambda i=i: treffer(i), -19) for i in range(5)},
         **{"puls%d" % (i + 1): (lambda i=i: puls(i), -21 + i) for i in range(3)},
+        **{"dazu%d" % (i + 1): (lambda i=i: dazu(i), -22) for i in range(5)}, "runde":(runde, -20), "start":(start, -17),
         "fertig":(fertig, -20), "richtig":(richtig, -18), "falsch":(falsch, -19), "aufloesung":(aufloesung, -16), "volltreffer":(volltreffer, -15),
         "posaune":(posaune, -18), "zeit":(zeit, -18), "wirbel":(wirbel, -17), "platz3":(platz3, -17), "platz2":(platz2, -16), "sieg":(sieg, -14)}
 
