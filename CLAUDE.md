@@ -44,7 +44,7 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
 - `stimme/` (Mac-TTS, Qwen3, Stimme „bruder“), `public/pocket/` (Browser-TTS), `public/pack/` (Stimmpaket):
   vor jeder Arbeit daran oder an Erzählersätzen/Erzählton **`stimme/HINWEISE.md` lesen** (Ton, Slang, Paket neu aufnehmen).
 - **Nicht lesen** (groß, nur Daten/Binär): `data/*.json` (nur grep), `public/qrcode.js`, `public/pocket/vocab.json`,
-  `public/pack/*.mp3`, `public/music.mp3`, `stimme/stimmen/*.wav`.
+  `public/pack/*.mp3`, `stimme/stimmen/*.wav`.
 
 ## Tests
 `tests/run.sh` startet die nötigen Server selbst und gibt pro Test eine Zeile aus (Details nur bei Fehlern).
