@@ -1576,6 +1576,7 @@ function wbSync(){
   const ph = V && V.game === "wb" ? V.phase : null;
   if (ph === "boom" && wbLastPhase === "run") wbBang();
   wbLastPhase = ph;
+  wbWach(!!ph && ph !== "end");
   if (ph === "run" && V.runAt){ if (!wbTickT) wbTick(); }
   else { clearTimeout(wbTickT); wbTickT = null; }
 }
@@ -1584,13 +1585,24 @@ function wbTick(){
   if (!V || V.game !== "wb" || V.phase !== "run" || !V.runAt) return;
   const t = (Date.now() + clockOffset - V.runAt) / 1000, gap = Math.max(170, 720 - t * 9);
   const b = document.getElementById("wb-bomb"); if (b) b.style.setProperty("--beat", gap + "ms");
-  wbBeep(t > 30 ? 1400 : 1000, 0.035, 0.05);
+  wbBeep(t > 30 ? 1400 : 1000, 0.09, 0.2);
   wbTickT = setTimeout(wbTick, gap);
 }
-function wbBeep(freq, dur, vol){
+// Bluetooth-Boxen schlafen bei Stille ein und verschlucken dann kurze Töne: ganz leises Rauschen hält sie die Partie über wach
+let wbNoise = null;
+function wbWach(on){
+  if (!on){ if (wbNoise){ wbNoise.stop(); wbNoise = null; } return; }
+  if (wbNoise) return;
   const c = audioCtx(); if (!c) return;
-  const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
-  o.type = "square"; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = buf.getChannelData(0), g = c.createGain();
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  g.gain.value = 0.003; wbNoise = c.createBufferSource(); wbNoise.buffer = buf; wbNoise.loop = true;
+  wbNoise.connect(g).connect(c.destination); wbNoise.start();
+}
+function wbBeep(freq, dur, vol){   // kurz halten, dann ausklingen: ein zu kurzer Ton geht über Bluetooth verloren
+  const c = audioCtx(); if (!c || c.state !== "running") return;
+  const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + 0.02;
+  o.type = "square"; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
 }
 function wbBang(){
@@ -2544,7 +2556,7 @@ function narrate(){
   if (V.game === "mafia" && voiceOn) sfxLoad();      // Geräusche schon mal laden (nur beim ersten Mal)
   if (V.game !== "mafia" || V.phase === "end"){           // „Spiel beenden“ lässt game auf mafia, nur die Phase wird end
     if (narrKey){ stopNarr(); if (window.PocketTTS) PocketTTS.drop(); planSent = ""; }   // Mafia beendet: Erzähler sofort still
-    narrKey = ""; music.volume = 0.35; if (V.game == null) prefetchPlan(); return; }
+    narrKey = ""; music.volume = V.game === "wb" && V.phase === "run" ? 0.15 : 0.35; if (V.game == null) prefetchPlan(); return; }
   music.volume = V.phase === "verdict" || V.phase === "hunt" ? 0 : V.phase === "night" || V.phase === "morning" ? 0.12 : 0.25;   // beim Urteil ganz aus (Trommelwirbel)   // Musik leiser, damit man den Erzähler versteht
   const k = [V.code, V.round, V.phase, V.night, V.step].join("|");
   if (k !== narrKey){

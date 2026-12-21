@@ -10,6 +10,7 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 481 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 21.12. Claude – Wortbombe: Ticken lauter/länger, leises Rauschen hält Bluetooth-Box wach, Musik beim Ticken leiser. host.html. Reihe grün außer rollen (53/56, Liebeskummer/Hexe, reiner Servertest, nicht untersucht). Offen: an echter Box prüfen. Auf fork.
 - 20.12. Claude – Erzähler: Running Gags pro Name über Abende (`mafGag`, Bilanz `mafBilanz` in localStorage am TV, nicht Server wegen Render). host.html. Volle Reihe grün. Lokal.
 - 20.12. Claude – Erzähler: Trommelwirbel beim Urteil (Musik aus), Schuss, Vögel, Ticken (echte CC0-Aufnahmen `public/sfx/`), pickV ohne Wiederholungen, Spielstand-Ansagen (`MAF_STAND`), seltener Fake beim Urteil. host.html, server.js, paket.js. Volle Reihe grün. Paket neu aufgenommen (481, +16 Spielstand; paket.js: MAF_ROLE → MAF_EXTRA repariert). Lokal.
 - 20.12. Claude – Mafia Augen zu: tote Rolle wird nur in der ersten Nacht nach dem Tod einmal verarscht, danach nicht mehr aufgerufen (`g.mocked`). server.js, tests/eyes.js. Lokal.
