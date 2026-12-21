@@ -59,6 +59,19 @@ INSTR = {
     "bass":    ("Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_%s_v1_rr1", "A#0 A1 C#2 C1 D1 E0 E1 F#1 G#1 G0"),
     "geige":   ("Strings/Violin Section/Pizz/VlnEns_Pizz_%s_v2_rr1", "A2 A3 B2 B4 C4 D3 D5 E4 F#3 G2 G4"),
     "streich": ("Strings/Violin Section/susVib/VlnEns_susVib_%s_v2", "A2 A3 B2 B4 C4 D3 D5 E4 F#3 G2 G4"),
+    # Klangfarben einzelner Spiele
+    "klar":    ("Woodwinds/Clarinet/stac/DCClar_stac_%s_v2_rr1_sum", "A#2 A#3 A#4 D3 D4 D5 F3 F4 F5"),
+    "floete":  ("Woodwinds/Flute/stac/LDFlute_stac_%s_v2_rr1", "A3 A4 A5 C4 C5 C6 E4 E5"),
+    "floetel": ("Woodwinds/Flute/expvib/LDFlute_expvib_%s_v1_1", "A3 A4 A5 C4 C5 E4 E5"),
+    "fagott":  ("Woodwinds/Bassoon/stac/PSBassoon_%s_v2_rr1", "A1 A2 C2 C3 C4 E2 E3 G2 G3"),
+    "oboe":    ("Woodwinds/Oboe/Stacc/Oboe_Stacc_%s_v2_rr1_Main", "A#2 A#3 A#4 D3 D4 F3 F4 F5"),
+    "klavier": ("Keys/Upright Nr1/UR1_%s_f_RR1", "C1 C2 C3 C4 C5 C6 G2 G3 G4 G5 G6"),
+    "trpd":    ("Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_%s_v3_rr1", "A#2 A#3 A4 C3 D#3 D4 F4 G#3"),
+    "xylo":    ("Percussion/Xylo/Xylo_Medium_%s_ff_01_far", "C4 C5 C6 G3 G4 G5 G6"),
+    "celspic": ("Strings/Cello Section/spic/spic_%s_v2_RR1", "A2 B1 B3 C1 C3 D2 D4 E1 E3 F2 G1 G3"),
+    "celtrem": ("Strings/Cello Section/trem/trem_%s_v2_1", "A2 B3 C1 C3 D2 E1 E3 F2 G1 G3"),
+    "zupf":    ("Strings/Solo Violin/Pizz/LLVln_Pizz_%s_f_RR1", "A3 A4 A5 C4 C5 E4 E5 G3 G4 G5"),
+    "roehre":  ("Percussion/TB_hit_%s_rr1", "C4_v4 C5_v4 G4_v4"),
 }
 _tuned = {}
 def zones(ins):
@@ -239,12 +252,217 @@ def sieg():
     a *= np.clip(np.arange(len(a)) / (.5 * SR), 0, 1)[:, None]; m.add(a, .55, 1, 0, .05)
     return m.out(2.6)
 
+# ---------- Jedes Spiel hat seine Klangfarbe: Startmotiv, kurzer Rundenton (Kopf des Motivs), Abgabetöne ----------
+# Spion und Mafia: nur Start (und Runde), nichts für Handlungen. Alles aus den Tönen von C-Dur, damit es zur Musik passt.
+def melodie(m, ins, folge, vol=.6, pan=0, hall=.3, dur=None, rel=.1):
+    for at, p, *v in folge: m.n(ins, p, at, vol * (v[0] if v else 1), pan, hall, dur, rel)
+    return m
+def klopf(m, path, zeiten, vol=.3, pan=0, hall=.2):
+    x = load(path)
+    for at, *v in zeiten: m.add(x, at, vol * (v[0] if v else 1), pan, hall)
+    return m
+WOOD, VM = "VSCO 1 Percussion/varWood/", "VSCO 1 Percussion/varMetal/"
+BONGO = "VSCO 1 Percussion/drums/other/Bongos/"
+
+def start_sch():
+    """Schätz-Duell: Klarinette pendelt wie eine Waage hin und her und trifft dann den Ton."""
+    m = Mix(3); f = [(0, 67), (.17, 72), (.34, 65), (.51, 74), (.68, 64), (.85, 76), (1.19, 71, .8), (1.36, 72, 1.2)]
+    melodie(m, "klar", f, .6, -.15, .3, .16); melodie(m, "marimba", f, .5, .25, .25)
+    for at, b in ((0, 48), (.34, 53), (.68, 55), (1.36, 48)): m.n("cello", b, at, .55, 0, .25)
+    for q, p in enumerate((60, 64, 67)): m.n("geige", p, 1.36, .4, -.3 + .3 * q, .3)
+    return m.n("glock", 84, 1.37, .2, .2, .5).out(1)
+def runde_sch():
+    m = Mix(1.7); f = [(0, 67), (.13, 74), (.26, 72)]
+    melodie(m, "klar", f, .6, -.1, .3, .14); melodie(m, "marimba", f, .5, .2, .25); return m.n("cello", 48, .26, .5).out(.6)
+def ab_sch(i):
+    p = PENTA[i] - 12; return Mix(1.1).n("klar", p, 0, .5, -.1, .3, .13).n("marimba", p, 0, .6, .1, .25).out(.4)
+
+def start_leo():
+    """Leopardy: große Quizshow, Trompetenruf mit Pauke und Becken."""
+    m = Mix(3.4)
+    for at, akk, lang in ((0, (55, 60, 64), 0), (.15, (55, 60, 64), 0), (.3, (60, 64, 67), 0), (.6, (57, 60, 65), 0), (.9, (59, 62, 67), 0), (1.2, (60, 64, 67, 72), 1)):
+        for q, p in enumerate(akk):
+            m.n("trp" if lang else "trpk", p, at, .36, -.35 + .25 * q, .35, .8 if lang else .1, .4 if lang else .06)
+            if lang: m.n("horn", p - 12, at, .22, .35 - .25 * q, .4, .8, .4)
+    for at, v in ((0, .4), (.6, .4), (.9, .45), (1.2, .7)): pauke(m, v, at)
+    m.n("tuba", 36, 1.2, .3, 0, .3, .8, .4)
+    return m.add(hp(load("Percussion/cymbal-crash1_mf_rr1"), 250), 1.2, .28, .1, .2).out(1.4)
+def runde_leo():
+    m = Mix(1.7)
+    for at, akk, d in ((0, (55, 60, 64), .1), (.14, (60, 64, 67), .3)):
+        for q, p in enumerate(akk): m.n("trpk" if d < .2 else "trp", p, at, .35, -.3 + .3 * q, .35, d, .12)
+    pauke(m, .4, .14); return m.out(.7)
+def ab_leo(i):
+    p = PENTA[i] - 12; return Mix(1.1).n("trpk", p, 0, .5, 0, .35, .11, .07).n("marimba", p, 0, .35, .15, .25).out(.4)
+
+def start_act():
+    """Erklären: Zirkus. Fagott macht Humtata, die Flöte albert darüber, am Ende die Klatsche."""
+    m = Mix(3); T = .19
+    for k, b in enumerate((48, 0, 43, 0, 48, 0)):
+        if b: m.n("fagott", b, k * T, .7, -.25, .25, .16)
+        else:
+            for p in (55, 60, 64): m.n("geige", p, k * T, .22, .3, .25)
+    melodie(m, "floete", [(0, 79), (T * .5, 81), (T, 79), (T * 1.5, 76), (T * 2, 77), (T * 2.5, 79), (T * 3, 77), (T * 3.5, 74), (T * 4, 76), (T * 4.5, 79), (T * 5, 83), (T * 6, 84, 1.3)], .5, .15, .3, .11)
+    m.n("fagott", 36 + 12, T * 6, .8, -.2, .25, .2).n("xylo", 84, T * 6, .3, .2, .3)
+    for p in (60, 64, 67): m.n("geige", p, T * 6, .35, .2, .3)
+    return klopf(m, WOOD + "slapstick1", [(T * 6,)], .25).out(1)
+def runde_act():
+    m = Mix(1.6); melodie(m, "floete", [(0, 79), (.1, 83), (.2, 84, 1.2)], .55, .1, .3, .11)
+    return m.n("fagott", 43, 0, .7, -.2, .25, .1).n("fagott", 48, .2, .8, -.2, .25, .18).n("xylo", 84, .2, .25, .2, .3).out(.6)
+
+def start_slf():
+    """Stadt, Land, Fluss: Klavier wie eine Zugfahrt, Shaker als Räder, Triangel als Bahnhofsglocke."""
+    m = Mix(3.2); T = .125
+    for k, (l, r) in enumerate(((48, 64), (0, 67), (55, 72), (0, 67), (53, 65), (0, 69), (55, 74), (0, 71))):
+        if l: m.n("klavier", l, k * T, .55, -.25, .2, .22)
+        m.n("klavier", r, k * T, .5, .2, .25, .2)
+    for q, p in enumerate((48, 60, 64, 67, 72, 76)): m.n("klavier", p, 8 * T, .42, -.4 + .15 * q, .3)
+    klopf(m, "VSCO 1 Percussion/varWood/Camo's Shaker/shake1", [(k * T, 1 if k % 2 == 0 else .55) for k in range(8)], .14, .35)
+    return klopf(m, "Percussion/Triangle3-Hit_v2_rr1_Sum", [(8 * T,)], .16, .3, .3).out(1.2)
+def runde_slf():
+    m = Mix(1.7); melodie(m, "klavier", [(0, 67), (.11, 71), (.22, 72, 1.1), (.22, 64), (.22, 48)], .55, 0, .25)
+    return klopf(m, "Percussion/Triangle3-Hit_v2_rr1_Sum", [(.22,)], .12, .3, .3).out(.7)
+
+def start_bluff():
+    """Bluff: gedämpfte Trompete schleicht im Swing über gezupften Bass, zum Schluss ein Augenzwinkern."""
+    m = Mix(3.2); B = .36; s = B * 2 / 3
+    for k, p in enumerate((45, 48, 50, 52)): m.n("bass", p, k * B, .75, -.1, .15)
+    for at, p, d in ((0, 69, .2), (s, 72, .12), (B, 74, .3), (B + s, 72, .12), (2 * B, 69, .2), (2 * B + s, 67, .1), (3 * B, 69, .22)):
+        m.n("trpd", p, at, .55, .2, .3, d, .07)
+    klopf(m, VM + "various/Fing_Cymb", [(B, .6), (3 * B, .6)], .1, .4)
+    e = 4 * B + s; m.n("trpd", 76, e, .6, .2, .35, .12, .08).n("bass", 45, e, .7, -.1, .2)
+    for p in (60, 64, 67): m.n("geige", p, e, .3, -.2, .3)
+    return m.out(.9)
+def runde_bluff():
+    m = Mix(1.6); m.n("trpd", 69, 0, .55, .15, .3, .1, .06).n("trpd", 72, .12, .5, .15, .3, .08, .06).n("trpd", 74, .24, .6, .15, .35, .22, .1)
+    return m.n("bass", 45, 0, .7, -.1, .15).n("bass", 50, .24, .7, -.1, .2).out(.6)
+def ab_bluff(i):
+    p = PENTA[i] - 12; return Mix(1.1).n("trpd", p, 0, .5, .1, .3, .1, .08).n("bass", 48 + (i % 2) * 7, 0, .35, 0, .15).out(.4)
+
+def start_who():
+    """Wer bin ich: Harfe öffnet den Vorhang, die Flöte stellt eine Frage (bleibt offen auf der Quinte)."""
+    m = Mix(3.6)
+    for k, p in enumerate((57, 60, 64, 67, 71, 72, 76)): m.n("harfe", p, k * .07, .5, -.4 + k * .13, .4)
+    for at, p, d in ((.55, 76, .22), (.8, 74, .22), (1.05, 72, .22), (1.3, 79, .85)): m.n("floetel", p, at, .5, .15, .45, d, .2)
+    for q, p in enumerate((55, 60, 62, 67)): m.n("harfe", p, 1.3 + q * .03, .45, -.3 + q * .2, .4)
+    return m.n("glock", 91, 1.55, .13, .3, .55).n("glock", 86, 1.8, .1, -.2, .55).out(1.4)
+def runde_who():
+    m = Mix(1.9); m.n("harfe", 67, 0, .55, -.2, .4).n("harfe", 72, .09, .55, .1, .4).n("floetel", 79, .2, .5, .1, .45, .32, .2)
+    return m.n("harfe", 79, .2, .45, .2, .4).out(.8)
+
+def start_spy():
+    """Spion: Kontrabass auf Zehenspitzen, Bongos, tiefe Klarinette. Klingt für alle gleich, verrät nichts."""
+    m = Mix(3.3); T = .2
+    melodie(m, "bass", [(0, 45), (2 * T, 45, .7), (3 * T, 48), (4 * T, 47), (6 * T, 43, .8), (7 * T, 45, 1.1)], .85, -.05, .2)
+    klopf(m, BONGO + "HighBongo1", [(T, .7), (3 * T, .5), (5 * T, .8), (5.5 * T, .5)], .22, .35)
+    klopf(m, BONGO + "LowBongo1", [(2 * T, .7), (6 * T, .8)], .24, .2)
+    melodie(m, "klar", [(4 * T, 57), (5 * T, 60), (6 * T, 59), (7 * T, 57, 1.1)], .45, -.3, .4, .15)
+    return klopf(m, VM + "various/Fing_Cymb", [(7 * T,)], .1, .3, .5).out(1.2)
+def runde_spy():
+    m = Mix(1.6); melodie(m, "bass", [(0, 45), (.16, 48), (.32, 45, 1.1)], .85, 0, .2)
+    return klopf(m, BONGO + "HighBongo1", [(.08, .6), (.24, .8)], .22, .3).out(.6)
+
+def start_stn():
+    """Stirnraten: Xylofon hüpft, Geige zupft, zwei Tipper an die Stirn als Schluss."""
+    m = Mix(2.8); T = .13; f = [(0, 72), (T, 76), (2 * T, 79), (3 * T, 76), (4 * T, 81), (5 * T, 79), (6 * T, 76), (8 * T, 79), (9 * T, 84, 1.1)]
+    melodie(m, "xylo", f, .5, .2, .25); melodie(m, "zupf", [(a, p - 12, *v) for a, p, *v in f], .5, -.25, .25)
+    for at, b in ((0, 48), (2 * T, 55), (4 * T, 53), (6 * T, 55), (9 * T, 48)): m.n("cello", b, at, .5, 0, .2)
+    return klopf(m, WOOD + "wood_click_f", [(11 * T, .8), (12 * T,)], .3, .1).out(.8)
+def ab_stn(i):
+    p = PENTA[i]; return Mix(1.1).n("xylo", p, 0, .45, .1, .25).n("zupf", p - 12, 0, .5, -.1, .25).out(.4)
+
+def start_wb():
+    """Wortbombe: Holz tickt immer schneller, Celli drängen nach oben, abrupter Stopp. Kein Knall, der gehört der Bombe."""
+    m = Mix(2.8); at, gap, k = 0, .23, 0
+    while k < 13:
+        klopf(m, "Percussion/LogDrum%s_MedM_v3_rr1_Sum" % ("Hi" if k % 2 else "Lo"), [(at, .6 + k * .035)], .4, .3 if k % 2 else -.3)
+        m.n("celspic", (45, 45, 48, 45, 50, 45, 52, 52, 53, 53, 55, 55, 56)[k], at, .3 + k * .03, 0, .2)
+        at += gap; gap = max(.075, gap * .89); k += 1
+    schlag(m, at + .03, (57, 60, 64, 69), .6, 45); pauke(m, .5, at + .03)
+    return klopf(m, WOOD + "claves_mf", [(at + .45,)], .22).out(.9)
+
+def start_mafia():
+    """Mafia: Totenglocke über zitternden Celli, tiefes Horn. Läuft vor dem ersten Satz des Erzählers."""
+    m = Mix(4)
+    for p, pan in ((45, -.3), (52, .3)):
+        x = note("celtrem", p, 2.9, .6); m.add(x * np.clip(np.arange(len(x)) / (.7 * SR), .15, 1)[:, None], 0, .35, pan, .35)
+    m.n("roehre", 69, 0, .5, .1, .5).n("roehre", 69, 1.5, .45, .1, .5)
+    for at, p, d in ((.45, 57, .28), (.8, 60, .28), (1.15, 59, .28), (1.5, 57, 1.1)): m.n("horn", p, at, .42, -.2, .45, d, .25)
+    pauke(m, .35, 0, 3); pauke(m, .45, 1.5, 3); return m.out(1.3)
+
 # Name -> (Funktion, Lautheit). Kleine Klänge liegen deutlich unter den großen Momenten.
 ALLE = {**{"ab%d" % (i + 1): (lambda i=i: ab(i), -24) for i in range(8)}, **{"treffer%d" % (i + 1): (lambda i=i: treffer(i), -19) for i in range(5)},
         **{"puls%d" % (i + 1): (lambda i=i: puls(i), -21 + i) for i in range(3)},
         **{"dazu%d" % (i + 1): (lambda i=i: dazu(i), -22) for i in range(5)}, "runde":(runde, -20), "start":(start, -17),
         "fertig":(fertig, -20), "richtig":(richtig, -18), "falsch":(falsch, -19), "aufloesung":(aufloesung, -16), "volltreffer":(volltreffer, -15),
-        "posaune":(posaune, -18), "zeit":(zeit, -18), "wirbel":(wirbel, -17), "platz3":(platz3, -17), "platz2":(platz2, -16), "sieg":(sieg, -14)}
+        "posaune":(posaune, -18), "zeit":(zeit, -18), "wirbel":(wirbel, -17), "platz3":(platz3, -17), "platz2":(platz2, -16), "sieg":(sieg, -14),
+        **{"start-" + g: (globals()["start_" + g], -17) for g in ("sch", "leo", "act", "slf", "bluff", "who", "spy", "stn", "wb", "mafia")},
+        **{"runde-" + g: (globals()["runde_" + g], -20) for g in ("sch", "leo", "act", "slf", "bluff", "who", "spy")},
+        **{"ab%d-%s" % (i + 1, g): (lambda i=i, g=g: globals()["ab_" + g](i), -24) for g, n in (("sch", 8), ("leo", 5), ("bluff", 8), ("stn", 8)) for i in range(n)}}
+
+# ---------- Mehrere Fassungen für „Richtig“ und „Falsch“ (klang.js wechselt ab). Richtig geht immer nach oben, Falsch immer nach unten. ----------
+def richtig2():
+    """Kurzes Ta-daa der Trompeten."""
+    m = Mix(2)
+    for q, p in enumerate((60, 64, 67)): m.n("trpk", p, 0, .3, -.3 + .3 * q, .3, .09, .06)
+    for q, p in enumerate((64, 67, 72)): m.n("trp", p, .15, .34, -.35 + .35 * q, .35, .34, .22).n("geige", p + 12, .15, .3, .3 - .3 * q, .3)
+    return m.n("cello", 55, 0, .5).n("cello", 48, .15, .6).n("glock", 84, .15, .22, .2, .45).out(.8)
+def richtig3():
+    """Harfe perlt nach oben, oben klingen Glöckchen nach."""
+    m = Mix(2.2)
+    for k, p in enumerate((60, 64, 67, 72, 74, 76, 79, 84)): m.n("harfe", p, k * .038, .5, -.5 + k * .13, .35)
+    for k, p in enumerate((84, 88, 91)): m.n("glock", p, .3 + k * .06, .26, -.2 + .2 * k, .45)
+    return m.n("cello", 48, .3, .6).n("geige", 67, .3, .35, -.2).n("geige", 72, .3, .35, .2).out(.9)
+def richtig4():
+    """Gezupfte Streicher hüpfen in den Grundton."""
+    m = Mix(1.9)
+    for at, p, v in ((0, 67, .8), (.09, 71, .7), (.18, 74, .8), (.3, 72, 1)): m.n("geige", p, at, .65 * v, -.2, .25).n("marimba", p + 12, at, .4 * v, .25, .25)
+    for p in (60, 64, 67): m.n("geige", p, .3, .35, .3, .3)
+    return m.n("cello", 55, 0, .5).n("cello", 48, .3, .7).n("glock", 88, .3, .2, .1, .45).out(.7)
+def falsch2():
+    """Stolpert die Treppe runter: gezupfte Halbtöne, unten ein dumpfer Bums."""
+    m = Mix(1.7)
+    for at, p, v in ((0, 63, .7), (.09, 62, .7), (.18, 61, .75), (.27, 60, .8), (.42, 54, 1)): m.n("geige", p, at, .6 * v, -.2, .25).n("cello", p - 12, at, .5 * v, .2, .25).n("marimba", p, at, .35 * v, .1, .25)
+    return m.add(load("Percussion/LogDrumLo_MedM_v3_rr1_Sum"), .42, .3, 0, .25).out(.6)
+def falsch3():
+    """Zwei plumpe Tuba-Töne, eine Oktave höher mitgezupft, damit auch kleine Boxen sie zeigen."""
+    m = Mix(1.8)
+    for at, p, d, v in ((0, 48, .13, .8), (.22, 42, .34, 1)): m.n("tuba", p, at, .6 * v, 0, .25, d, .12).n("fagott", p, at, .6 * v, -.2, .25, d, .1).n("geige", p + 12, at, .5 * v, .25, .3)
+    return m.out(.7)
+def falsch4():
+    """Hölzernes Klonk-klonk mit schiefem Halbton."""
+    m = Mix(1.5)
+    for at, p, v in ((0, 58, .8), (.16, 53, 1)):
+        m.n("marimba", p, at, .7 * v, -.2, .2).n("marimba", p + 1, at, .6 * v, .2, .2).n("cello", p - 12, at, .45 * v, 0, .2)
+        m.add(load("Percussion/LogDrumLo_MedM_v2_rr%d_Sum" % (1 if at else 2)), at, .35 * v, 0, .2)
+    return m.out(.5)
+
+# ---------- Wortbombe: echter Wecker, echte Explosion (alles CC0, siehe public/sfx/QUELLEN.md) ----------
+FS = "https://cdn.freesound.org/previews/"
+WECKER, UHR, SLAVA = FS + "408/408741_7707368-hq.mp3", FS + "412/412751_4451798-hq.mp3", FS + "171/171043_2449563-hq.mp3"
+KANONE, SPRENG = FS + "187/187767_71257-hq.mp3", FS + "182/182429_71257-hq.mp3"
+_schlag = {}
+def uhrschlag(path, k, abstand, dur=.16):
+    """Den k-ten Schlag aus einer Uhrenaufnahme schneiden, Mitte, auf gleiche Höhe gebracht."""
+    if path not in _schlag:
+        from scipy.signal import find_peaks
+        x = load(path)[:20 * SR]; x = np.repeat(hp(x.mean(1, keepdims=True), 120), 2, 1); e = np.abs(x[:, 0]); w = 88
+        h = e[:len(e) // w * w].reshape(-1, w).max(1); p, _ = find_peaks(h, height=h.max() * .3, distance=int(abstand * SR / w)); _schlag[path] = x, p * w
+    x, p = _schlag[path]; i = p[1 + k]; a = max(0, i - 220); y = cut(x[a:], dur, .05); y[:60] *= np.linspace(0, 1, 60)[:, None]
+    return y / np.abs(y).max()
+def wbtick(i, heiss=False):
+    """Warmer Wecker als Körper, zweite Uhr als Klick. Heiß (nach 30 s): höher, härter, mit Blechwecker obendrauf."""
+    m = Mix(.34); st = (0, -3, .4, -2.6)[i] + (5 if heiss else 0); r = 2 ** (st / 12)
+    m.add(varispeed(uhrschlag(WECKER, i * 2, .6), r), 0, 1, 0, .1).add(varispeed(uhrschlag(UHR, i, .18, .1), r), 0, .9 if heiss else .55, 0, .12)
+    if heiss: m.add(uhrschlag(SLAVA, i, .12, .08), 0, .5, 0, .1)
+    x = m.out(.1); return np.tanh(x / np.abs(x).max() * (4.5 if heiss else 3))      # Spitze stauchen, damit der Körper trägt: zu kurze Klicks gehen über Bluetooth verloren
+def wbknall():
+    """Explosion mit Druck unten, darüber der Kanonenschlag mit seinem Nachrollen."""
+    m = Mix(4); m.add(load(SPRENG), 0, .8, 0, .08); m.add(load(KANONE)[:int(3.9 * SR)], 0, .9, 0, .05)
+    m.add(load("Percussion/BDrumNewhit_v7_rr1_Sum"), 0, .5, 0, .1)
+    x = m.out(1.6); return np.tanh(x / np.abs(x).max() * 2.2)      # etwas anzerren: gibt kleinen Boxen Obertöne statt nur Tiefbass
+ALLE.update({"richtig2":(richtig2, -18), "richtig3":(richtig3, -18), "richtig4":(richtig4, -18), "falsch2":(falsch2, -19), "falsch3":(falsch3, -19), "falsch4":(falsch4, -19),
+             **{"wbtick%d" % (i + 1): (lambda i=i: wbtick(i), -19) for i in range(4)}, **{"wbheiss%d" % (i + 1): (lambda i=i: wbtick(i, True), -17) for i in range(4)}, "wbknall":(wbknall, -13)})
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or ALLE:

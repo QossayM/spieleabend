@@ -6,6 +6,9 @@ const KLANG_UHR = { sch:["guess"], leo:["all"], act:["run"], slf:["write"], bluf
 const KLANG_AUFL = { sch:"reveal", leo:"result", bluff:"reveal", who:"reveal", spy:"reveal", stn:"reveal" };
 const KLANG_RUNDE = { sch:"guess", leo:"all", act:"run", slf:"write", bluff:"write", who:"hints", spy:"talk" };   // hier geht es los (Wortbombe tickt selbst)
 const klangUhr = v => !!v && !!v.endAt && (KLANG_UHR[v.game] || []).includes(v.phase);
+// Eigene Klangfarbe pro Spiel: Datei „name-spiel“, sonst der gemeinsame Klang. Bei Spion und Mafia nur Auftakt (und Runde), nie Abgaben.
+const KLANG_EIGEN = { sch:8, leo:5, act:0, slf:0, bluff:8, who:0, spy:0, stn:8, wb:0, mafia:0 };   // Zahl = eigene Abgabetöne
+const klangEigene = g => !(g in KLANG_EIGEN) ? [] : ["start", ...(KLANG_RUNDE[g] ? ["runde"] : []), ...Array.from({ length:KLANG_EIGEN[g] }, (_, i) => "ab" + (i + 1))].map(n => n + "-" + g);
 // Kurze Uhren (20 s pro Hinweis) ticken kürzer, sonst nervt es
 const klangFenster = v => { const t = v.time || v.tempo || (v.cur && v.cur.secs) || 60; return Math.max(3, Math.min(10, Math.round(t / 4))); };
 const klangTick = (v, left) => !klangUhr(v) || left < 1 || left > klangFenster(v) ? null : left <= 3 ? "puls" + (4 - left) : left % 2 ? "tick" : "tack";
@@ -30,7 +33,7 @@ function klangDiff(a, b){
     const da = v => v.teams.flatMap(t => t.members).map(p => p.id), alt = new Set(da(a)), n = da(b);
     return n.some(id => !alt.has(id)) ? [["dazu" + ((n.length - 1) % 5 + 1), 0]] : [];
   }
-  if (b.phase !== "end" && (a.game !== b.game || a.phase === "end")) return b.game === "mafia" ? [] : [["start", 0]];   // Mafia eröffnet der Erzähler
+  if (b.phase !== "end" && (a.game !== b.game || a.phase === "end")) return [["start", 0]];
   if (a.game !== b.game) return [];
   const g = b.game, neu = a.phase !== b.phase;
   if (b.phase === "end") return neu ? [["ENDE", 0]] : [];
@@ -71,33 +74,33 @@ function klangEhrung(ranking){
   s.push({ rank:0, name:"wirbel", at:t }, { rank:1, name:"sieg", at:t + 2.25 });   // Wirbel 1,9 s, dann kurz Stille
   return s;
 }
-if (typeof module !== "undefined") module.exports = { klangDiff, klangTick, klangAufl, klangEhrung };
+// „Richtig“ und „Falsch“ gibt es in vier Fassungen: zufällig, aber keine der letzten beiden noch einmal
+const KLANG_FASSUNGEN = { richtig:4, falsch:4 }, fassungVor = {};
+function klangFassung(name){
+  const n = KLANG_FASSUNGEN[name]; if (!n) return name;
+  const vor = fassungVor[name] || [], frei = Array.from({ length:n }, (_, i) => i + 1).filter(i => !vor.includes(i)), i = frei[Math.floor(Math.random() * frei.length)];
+  fassungVor[name] = [i, ...vor].slice(0, 2); return i > 1 ? name + i : name;
+}
+if (typeof module !== "undefined") module.exports = { klangFassung, KLANG_FASSUNGEN, klangDiff, klangTick, klangAufl, klangEhrung, klangEigene };
 
-/* ---------- Abspielen (nutzt audioCtx, actx, tonZiel, music, V, render, host aus host.html) ---------- */
+/* ---------- Abspielen (nutzt audioCtx, actx, tonZiel, V, render, host aus host.html, musG und musikWeg aus musik.js) ---------- */
 const KLANG_NAMEN = ["tick", "tack", "start", "runde", ...[1, 2, 3, 4, 5].map(i => "dazu" + i), ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => "ab" + i), ...[1, 2, 3, 4, 5].map(i => "treffer" + i), "puls1", "puls2", "puls3",
-  "fertig", "richtig", "falsch", "aufloesung", "volltreffer", "posaune", "zeit", "wirbel", "platz3", "platz2", "sieg"];
-let klangAn = true, klangBufs = {}, klangVor = null, klangFx = null, musG = null, musF = null, gagAt = 0, falschAt = 0, uhrLast = "", dumpf = false;
+  "fertig", ...["richtig", "falsch"].flatMap(n => [n, n + 2, n + 3, n + 4]), "aufloesung", "volltreffer", "posaune", "zeit", "wirbel", "platz3", "platz2", "sieg"];
+const KLANG_WB = [...[1, 2, 3, 4].flatMap(i => ["wbtick" + i, "wbheiss" + i]), "wbknall"];   // echter Wecker und Explosion, nur bei der Wortbombe geladen
+let klangAn = true, klangBufs = {}, klangVor = null, klangFx = null, gagAt = 0, falschAt = 0, uhrLast = "";
 let ehrung = null;   // { ab: Plätze ab hier sichtbar, srcs, timer }
 const klangHoerbar = () => klangAn && !!actx && actx.state === "running" && !!klangBufs.aufloesung && !!klangBufs.sieg;
-function klangLaden(){
+function klangLaden(spiel){   // die eigenen Klänge erst, wenn das Spiel dran ist
   if (!klangAn || !audioCtx()) return;
-  KLANG_NAMEN.forEach(n => { if (klangBufs[n] !== undefined) return; klangBufs[n] = null;
+  [...klangEigene(spiel), ...(spiel === "wb" ? KLANG_WB : []), ...KLANG_NAMEN].forEach(n => { if (klangBufs[n] !== undefined) return; klangBufs[n] = null;
     fetch("/sfx/" + n + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => actx.decodeAudioData(a))
       .then(b => { klangBufs[n] = b; klangMelden(); }).catch(() => { delete klangBufs[n]; }); });
 }
 function klang(name, in_ = 0, vol = 1){
-  if (!klangAn || !actx || actx.state !== "running" || !klangBufs[name]) return null;
-  const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = klangBufs[name]; g.gain.value = 0.9 * vol;
+  const buf = (V && V.game && klangBufs[name + "-" + V.game]) || klangBufs[klangFassung(name)] || klangBufs[name];
+  if (!klangAn || !actx || actx.state !== "running" || !buf) return null;
+  const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = buf; g.gain.value = 0.9 * vol;
   s.connect(g).connect(tonZiel("effekte")); s.start(actx.currentTime + 0.01 + in_); return s;
-}
-// Musik läuft über Web Audio, sobald es wach ist: so kann sie für Effekte leiser und bei Zeitdruck dumpf werden
-function musikWeg(){
-  if (musG || !actx || actx.state !== "running") return;
-  try {
-    const s = actx.createMediaElementSource(music); musG = actx.createGain(); musF = actx.createBiquadFilter();
-    musF.type = "lowpass"; musF.frequency.value = 20000; musF.Q.value = 0.5; s.connect(musF).connect(musG).connect(tonZiel("musik"));
-    actx.addEventListener("statechange", () => { if (actx.state !== "running") actx.resume().catch(() => {}); });   // sonst bliebe die Musik mit stehen
-  } catch(e){ musG = null; }
 }
 function musikLeise(auf, sek){   // schnell runter, nach sek sanft zurück
   if (!musG) return; const p = musG.gain, t = actx.currentTime;
@@ -119,14 +122,15 @@ const ehrungZeigt = rank => !ehrung || rank >= ehrung.ab;
 // Vor jedem Zeichnen: was hat sich geändert?
 function klangSync(){
   const a = klangVor, b = V; if (a === b) return; klangVor = b;
-  if (b.game || (actx && actx.state === "running")){ klangLaden(); musikWeg(); klangMelden(); }
+  if (b.game || (actx && actx.state === "running")){ klangLaden(b.game); musikWeg(); klangMelden(); }
   if (ehrung && b.phase !== "end") ehrungAus();
   if (!klangHoerbar()) return;
   for (let [n, at, vol] of klangDiff(a, b)){
+    if (n === "start" && b.game === "mafia" && voiceOn) continue;   // spielt der Erzähler selbst vor seinem ersten Satz (narrFxOf)
     if (n === "ENDE"){ ehrungAn(b.ranking); continue; }
     if (n === "gag"){ if (Date.now() - gagAt < 240000 || Math.random() < 0.4) continue; gagAt = Date.now(); n = "posaune"; }   // selten, sonst ist er nicht mehr lustig
     if (n === "falsch"){ if (Date.now() - falschAt < 1200) continue; falschAt = Date.now(); }
-    if (klang(n, at, vol) && !/^ab/.test(n)) musikLeise(/^(treffer|dazu)/.test(n) ? 0.55 : 0.25, at + (/^(treffer|dazu)/.test(n) ? 0.5 : 1.4));
+    if (klang(n, at, vol) && !/^ab/.test(n)) musikLeise(/^(treffer|dazu)/.test(n) ? 0.55 : 0.25, at + (/^(treffer|dazu)/.test(n) ? 0.5 : n === "start" ? 2.2 : 1.4));
   }
 }
 // Neuer Stand vom Server: vor einer Auflösung 0,45 s Stille, dann erst zeigen
@@ -138,7 +142,6 @@ function klangEmpfang(v, zeigen){
 }
 if (typeof document !== "undefined") setInterval(() => {
   if (!V) return; const an = klangHoerbar() && klangUhr(V) && !klangWarte, left = an ? secsLeft(V.endAt) : 0, n = an ? klangTick(V, left) : null;
-  if (musF && dumpf !== !!n){ dumpf = !!n; musF.frequency.setTargetAtTime(n ? 700 : 20000, actx.currentTime, n ? 0.5 : 0.15); }
   if (!n) return; const k = V.endAt + "|" + left; if (k === uhrLast) return; uhrLast = k;
   klang(n, 0, n[0] === "t" ? 0.25 + 0.3 * (1 - left / 10) : 0.9);
 }, 100);

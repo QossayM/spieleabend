@@ -1817,7 +1817,7 @@ function body(req){
     req.on("end", () => { try { res(JSON.parse(s || "{}")); } catch { res({}); } }); });
 }
 function json(res, code, obj){ res.writeHead(code, { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store" }); res.end(JSON.stringify(obj)); }
-const FILES = { "/":"player.html", "/host":"host.html", "/style.css":"style.css", "/sterne.css":"sterne.css", "/common.js":"common.js", "/qrcode.js":"qrcode.js", "/avatars.js":"avatars.js", "/klang.js":"klang.js" };
+const FILES = { "/":"player.html", "/host":"host.html", "/style.css":"style.css", "/sterne.css":"sterne.css", "/common.js":"common.js", "/qrcode.js":"qrcode.js", "/avatars.js":"avatars.js", "/klang.js":"klang.js", "/musik.js":"musik.js" };
 const TYPES = { ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"text/javascript; charset=utf-8" };
 // Hintergrundmusik für den Host-Bildschirm: mit Range-Anfragen, damit der Browser streamen und loopen kann
 const MUSIC = path.join(ROOT, "public", "music.mp3");

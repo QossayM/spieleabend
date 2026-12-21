@@ -38,6 +38,7 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
 - `public/player.html` (~1300 Z.): Handy, gleiche `render<Spiel>(c)`-Struktur.
 - `public/sfx/`: Erzähler-Geräusche (CC0, Quellen in `QUELLEN.md`), in host.html `sfx`, `narrFxOf`. Sätze wählt `pickV` mit Verlauf (`pickHist`, keine Wiederholungen). Running Gags pro Name: `mafGag`, Bilanz `mafBilanz` (localStorage am TV).
 - `public/klang.js`: Spielgeräusche am TV (`klangDiff` = welcher Wechsel klingt wie, Countdown, Siegerehrung). Klänge baut `klang/effekte.py`, alles in C-Dur.
+- `public/musik.js`: Hintergrundmusik am TV (`musikWahl` = welches Stück in welcher Phase: Lobby, Nachdenken, Zeitdruck; `musikVol`, Überblendung `musikSync`). Stücke baut `klang/musik.py` (120 BPM, C-Dur).
 - `public/common.js` (`$`, `el`, `post`), `public/avatars.js` (`avatarEl`, `avs`, `withAv`), `public/style.css` (gemeinsam).
 - `ai.js`: Gemini/Groq-Helfer, ohne Schlüssel aus; `AI_MOCK=1` für Tests. `match.js`: Tippfehler-tolerante Antwortprüfung.
 - `stimme/` (Mac-TTS, Qwen3, Stimme „bruder“), `public/pocket/` (Browser-TTS), `public/pack/` (Stimmpaket):
@@ -47,7 +48,7 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
 
 ## Tests
 `tests/run.sh` startet die nötigen Server selbst und gibt pro Test eine Zeile aus (Details nur bei Fehlern).
-`tests/run.sh roles e2e` für einzelne. Tests: klang fanus roles rollen mafia eyes narrsync tag full avtest stirn wortbombe randfaelle waketest endtest e2e.
+`tests/run.sh roles e2e` für einzelne. Tests: klang musik fanus roles rollen mafia eyes narrsync tag full avtest stirn wortbombe randfaelle waketest endtest e2e.
 `randfaelle` (~3 Min.) spielt seltene Abläufe aller Spiele außer Mafia: Neuladen, Handy weg, Rauswurf, Doppelklick, 1–2 Personen, Geheimnisse; einzeln z. B. `node tests/randfaelle.js wortbombe stirnraten`.
 Browser-Tests nutzen Headless-Chrome über CDP, immer mit `--mute-audio`.
 Layout: `node tests/layout/measure.js` (Überlauf je Zustand/Viewport), `node tests/layout/audit.js` (Screenshots nach `$TMPDIR/spieleabend-tests/audit/`).

@@ -12,7 +12,19 @@ Geschnitten, gemischt und in der Lautstärke angeglichen mit ffmpeg.
 
 ## Gemeinsame Spielgeräusche
 
-`ab1–8`, `dazu1–5`, `runde`, `start`, `treffer1–5`, `puls1–3`, `fertig`, `richtig`, `falsch`, `aufloesung`, `volltreffer`, `posaune`, `zeit`, `wirbel`, `platz2`, `platz3`, `sieg`:
+`ab1–8`, `dazu1–5`, `runde`, `start`, `treffer1–5`, `puls1–3`, `fertig`, `richtig`, `richtig2–4`, `falsch`, `falsch2–4`, `aufloesung`, `volltreffer`, `posaune`, `zeit`, `wirbel`, `platz2`, `platz3`, `sieg`,
+dazu pro Spiel `start-*`, `runde-*`, `ab*-*` (eigene Klangfarbe):
 arrangiert mit `klang/effekte.py` aus VS Chamber Orchestra Community Edition, CC0: https://github.com/sgossner/VSCO-2-CE
 
+- `musik-lobby`, `musik-denken`, `musik-druck`: eigene Stücke, gebaut mit `klang/musik.py` aus derselben Bibliothek (CC0).
 - Applaus in `sieg.mp3`: „applause cheer medium int theater“ (kyles), CC0: https://freesound.org/people/kyles/sounds/637159/
+
+## Wortbombe
+
+Geschnitten und gemischt mit `klang/effekte.py`, alle Aufnahmen CC0:
+
+- `wbtick1–4`, `wbheiss1–4`: „Alarm clock ticking“ (straget) https://freesound.org/people/straget/sounds/408741/ und
+  „ticking of the clock 01“ (blukotek) https://freesound.org/people/blukotek/sounds/412751/ ; bei `wbheiss` dazu
+  „Mechanical alarm clock is ticking (SLAVA)“ (ST303) https://freesound.org/people/ST303/sounds/171043/
+- `wbknall`: „Explosion“ https://freesound.org/people/qubodup/sounds/182429/ und „Cannon Shot“ https://freesound.org/people/qubodup/sounds/187767/
+  (qubodup, aus gemeinfreien Videos einer US-Behörde), dazu die große Trommel aus VSCO 2 CE.

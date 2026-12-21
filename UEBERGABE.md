@@ -5,15 +5,18 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 ## In Arbeit
 
 ## Stand und offene Punkte
-- **Remote/live:** `origin/main` und `fork/main` mit gemeinsamen Effekten und Siegerehrung (21.12.).
+- **Remote/live:** `origin/main` und `fork/main` mit Sound-Paketen A–D (21.12.).
 - **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo; Auswahl teils offen (u. a. `Designideen/TV-Spiel/`).
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 481 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
 
 - **Sounddesign, Pakete für eigene Chats** (Nutzer will alle; Hörprobe nach `Designideen/Klang/`, Klänge in `klang/effekte.py`, abspielen über `tonZiel(...)`):
-  A) Startmotiv und Klangfarbe pro Spiel (ersetzt gemeinsames `start`; Spion/Mafia ohne verräterische Töne). B) Musik: Lobby, Nachdenken, Zeitdruck mit weichen Übergängen.
-  C) `richtig`/`falsch` je 3–4 Varianten. D) Wortbombe: Ticken und Knall aus echten Aufnahmen (`wbBeep`, `wbBang`).
+  A) erledigt (siehe Verlauf). B) erledigt (siehe Verlauf).
+  C) und D) erledigt (siehe Verlauf).
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 21.12. Claude – Sound A: eigenes Startmotiv für alle 10 Spiele, Runden-/Abgabetöne in eigener Klangfarbe (`klangEigene`, Datei `name-spiel.mp3`), Mafia-Motiv vor dem Erzähler. effekte.py, klang.js, host.html, sfx, tests/klang.js. Volle Reihe grün außer rollen (53/56, reiner Servertest wie am 21.12. schon rot) und waketest (alter Server auf 3016). Offen: anhören. Auf origin und fork.
+- 21.12. Claude – Sound B: eigene Musik für Lobby/Nachdenken/Zeitdruck mit Überblendung (`public/musik.js`, `klang/musik.py`, sfx/musik-*, tests/musik.js; host.html, klang.js, server.js). Reihe grün (waketest auf freiem Port), randfaelle 1× rot „Das ratende Team sieht den Begriff in keiner Ansicht“ (Erklären; einzeln 3× grün, wohl Zufall des Suchworts). Offen: anhören, danach alte `public/music.mp3` löschen? Auf origin und fork.
+- 21.12. Claude – Sound C+D: je 4 Fassungen `richtig`/`falsch` (`klangFassung`), Wortbombe mit echtem Wecker und Explosion (`wbtick*`, `wbheiss*`, `wbknall`, CC0). effekte.py, klang.js, host.html, sfx, tests/klang.js. Reihe grün; waketest/e2e nur auf freien Ports (3016 alter Server, 3018 paralleler Lauf). Offen: anhören. Auf origin und fork.
 - 21.12. Claude – Sound Paket 1: Limiter, Lautstärke-Regler, Töne für Beitritt/Countdown/Spielstart/Runde. host.html, klang.js, effekte.py, sfx, tests/klang.js. measure + volle Reihe grün, waketest nur auf freiem Port (alter Server auf 3016). Offen: an echter Box prüfen. Auf origin und fork.
 - 21.12. Claude – Wortbombe: hörbares Wach-Rauschen durch unhörbaren 20-Hz-Ton ersetzt (`wbWach`). host.html. endtest grün, wortbombe 3× grün, 1× rot (Punkte-Prüfung; wohl Testwackler, wenn es vor dem Merken der Punkte knallt). Offen: an echter Box prüfen. Auf origin und fork.
 - 21.12. Claude – Gemeinsame Effekte + Siegerehrung (`public/klang.js`, `klang/effekte.py`, `public/sfx/`, host/player/server, tests/klang.js). Volle Reihe grün; waketest nur auf freiem Port, auf 3016 läuft ein alter Server (PID 18893, seit 15.12.). Offen: an echter Box anhören; Schritt 2 (pro Modus). Auf origin und fork.

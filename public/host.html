@@ -489,6 +489,7 @@ i{border-radius:50%;font:900 25px/1 var(--disp);display:inline-grid;place-items:
 <script src="/common.js"></script>
 <script src="/avatars.js"></script>
 <script src="/klang.js"></script>
+<script src="/musik.js"></script>
 <script>
 let V = null, H = store.get("spieleabend-host"), sse = null, confirmEnd = false, lastPhase = "";
 const opts = store.get("spieleabend-opts") || { sch:{ mode:"solo", rounds:10, time:60, cats:[] }, leo:{ board:"kurz" }, act:{ time:90, goal:50, input:"rufen" } };
@@ -536,25 +537,15 @@ function qrImg(text, cell){
 }
 function flash(msg, ms = 4000){ const p = el("p", "err", msg); p.style.textAlign = "center"; $("stage").before(p); setTimeout(() => p.remove(), ms); }
 
-/* Hintergrundmusik: nur hier am Host, in Dauerschleife. Browser erlauben Ton erst nach dem ersten Klick. */
-const music = new Audio("/music.mp3"); music.loop = true; music.preload = "none";
+/* Hintergrundmusik (musik.js): nur hier am Host. Browser erlauben Ton erst nach dem ersten Klick. */
 const LAUT = { musik:"Musik", effekte:"Effekte", erzaehler:"Erzähler" }, laut = { musik:1, effekte:1, erzaehler:1 };   // 1 = Grundmischung, bis 1,5
 { const l = store.get("spieleabend-laut") || {}; for (const k in laut) if (l[k] >= 0 && l[k] <= 1.5) laut[k] = +l[k]; }
-let musikGrund = 0.35;
-const musikVol = v => { musikGrund = v; music.volume = v * laut.musik; };
-musikVol(0.35);
 let musicOn = store.get("spieleabend-music") !== false;
 klangAn = store.get("spieleabend-klang") !== false;
 function setMusic(on){
   musicOn = on; store.set("spieleabend-music", on);
-  if (on) music.play().catch(() => {}); else music.pause();
+  if (on) musikSync(); else musikWegblenden(0.4);
   if (V) render();
-}
-if (musicOn){
-  music.play().catch(() => {
-    const go = () => { if (musicOn) music.play().catch(() => {}); };
-    document.addEventListener("pointerdown", go, { once:true }); document.addEventListener("keydown", go, { once:true });
-  });
 }
 
 async function boot(){
@@ -765,7 +756,7 @@ function renderTop(tb, inGame){
   if (V.game && V.game !== "mafia"){   // Mafia: Geräusche hängen am Erzähler
     const kb = el("button", "btn music", klangAn ? "Effekte an" : "Effekte aus"); kb.setAttribute("aria-pressed", klangAn);
     kb.title = "Spielgeräusche ein- oder ausschalten";
-    kb.onclick = () => { klangAn = !klangAn; store.set("spieleabend-klang", klangAn); if (klangAn) klangLaden(); else ehrungAus(); klangMelden(); render(); }; tb.appendChild(kb);
+    kb.onclick = () => { klangAn = !klangAn; store.set("spieleabend-klang", klangAn); if (klangAn) klangLaden(V.game); else ehrungAus(); klangMelden(); render(); }; tb.appendChild(kb);
   }
   if (V.game === "mafia"){
     const vb = el("button", "btn music", voiceOn ? (V.voice ? "Erzähler: KI-Stimme" : "Erzähler: Browser") : "Erzähler aus"); vb.setAttribute("aria-pressed", voiceOn);
@@ -1234,7 +1225,7 @@ function vorstart(g){
   document.body.appendChild(dialog);
   dialog.showModal();
   const ende = performance.now() + 3000;
-  let zuletzt = 0; klangLaden();
+  let zuletzt = 0; klangLaden(g.key); if (g.key === "mafia" && voiceOn) sfxLoad();
   function schliessen(){
     clearInterval(timer);
     dialog.close();
@@ -1538,7 +1529,7 @@ function renderWho(st){
 
 /* ---------- Der Spion ---------- */
 /* ---------- Wortbombe ---------- */
-let wbTickT = null, wbLastPhase = null;
+let wbTickT = null, wbLastPhase = null, wbSchlag = 0;
 function wbTopicEl(cls){
   const [a, b, c] = wbTopicParts(V.topic), p = el("p", cls);
   p.append(a, el("b", null, b), c); return p;
@@ -1604,7 +1595,7 @@ function wbTick(){
   if (!V || V.game !== "wb" || V.phase !== "run" || !V.runAt) return;
   const t = (Date.now() + clockOffset - V.runAt) / 1000, gap = Math.max(170, 720 - t * 9);
   const b = document.getElementById("wb-bomb"); if (b) b.style.setProperty("--beat", gap + "ms");
-  wbBeep(t > 30 ? 1400 : 1000, 0.09, 0.2);
+  klang((t > 30 ? "wbheiss" : "wbtick") + (wbSchlag++ % 4 + 1));   // vier Schläge eines echten Weckers im Wechsel, nach 30 s der hektische
   wbTickT = setTimeout(wbTick, gap);
 }
 // Bluetooth-Boxen schlafen bei Stille ein und verschlucken dann kurze Töne: ein unhörbar tiefer, leiser Ton hält sie wach (Rauschen war zu hören)
@@ -1617,20 +1608,7 @@ function wbWach(on){
   wbHum = c.createOscillator(); wbHum.frequency.value = 20;
   wbHum.connect(g).connect(c.destination); wbHum.start();
 }
-function wbBeep(freq, dur, vol){ if (!klangAn) return;   // kurz halten, dann ausklingen: ein zu kurzer Ton geht über Bluetooth verloren
-  const c = audioCtx(); if (!c || c.state !== "running") return;
-  const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + 0.02;
-  o.type = "square"; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(tonZiel("effekte")); o.start(t); o.stop(t + dur + 0.02);
-}
-function wbBang(){ if (!klangAn) return;
-  const c = audioCtx(); if (!c) return;
-  const n = c.sampleRate * 1.2, buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
-  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-  f.type = "lowpass"; f.frequency.value = 900; g.gain.value = 0.6; s.buffer = buf;
-  s.connect(f).connect(g).connect(tonZiel("effekte")); s.start();
-}
+function wbBang(){ if (klang("wbknall")) musikLeise(0.08, 2.6); }
 document.addEventListener("keydown", e => {
   if (e.code !== "Space" || !V || V.game !== "wb" || V.phase !== "run" || e.target.closest("input,textarea,button,dialog")) return;
   e.preventDefault(); host("wbPass");
@@ -1873,8 +1851,8 @@ function lautDialog(){
 // at = Zeitpunkt auf der Audio-Uhr (sonst sofort). Ergebnis: wie lange der Erzähler danach noch warten soll (Sekunden).
 // Hängt am Erzähler-Schalter. Noch nicht geladen = diesmal still (geladen wird beim Start der Mafia-Partie, sfxLoad).
 // Geplante Geräusche landen in narrSrcs, damit stopNarr sie mit abbricht.
-const SFX = { drum:["trommel"], shot:["schuss", "schuss2"], birds:["voegel", "voegel2"], tick:["tick"], tock:["tack"] };
-const SFX_LEAD = { drum:2.4, birds:0.9 }, SFX_VOL = { drum:0.9, shot:0.75, birds:0.7, tick:0.6, tock:0.6 }, sfxBufs = {};
+const SFX = { drum:["trommel"], shot:["schuss", "schuss2"], birds:["voegel", "voegel2"], tick:["tick"], tock:["tack"], auftakt:["start-mafia"] };
+const SFX_LEAD = { drum:2.4, birds:0.9, auftakt:2.9 }, SFX_VOL = { drum:0.9, shot:0.75, birds:0.7, tick:0.6, tock:0.6 }, sfxBufs = {};
 let sfxN = 0;
 function sfxLoad(){
   if (!audioCtx()) return;
@@ -1893,6 +1871,7 @@ function sfx(kind, at){
 }
 // Welche Geräusche zu einer Ansage gehören: lead = davor, hit = vor dem Satz mit der Marke (Stufe 1 = <reveal>, 2 = <reveal2>)
 function narrFxOf(S){
+  if (S.phase === "roles") return S.round === 0 ? { lead:"auftakt" } : {};   // Startmotiv nur zu Beginn der Partie
   const ann = S.phase === "over" ? S.ann : S.phase === "verdict" ? "verdict" : S.phase === "morning" ? "news" : S.phase === "hunt" && S.hunt && S.hunt.step === "shot" ? "hunt" : null;
   return ann === "verdict" && S.verdict ? { lead:"drum" } : ann === "news" && S.news ? { lead:"birds", hit:{ 2:"shot" } } : ann === "hunt" && S.hunt && S.hunt.target ? { hit:{ 1:"shot" } } : {};
 }
