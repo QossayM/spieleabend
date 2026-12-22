@@ -38,22 +38,22 @@ Pro Paket ein eigener Thread. Startsatz: „Mach Visuell-Paket N aus visuell/PLA
 
 ## Staffel 2 – Momente
 
-### 5 Warten gestalten (Handy)
+### 5 Warten gestalten (Handy) ✓ (22.12., eingebaut)
 - Statt „Warte…“: eigener Avatar mit passender Pose, eigener Punktestand und Platz, Reaktionsknöpfe (wo erlaubt), wer noch fehlt (ohne bei Spion/Mafia etwas zu verraten).
 
-### 6 Geheime Karte (Handy)
+### 6 Geheime Karte (Handy) ✓ (22.12., eingebaut)
 - Rolle, Begriff, Spionort: eigene Kartenoptik (Papier, verdeckt), Aufdecken durch Halten, beim Loslassen wieder zu. Mafia, Spion, Wer bin ich, Erklären/Pantomime/Zeichnen, Bluff (eigene Lüge).
 
-### 7 Übergänge
+### 7 Übergänge ✓ (22.12., „Rundenlicht“)
 - Kurze gemeinsame Blende bei Phasenwechsel (Spielsymbol, Rundenzahl), auf TV und Handy zur gleichen Zeit. Kein harter Sprung mehr zwischen Phasen.
 
 ### 8 Der Auflösungs-Moment
 - Kurz Stille und Spannung, dann Enthüllung, dann springen die Punkte. Zusammen mit Sound-Paket 15 („Stille vor Auflösungen“, `klang/PLAN.md`) planen, damit Bild und Ton auf denselben Zeitpunkt fallen.
 
-### 9 Avatare reagieren
+### 9 Avatare reagieren ✓ (22.12., A „Sternenbühne“)
 - Posen (`data-pose`: lob, traurig, staunen, lupe, psst, schlaf) hängen an Ereignissen: Sieger jubelt, Verlierer schmollt, wer überlegt, hat die Lupe, wer offline ist, schläft. Auf TV und Handy gleich. Nie bei Spion/Mafia-Geheimnissen.
 
-### 10 Einstieg
+### 10 Einstieg ✓ (22.12., B „Auf einen Blick“)
 - Regeln pro Spiel in ~15 s als Animation am TV vor der ersten Runde (überspringbar), auf Wunsch eine Proberunde ohne Punkte. Am Handy nur ein Satz.
 
 ## Staffel 3 – Spiel für Spiel übertragen

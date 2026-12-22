@@ -37,6 +37,11 @@ const lobby = (...ids) => ({ game:null, code:"A", teams:[{ members:ids.map(id =>
 check(namen(lobby("a"), lobby("a", "b")) === "dazu2" && namen(lobby("a", "b"), lobby("a")) === "" && namen(lobby("a"), lobby("a")) === "" && namen(null, lobby("a")) === "", "Lobby: nur Beitritte klingen");
 check(namen(lobby("a"), sch("guess", [null])) === "start" && namen(lobby("a"), { game:"mafia", code:"A", phase:"roles" }) === "start" && namen(sch("end", []), lobby("a")) === "", "Spielstart klingt");
 const spiele = ["sch", "leo", "act", "slf", "bluff", "who", "spy", "stn", "wb", "mafia"];
+check(spiele.every(game => {
+  const tafel = { game, code:"A", phase:"einstieg" }, ende = { ...tafel, phase:"probeEnde" };
+  const spiel = { ...tafel, phase:game === "mafia" ? "roles" : "guess" };
+  return namen(lobby("a"), tafel) === "start" && !namen(tafel, tafel) && !namen(tafel, spiel) && !namen(spiel, ende) && !namen(ende, spiel);
+}), "Startmotiv nur zur Tafel, auch bei einer Probe");
 check(spiele.every(g => klangEigene(g)[0] === "start-" + g && klangEigene(g).every(n => fs.existsSync(path.join(__dirname, "../public/sfx", n + ".mp3")))), "Jedes Spiel hat sein Startmotiv, alle Dateien da");
 check(!klangEigene("spy").concat(klangEigene("mafia")).some(n => /^ab/.test(n)) && !klangEigene(null).length, "Spion und Mafia: keine eigenen Abgabetöne");
 check(namen(sch("reveal", [1]), sch("guess", [null])) === "runde" && namen(spy("reveal"), spy("talk")) === "runde", "Neue Runde klingt");

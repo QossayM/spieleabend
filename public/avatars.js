@@ -51,7 +51,9 @@ const Figuren = (() => {
     }
     return p.concat(extras[extra]);
   }
-  function draw([h,c,s,e,m,glasses,beard,cheeks]){
+  function draw([h,c,s,e,m,glasses,beard,cheeks],pose){
+    const ausdruck={lob:[1,1],traurig:[4,0],staunen:[3,3],lupe:[0,0],psst:[0,3],schlaf:[4,3]}[pose];
+    if(ausdruck) [e,m]=ausdruck;
     const [cloth,shade,bg] = [
       ["#12b8a2","#086269","#ffdb83"],["#ffac29","#bb501f","#93e3df"],
       ["#4873eb","#282d83","#ffb5a4"],["#e74367","#942149","#a9e5ff"],["#aa79ef","#603499","#ffe198"]
@@ -63,7 +65,7 @@ const Figuren = (() => {
     const pair=shape=>shape+`<g transform="translate(100 0) scale(-1 1)">${shape}</g>`;
     const star=(x,y,r,f)=>`<g transform="translate(${x} ${y}) scale(${r/5})">${path("M0 -5 2 -2 5 -2 4 1 5 4 1 4 0 6 -2 4 -5 4 -4 1 -5 -2 -2 -2Z",f,"none")}</g>`;
     const sparkle=(x,y,r,f=white)=>`<g transform="translate(${x} ${y}) scale(${r/6})">${path("M0 -7 Q1 -1 6 0 Q1 1 0 7 Q-1 1 -6 0 Q-1 -1 0 -7",f,"none")}</g>`;
-    const tilt=[-4,5,-7,3,6][e];
+    const tilt=pose==="traurig"?10:pose==="schlaf"?16:pose==="psst"?0:[-4,5,-7,3,6][e];
     let art=dot(50,50,73,bg)+dot(50,59,46,"#ffffff55")
       +pair(path("M9 29 15 34 M16 20 20 27","none",shade,3))
       +dot(9,65,2.4,cloth)+dot(91,38,2.4,cloth);
@@ -91,14 +93,14 @@ const Figuren = (() => {
     ][cheeks]);
     const open=dot(38,54,7,ink)+dot(36,51,2.6,"white")+dot(41,56,1.3,white);
     const happy=path("M31 56 Q37 44 44 55","none",ink,3.8);
-    const brow=path("M32 43 Q36 39 41 42","none",ink,2.6);
+    const brow=pose==="traurig"?path("M30 46 Q40 46 43 40","none",ink,3.2):path("M32 43 Q36 39 41 42","none",ink,2.6);
     art+=e===2 ? brow+path("M58 44 Q63 44 68 41","none",ink,2.6) : pair(brow);
     art+='<g transform="translate(0 -1)">';
-    art+=[pair(open),pair(happy),open+path("M68 49 57 54 68 56","none",ink,3.6),
+    art+=pose==="traurig"?pair(path("M31 55 Q37 59 44 54","none",ink,3.4)):pose==="lupe"?open+path("M57 55 Q63 50 69 55","none",ink,3.8):[pair(open),pair(happy),open+path("M68 49 57 54 68 56","none",ink,3.6),
       pair(dot(38,54,glasses?6.8:8,white,ink)+dot(40,54,5.6,ink)+sparkle(39,53,3.6)),
       pair(path("M30 51 Q37 60 44 52 M33 54 31 56","none",ink,3))][e];
     art+='</g><g transform="translate(5 8) scale(.9 .9)">';
-    art+=[path("M41 65 Q50 77 59 65 M39 66 42 64 M58 64 61 66","none",ink,2.8),
+    art+=pose==="traurig"?path("M40 73 Q50 62 60 73","none",ink,4):pose==="schlaf"?dot(50,69,3.7,ink):pose==="lupe"?path("M45 70 56 68","none",ink,3):[path("M41 65 Q50 77 59 65 M39 66 42 64 M58 64 61 66","none",ink,2.8),
       path("M38 64 Q50 65 62 64 C60 82 40 82 38 64Z",ink)+path("M43 73 Q50 67 57 73 Q50 79 43 73","#ff7186","none"),
       path("M37 64 Q50 66 63 63 C60 79 40 79 37 64Z",white)+path("M49 66 V69","none",ink,1.5),
       dot(50,69,5.3,ink)+dot(51,71,2,"#ff7799"),
@@ -146,20 +148,45 @@ const Figuren = (() => {
           +path("M20 32 Q50 22 80 32","none",cloth,6)+star(69,29,6,gold);
     }
     art+="</g>"+sparkle(10,43,6)+sparkle(89,64,7)+sparkle(84,74,3.5);
-    return `<g stroke-linecap="round" stroke-linejoin="round">${art}</g>`;
+    let geste="";
+    const strich=(d,w=3)=>path(d,"none",ink,w);
+    if(pose==="lob"){
+      // Zwei Fäuste mit passenden Ärmeln und Goldborte
+      geste=pair(path("M23 95Q7 89 6 72L19 68Q22 78 35 81Z",cloth)+path("M6 77 19 73","none",gold,3.8)
+        +path("M5 72Q-3 63 2 58Q5 55 8 57Q13 53 16 59Q22 59 20 65L18 71Q14 75 5 72Z",skin)
+        +path("M20 61Q10 59 11 65L15 66","none",ink,1.9)+sparkle(4,34,8,gold)+sparkle(11,24,4,white));
+    }else if(pose==="traurig"){
+      geste=path("M75 64Q88 77 78 80Q67 80 75 64Z","#92ddff",ink,2)+dot(76,75,2,white);
+    }else if(pose==="lupe"){
+      geste=path("M27 67 10 86","none",ink,12)+path("M27 67 10 86","none",shade,7)
+        +dot(38,53,19,"#9cddff",ink,3)+dot(38,53,16,"#c0f1ff",gold,3)
+        +dot(38,53,10,ink)+dot(34,49,4,white)+dot(42,57,2,white)+path("M26 50Q28 43 34 42","none",white,3);
+    }else if(pose==="psst"){
+      geste=path("M50 96Q38 86 41 80Q42 77 46 77V65C46 59 54 59 54 65V76Q66 76 64 87L59 96Z",skin)
+        +strich("M54 76V81 M59 78V82",1.6)+path("M43 99V92L65 91 66 99Q55 104 43 99Z",cloth)
+        +path("M44 94 64 93","none",gold,2);
+    }else if(pose==="schlaf"){
+      const z=d=>path(d,"none",ink,9)+path(d,"none",white,4.6);
+      geste=z("M69 34H79L69 45H79 M81 10H97L81 27H97");
+    }else if(pose==="staunen"){
+      geste=pair(path("M6 48 0 42 M11 40 8 32","none",ink,7)+path("M6 48 0 42 M11 40 8 32","none",gold,3.5));
+    }
+    const gruppe = inhalt => `<g stroke-linecap="round" stroke-linejoin="round">${inhalt}</g>`;
+    return gruppe(art) + (geste ? gruppe(geste) : "");
   }
-  function get(id){
+  function get(id, pose){
     const p=decode(id);
     if(!p) return null;
     const name=names[id] || parts[0][p[0]+1]+" · "+parts[1][p[1]+1];
-    return {id,name,svg:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${name}">${draw(p)}</svg>`};
+    return {id,name,svg:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${name}">${draw(p,pose)}</svg>`};
   }
   return {parts,encode,decode,get,count:presets.length};
 })();
 if(typeof module !== "undefined") module.exports=Figuren;
 // Rundes Bild einer Figur als Element (ohne Nummer: Platzhalter mit Fragezeichen)
-function avatarEl(id, cls){
-  const a = Figuren.get(id), d = document.createElement("span"); d.className = "avatar" + (cls ? " " + cls : "");
+function avatarEl(id, cls, pose){
+  const a = Figuren.get(id, pose), d = document.createElement("span"); d.className = "avatar" + (cls ? " " + cls : "");
+  if (a && pose) d.dataset.pose = pose;
   d.innerHTML = a ? a.svg : '<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#4f1f56"/><text x="50" y="66" text-anchor="middle" font-size="46" font-weight="900" fill="#dcbfe0">?</text></svg>';
   return d;
 }
@@ -168,7 +195,74 @@ function avatarEl(id, cls){
 function avs(x, cls){
   if (typeof V === "undefined" || !V || !V.teams || !x) return [];
   const k = typeof x === "string" ? { name:x } : x;
-  for (const t of V.teams) for (const m of t.members) if (k.id ? m.id === k.id : m.name === k.name) return m.av == null ? [] : [avatarEl(m.av, cls || "mini")];
+  for (const t of V.teams) for (const m of t.members) if (k.id ? m.id === k.id : m.name === k.name) return m.av == null ? [] : [spielerAvatar(m, cls || "mini")];
   return [];
 }
 function withAv(node, x, cls){ node.prepend(...avs(x, cls)); return node; }
+
+// Ausschließlich öffentliche Zustände. Auch offline und am Spielende haben
+// Spion und Mafia immer dieselbe Pose für die ganze Gruppe.
+function avatarPose(v, m, seitFreigabe, dauer){
+  const { game, phase, ranking = [] } = v;
+  if (game === "spy") return ["reveal","end"].includes(phase) ? "" : "psst";
+  if (game === "mafia") return ["roles","night"].includes(phase) ? "psst" : "";
+  if (m.online === false && !m.bot) return "schlaf";
+  if (phase === "end"){
+    if (seitFreigabe < 0 || !isSolo(v) || !(ranking?.at(-1)?.rank > 1)) return "";
+    const rang = ranking.find(x => x.id === m.id)?.rank;
+    if (rang === 1) return "lob";
+    if (seitFreigabe < dauer && rang === ranking.at(-1).rank && rang !== ranking.at(-2)?.rank) return "traurig";
+  }
+  if (game === "sch"){
+    if (phase === "reveal") return "staunen";
+    if (phase === "guess" && v.guesses.find(x => x.id === m.id)?.submitted === false) return "lupe";
+  }
+  return "";
+}
+
+let avatarPosen = new Map(), avatarTimer, feierStart;
+function spielerAvatar(p, cls){
+  const bild = avatarEl(p.av, cls, avatarPosen.get(p.id));
+  bild.dataset.spieler = p.id;
+  return bild;
+}
+
+// Ein Stand für alle Kopien einer Person. Erst nach dem DOM-Abgleich bewegen,
+// damit neue Zeilen, private Ansichten und wiederholte Updates nichts neu starten.
+function avatarWechsel(v){
+  const vorher = avatarPosen, jetzt = Date.now() + clockOffset;
+  const stil = getComputedStyle(document.documentElement);
+  const gross = parseFloat(stil.getPropertyValue("--dur-big"));
+  clearTimeout(avatarTimer);
+  if (v.phase !== "end") feierStart = null;
+  else {
+    // Ohne Ton gibt es keinen Servertermin. Die erste Endansicht zählt dann als Freigabe.
+    feierStart = v.feierAt || feierStart || jetzt;
+    const rest = feierStart - jetzt;
+    if (rest > 0) avatarTimer = setTimeout(render, rest);
+    else if (rest + gross > 0 && !["spy","mafia"].includes(v.game) && isSolo(v))
+      avatarTimer = setTimeout(render, rest + gross);
+  }
+  avatarPosen = new Map();
+  const wechsel = new Set();
+  const geheim = v.game === "spy" || v.game === "mafia";
+  for (const t of v.teams || []) for (const m of t.members){
+    const pose = avatarPose(v, m, jetzt - feierStart, gross);
+    avatarPosen.set(m.id, pose);
+    // Wer später dazukommt, übernimmt die Gruppenpose ohne eigene Bewegung.
+    if (geheim && !vorher.has(m.id)) continue;
+    if ((vorher.get(m.id) || "") !== pose) wechsel.add(m.id);
+  }
+  return () => {
+    if (!wechsel.size || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const easing = stil.getPropertyValue("--ease-soft").trim();
+    const klein = parseFloat(stil.getPropertyValue("--dur-move"));
+    for (const bild of document.querySelectorAll(".avatar[data-spieler]:not(.rundenlicht *)")){
+      if (!wechsel.has(bild.dataset.spieler)) continue;
+      const feier = ["staunen","lob","traurig"].includes(bild.dataset.pose);
+      const von = feier ? { scale:stil.getPropertyValue("--start") }
+        : { translate:"0 " + stil.getPropertyValue("--weg"), opacity:0 };
+      bild.animate([von, {}], { duration:feier ? gross : klein, easing });
+    }
+  };
+}

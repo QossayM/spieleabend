@@ -14,7 +14,7 @@
   --sch:#65e6fa; --leo:#8db7ff; --act:#ff9ddd; --slf:#74d1ff; --blf:#d398ff;
   --who:#fbd0ef; --spy:#90becd; --stn:#ffbda2; --wb:#ff78d2; --maf:#a9a4ff;
   --dur-tap:100ms; --dur-move:300ms; --dur-big:800ms;
-  --ease-soft:cubic-bezier(.22,1,.36,1);
+  --ease-soft:cubic-bezier(.22,1,.36,1);--weg:8px;--start:.92;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -89,6 +89,9 @@ button:disabled{opacity:.4;cursor:default}
 .avatar.mini{width:1.5em;height:1.5em;margin:-.2em 0}
 .chip .avatar.mini{margin-left:-7px}
 .avatar.mini{vertical-align:middle}
+/* Nur das Porträt beschneiden. Die Geste darf über den Kreis ragen. */
+.avatar[data-pose],.avatar[data-pose] > svg{overflow:visible}
+.avatar[data-pose] > svg > g:first-child{clip-path:circle(50% at 50% 50%) view-box}
 
 /* Fanūs – die vier Posen teilen sich eine transparente Grafik. */
 .mit-fanus{display:flex;align-items:center;justify-content:center;gap:12px;max-width:100%;overflow-wrap:anywhere}
@@ -105,18 +108,18 @@ button:disabled{opacity:.4;cursor:default}
   content:"";display:block;flex:none;width:var(--fanus,64px);aspect-ratio:1;
   background:url("/img/fanus-reaktionen.png?v=2") var(--pose,0 0) / 300% 300% no-repeat;
 }
-[data-pose="psst"]{--pose:50% 0}
-[data-pose="lupe"]{--pose:100% 0}
-[data-pose="staunen"]{--pose:0 50%}
-[data-pose="lob"]{--pose:50% 50%}
-[data-pose="traurig"]{--pose:100% 50%}
-[data-pose="schlaf"]{--pose:0 100%}
-[data-pose="nervoes"]{--pose:50% 100%}
-[data-pose="lachen"]{--pose:100% 100%}
-[data-pose="winken"]{--pose:left top}
-[data-pose="start"]{--pose:right top}
-[data-pose="frage"]{--pose:left bottom}
-[data-pose="sieg"]{--pose:right bottom}
+:is(.fanus-figur,.mit-fanus)[data-pose="psst"]{--pose:50% 0}
+:is(.fanus-figur,.mit-fanus)[data-pose="lupe"]{--pose:100% 0}
+:is(.fanus-figur,.mit-fanus)[data-pose="staunen"]{--pose:0 50%}
+:is(.fanus-figur,.mit-fanus)[data-pose="lob"]{--pose:50% 50%}
+:is(.fanus-figur,.mit-fanus)[data-pose="traurig"]{--pose:100% 50%}
+:is(.fanus-figur,.mit-fanus)[data-pose="schlaf"]{--pose:0 100%}
+:is(.fanus-figur,.mit-fanus)[data-pose="nervoes"]{--pose:50% 100%}
+:is(.fanus-figur,.mit-fanus)[data-pose="lachen"]{--pose:100% 100%}
+:is(.fanus-figur,.mit-fanus)[data-pose="winken"]{--pose:left top}
+:is(.fanus-figur,.mit-fanus)[data-pose="start"]{--pose:right top}
+:is(.fanus-figur,.mit-fanus)[data-pose="frage"]{--pose:left bottom}
+:is(.fanus-figur,.mit-fanus)[data-pose="sieg"]{--pose:right bottom}
 .fanus-figur:is([data-pose="winken"],[data-pose="start"],[data-pose="frage"],[data-pose="sieg"])::before{
   background-image:url("/img/fanus.png?v=2");background-size:200% 200%;
 }
@@ -126,8 +129,8 @@ button:disabled{opacity:.4;cursor:default}
 .stage .fanus-figur:not([data-pose="frage"],[data-pose="winken"],[data-pose="start"],[data-pose="sieg"])::before{
   background-image:var(--bogen,url("/img/fanus-raten.png"));background-size:300% 100%;
 }
-.stage :is([data-pose="staunen"],[data-pose="lob"],[data-pose="traurig"]){--bogen:url("/img/fanus-ergebnis.png")}
-.stage :is([data-pose="schlaf"],[data-pose="nervoes"],[data-pose="lachen"]){--bogen:url("/img/fanus-spannung.png")}
+.stage .fanus-figur:is([data-pose="staunen"],[data-pose="lob"],[data-pose="traurig"]){--bogen:url("/img/fanus-ergebnis.png")}
+.stage .fanus-figur:is([data-pose="schlaf"],[data-pose="nervoes"],[data-pose="lachen"]){--bogen:url("/img/fanus-spannung.png")}
 
 /* Handy-Grundgerüst. Die normale Karte der anderen Spiele bleibt unverändert. */
 body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}
@@ -140,7 +143,7 @@ body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}
   --rand:color-mix(in srgb,var(--muted) 24%,transparent);
   --kante:color-mix(in srgb,var(--gold) 48%,var(--ink));
   --licht:color-mix(in srgb,var(--gold) 18%,var(--paper));
-  --hub:3px;--weg:8px;--start:.92;--r-rund:999px;
+  --hub:3px;--r-rund:999px;
   --abstand:max(5cqw,env(safe-area-inset-left),env(safe-area-inset-right));
   display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
   container-type:size;height:100dvh;overflow:hidden;isolation:isolate;
@@ -180,9 +183,58 @@ body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}
 .handy .bestaetigt p,.sch-antwort p{font:600 16px/1.4 var(--body);color:var(--muted)}
 @media(prefers-reduced-motion:reduce){.handy button:active:enabled{transform:none}}
 
+/* Geheime Karte */
+.handy.kartenseite{
+  --druck:color-mix(in srgb,var(--gold) 34%,var(--paper));
+  --praegung:color-mix(in srgb,var(--gold) 58%,var(--ink));
+  --papierkante:color-mix(in srgb,var(--paper) 76%,var(--ink));
+  --schatten:color-mix(in srgb,var(--ink) 70%,transparent);
+  --abstand:max(min(5cqw,20px),env(safe-area-inset-left),env(safe-area-inset-right));
+}
+.kartenseite .handy-mitte{background:radial-gradient(ellipse 75% 55% at 50% 49%,var(--himmel),transparent)}
+.kartenplatz{flex:1 0 auto;display:grid;place-items:center;padding:16px var(--abstand) 22px}
+.geheimkarte{
+  position:relative;width:min(78cqw,clamp(204px,49cqh - 108px,310px));aspect-ratio:5/7;
+  container-type:inline-size;border-radius:var(--r-panel);background:var(--paper);
+  box-shadow:0 2px var(--papierkante),0 5px var(--paper),0 7px var(--papierkante),0 12px 0 var(--ink),0 20px 36px var(--schatten);
+  touch-action:pan-y pinch-zoom;
+}
+.ruecken,.vorn{position:absolute;inset:2.6cqw;border-radius:var(--r-ctl);overflow:hidden}
+.ruecken{background:radial-gradient(ellipse at center,var(--bg-hi),var(--bg));color:var(--druck)}
+.ruecken .handy-symbol{width:100%;height:100%;stroke:none;fill:currentColor}
+.vorn{
+  display:grid;justify-items:center;padding:15cqw 4cqw;
+  border:2px solid var(--praegung);text-align:center;color:var(--ink);
+  outline:1px solid var(--praegung);outline-offset:-6px;
+  background:radial-gradient(ellipse at center,var(--paper) 60%,var(--licht));
+}
+.vorn:before,.vorn:after{content:"";position:absolute;inset:6cqw auto auto;width:22cqw;height:8cqw;
+  background:var(--praegung);clip-path:polygon(0 48%,36% 45%,46% 35%,50% 0,54% 35%,64% 45%,100% 48%,100% 52%,64% 55%,54% 65%,50% 100%,46% 65%,36% 55%,0 52%)}
+.vorn:after{inset:auto auto 6cqw}
+.kartentext{width:100%;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  display:flex;flex-direction:column;gap:4cqw;padding-inline:2cqw;overflow-wrap:anywhere;hyphens:auto;text-wrap:balance}
+.kartentext>*{flex:none}
+.kartentext>:first-child{margin-top:auto}
+.kartentext>:last-child{margin-bottom:auto}
+.kartentext .art{font:850 max(12px,4.7cqw)/1.2 var(--body);text-transform:uppercase;letter-spacing:.13em;color:var(--raise)}
+.kartentext strong{font:850 8.6cqw/1.26 var(--display);letter-spacing:-.03em}
+.kartentext strong.lang{font-size:7.1cqw}
+.kartentext strong.satz{font:850 7.8cqw/1.18 var(--body);letter-spacing:-.012em}
+.kartentext p{font:700 max(14px,5.4cqw)/1.32 var(--body)}
+.rollenkarte strong,.rollenkarte p:first-of-type{display:grid;align-items:center;min-height:2lh}
+.rollenkarte p:first-of-type{min-height:3lh}
+.kartenhilfe{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--muted);font-weight:650;padding:0 10px 4px;text-align:center}
+.handy button.kartenwechsel{min-height:44px;padding-inline:16px;align-self:center;background:var(--panel);
+  border:1px solid var(--line);font:800 16px var(--body);margin-bottom:10px}
+.kartenseite .haupttaste,.geheimkarte{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.kartenseite .haupttaste{touch-action:none}
+.handy .haupttaste[aria-expanded=true]{transform:translateY(var(--hub));box-shadow:inset 0 3px var(--licht),0 calc(5px - var(--hub)) var(--kante),0 calc(8px - var(--hub)) var(--ink)}
+@container (height < 745px){.kartenplatz{padding-block:10px 17px}.kartenhilfe{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.handy .haupttaste[aria-expanded=true]{transform:none}}
+
 /* Schätz-Duell */
 .sch-frage{background:linear-gradient(var(--nacht),var(--himmel) 53%)}
-.sch-info,.sch-zeit,.sch-vergleich,.sch-erfolg{display:flex;align-items:center;gap:6px}
+.sch-info,.sch-zeit{display:flex;align-items:center;gap:6px}
 .sch-info{justify-content:space-between;margin:19px var(--abstand) 12px;color:var(--muted);font:700 15px/1.3 var(--body)}
 .sch-zeit{flex:none;font:800 16px/1 var(--display);color:var(--licht)}
 .sch-zeit .clock.low{animation:none}
@@ -198,19 +250,10 @@ body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}
 .handy .sch-tasten .extra,.handy button.sch-aendern{background:var(--panel);border:1px solid var(--line);font:800 17px var(--body)}
 .handy .sch-tasten .halb{grid-column:span 1;font-size:23px}
 .handy button.sch-aendern{grid-column:auto;padding:0 18px;height:46px;margin:14px auto 0;font-size:16px}
-.sch-auswertung{text-align:center;animation:handy-wechsel var(--dur-move) var(--ease-soft)}
-.sch-auswertung .sch-wert{gap:12px}
-.sch-stand{margin-bottom:14px;text-align:center;background:var(--panel);padding:22px 18px;border-radius:var(--r-panel)}
-.sch-stand strong,.sch-erfolg{font:800 20px/1.3 var(--body)}
 .sch-schritte{display:flex;gap:clamp(2px,1cqw,6px);margin:15px 0}
 .sch-schritte span{height:8px;flex:1;border-radius:var(--r-rund);background:var(--line)}
 .sch-schritte .fertig{background:var(--muted)}
-.sch-erfolg{color:var(--gold)}
-.sch-vergleich{justify-content:space-between;flex-wrap:wrap;font-weight:700;color:var(--muted);font-size:17px}
-.sch-vergleich+.sch-vergleich{border-top:1px solid var(--rand);margin-top:14px;padding-top:14px}
-.sch-vergleich .wert{color:var(--fg);font-size:18px;margin-left:auto}
-.sch-loesung{animation:handy-loesung var(--dur-big) var(--ease-soft)}
-@keyframes handy-wechsel{from{opacity:0;transform:translateY(var(--weg))}}
+
 @keyframes handy-loesung{from{transform:scale(var(--start))}}
 @container (width < 365px){
   .handy .ich .name{display:none}.sch-info{font-size:13px}.sch-tasten{column-gap:6px}.sch-zeit{font-size:14px}
@@ -223,3 +266,103 @@ body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}
   .sch-bild{display:none}.sch-frage{padding-bottom:12px;background:var(--bg)}.sch-wert{padding:10px 0}
   .handy-kopf{padding-block:env(safe-area-inset-top) 0}.handy-fuss{padding-bottom:max(14px,env(safe-area-inset-bottom))}
 }
+
+/* Warten am Handy */
+.handy.warteseite{--flaeche:color-mix(in srgb,var(--panel) 76%,var(--bg));background:var(--bg)}
+.warteseite .handy-fuss,.dorfseite .handy-fuss{border-top:1px solid var(--rand)}
+.warte-frage{background:linear-gradient(var(--nacht),var(--bg));padding-bottom:10px}
+.warte-buehne{position:relative;display:grid;place-items:center;height:clamp(152px,26cqh,65cqw);background:radial-gradient(ellipse at 50% 108%,var(--muted),var(--line) 45%,var(--bg) 72%)}
+.warte-himmel,.warte-requisit{width:100%;height:100%;position:absolute;inset:0;overflow:visible}
+.warte-kopf{position:relative;width:min(36cqw,17cqh);min-width:94px;transform:rotate(-7deg);margin-top:3cqh}
+.warte-kopf .avatar{width:100%;height:auto;aspect-ratio:1;display:block;box-shadow:0 0 0 4px var(--licht),0 0 0 9px var(--rand),0 9px 18px var(--nacht)}
+.warte-schall .warte-kopf{transform:rotate(9deg)}
+.warte-schall .warte-buehne{height:clamp(150px,30cqh,72cqw)}
+.warte-ende .warte-buehne{height:clamp(145px,22cqh,60cqw)}
+.warte-ende .warte-buehne:not(:has(.avatar[data-pose])){animation:handy-loesung var(--dur-big) var(--ease-soft)}
+.warte-inhalt{flex:1 0 auto;display:flex;flex-direction:column;justify-content:space-evenly;gap:14px;padding:10px var(--abstand) 20px;background:linear-gradient(var(--bg),var(--nacht));text-align:center;overflow-wrap:anywhere}
+.warte-inhalt .btn,.warte-inhalt .big{min-height:48px}
+.handy .warte-stand p{margin-bottom:8px;color:var(--muted);font-weight:700}
+.warte-rang,.warte-rang span,.warte-leute,.warte-person{display:flex;align-items:center;justify-content:center;gap:7px}
+.warte-rang{font:800 clamp(14px,4.35cqw,22px)/1.35 var(--display);letter-spacing:-.025em;flex-wrap:wrap}
+.warte-rang .handy-symbol{color:var(--licht)}
+.warte-rang span+span{border-left:2px solid var(--line);padding-left:10px}
+.warte-zeile{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border-block:1px solid var(--rand);padding:16px 0;text-align:left}
+.warte-zeile>div{max-width:100%}
+.warte-zeile .wert{font-size:clamp(15px,var(--ziffern),6cqw);justify-content:start;margin-top:3px}
+.warte-zeile .wert small{font-size:.77em}
+.handy .warte-zeile .sch-aendern{margin:0;padding:0 14px;font-size:16px;background:var(--raise)}
+.warte-ende .warte-zeile{justify-content:space-around;text-align:center}
+.warte-ende .wert{justify-content:center;font-size:clamp(15px,var(--ziffern),5.2cqw)}
+.warte-offen{background:var(--flaeche);padding:18px;border-radius:var(--r-panel)}
+.warte-anzahl{display:flex;flex-wrap:wrap;gap:4px;align-items:baseline;justify-content:space-between;font:750 17px var(--body)}
+.warte-anzahl b{font:800 17px var(--display)}
+.warte-offen .sch-schritte{margin:11px 0 0}
+.warte-leute{gap:14px;margin-top:18px;font-size:18px}
+.warte-person{min-width:0}
+.warte-person b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.warte-person .avatar{width:34px;height:34px}
+.dorfseite .handy-mitte{background:radial-gradient(ellipse at 50% 45%,var(--panel),var(--nacht) 72%);text-align:center}
+.dorfseite .dorf{width:100%;aspect-ratio:1.3;margin:auto 0 5cqh}
+.dorfseite .handy-mitte .aufgabe{font:800 8cqw/1.3 var(--display)}
+.dorfseite .handy-mitte .wait{margin:12px var(--abstand) auto;padding-bottom:4cqh}
+.dorfseite .meldung{color:var(--muted);font-size:18px}
+.dorfseite .handy-fuss{display:grid;justify-items:center;gap:8px}
+.dorfseite .handy-kopf{min-height:calc(65px + env(safe-area-inset-top))}
+.dorfseite .handy-fuss .kartenwechsel{padding-inline:16px;min-height:44px;background:var(--panel);color:var(--fg);font-weight:800}
+.dorfseite .clock.low{animation:none}
+.warte-inhalt .wb-score{justify-content:center}
+.warte-inhalt .rank,.warte-inhalt .hintlist,.warte-inhalt .stnlist{text-align:left}
+.warte-inhalt .sch-aendern:only-of-type{margin-block:0}
+@container (height < 700px){
+  .warteseite .warte-buehne{height:135px}
+  .warte-inhalt{gap:10px;padding-bottom:12px}
+  .warte-offen{padding:12px}
+  .warte-zeile{padding-block:10px}
+}
+
+/* Rundenlicht liegt außerhalb der gezoomten Bühne. Kopf und Aktionen ruhen. */
+.rundenlicht{position:fixed;z-index:15;overflow:hidden;pointer-events:none;container-type:size}
+.rundenlicht *{pointer-events:none!important}
+.rundenlicht>.stage,.rundenlicht>.handy{height:100%;animation:licht-alt var(--dur-move) var(--ease-soft) both}
+.rundenlicht>.handy{grid-template-rows:1fr}
+.licht-motiv{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;
+  padding:0 6% 4cqh;font:800 min(8cqw,17cqh)/1.1 var(--display);letter-spacing:-.045em;color:var(--gold);
+  text-shadow:0 .045em var(--ink);animation:licht-motiv var(--dur-move) var(--ease-soft) both}
+.mobil .licht-motiv{font-size:min(11.5cqw,15cqh);background:url("/img/sternenbuehne.svg") center/220% 100% no-repeat,
+  radial-gradient(ellipse at 50% 40%,var(--bg-hi),var(--bg) 62%,var(--ink))}
+.licht-spiel{display:flex;flex-direction:column;align-items:center;gap:.45em;color:var(--spiel);
+  font:800 min(2.4cqw,5cqh) var(--body);margin-bottom:.6em;letter-spacing:0;text-shadow:none}
+.mobil .licht-spiel{font-size:min(5.5cqw,7cqh)}
+.licht-spiel .handy-symbol{width:3.3em;height:3.3em;filter:drop-shadow(0 0 .45em color-mix(in srgb,var(--spiel) 35%,transparent))}
+.licht-zier{width:52%;margin-top:.34em;display:flex;align-items:center;gap:6%;font-size:1em}
+.licht-zier::before,.licht-zier::after{content:"";flex:1;height:.022em;background:linear-gradient(to right,transparent,var(--gold))}
+.licht-zier svg{width:.23em;fill:var(--gold)}
+.licht-zier::after{transform:rotate(180deg)}
+.licht-an #stage,.licht-an #card:not(.handy),.licht-an #card>.handy-mitte{animation:licht-neu var(--dur-move) var(--ease-soft) both}
+@keyframes licht-alt{0%{opacity:1}30%,100%{opacity:0}}
+@keyframes licht-motiv{0%,100%{opacity:0}30%,60%{opacity:1}}
+@keyframes licht-neu{0%,60%{opacity:0;translate:0 8px}100%{opacity:1;translate:none}}
+@media(prefers-reduced-motion:reduce){
+  .rundenlicht{display:none}
+  .licht-an #stage,.licht-an #card:not(.handy),.licht-an #card>.handy-mitte{animation:none}
+}
+
+/* Einstieg und Proberunde */
+.einstiegsbild{color:var(--spiel)}
+.einstiegsbild svg{display:block;width:100%;height:auto}
+.handy.einstieg .handy-kopf{justify-content:space-between}
+.handy.einstieg .spiel{flex:0 1 auto;min-width:0;max-width:76%;overflow-wrap:anywhere}
+.handy.einstieg .ich{flex:none;max-width:30%}
+.handy.einstieg .handy-mitte{padding-top:6cqw;background:radial-gradient(ellipse at center,var(--bg-hi),transparent 63%)}
+.handy.einstieg .einstiegsbild{width:min(85cqw,66cqh);margin:auto;padding-bottom:10cqh}
+.handy.einstieg .handy-mitte > .handy-symbol{margin:auto;color:var(--ok);width:30cqw;height:30cqw}
+.handy.einstieg .handy-fuss{background:transparent}
+.probe{font:800 16px/1.3 var(--body);text-align:center;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:var(--r-panel);padding:.35em .65em}
+.handy-kopf:has(.probe){flex-wrap:wrap}
+.handy-kopf .probe{flex-basis:100%}
+.card > .probe{position:sticky;top:env(safe-area-inset-top);z-index:2;align-self:center}
+@media (prefers-reduced-motion:no-preference){
+  .regelblatt .regeln,.handy.einstieg .handy-mitte{animation:regelwechsel var(--dur-move) var(--ease-soft)}
+  .regelblatt .nr{transition:background-color var(--dur-move) var(--ease-soft),color var(--dur-move) var(--ease-soft)}
+}
+@keyframes regelwechsel{from{opacity:0;transform:translateY(var(--weg))}}

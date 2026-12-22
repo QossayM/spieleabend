@@ -189,7 +189,7 @@ function mountCanvas(slotId, B){
 }
 
 // Spiele, in denen jeder für sich spielt (Punkte pro Person statt pro Team)
-const isSolo = v => (v.game === "sch" && v.mode === "solo") || ["slf", "bluff", "who", "spy", "mafia"].includes(v.game);
+const isSolo = v => (v.game === "sch" && v.mode === "solo") || ["slf", "bluff", "who", "spy", "mafia", "stn"].includes(v.game);
 const WHO_CAT = { Person:"eine Person", Land:"ein Land", Stadt:"eine Stadt", Tier:"ein Tier", Ding:"ein Ding", Essen:"etwas zum Essen oder Trinken", Bauwerk:"ein Bauwerk", Figur:"eine erfundene Figur" };
 const LETTER = i => String.fromCharCode(65 + i);
 
@@ -338,8 +338,11 @@ function handySymbol(id){
 function handyKopf(spiel, ich, online){
   const kopf = el("header", "handy-kopf"), titel = el("h1", "spiel"), person = el("div", "ich");
   titel.append(handySymbol(spiel.id), spiel.name);
-  person.append(el("span", "name", ich.name), avatarEl(ich.av));
-  kopf.append(titel, el("span", "conn", online ? "" : "offline"), dranKnopf(), person);
+  kopf.append(titel);
+  if (ich){
+    person.append(el("span", "name", ich.name), spielerAvatar(ich));
+    kopf.append(el("span", "conn", online ? "" : "offline"), dranKnopf(), person);
+  }
   return kopf;
 }
 function handyRahmen(c, spiel, ich, online = true){
@@ -377,4 +380,64 @@ function handyBestaetigt(weiter, titel = "Abgegeben", zeichen = "haken"){
   meldung.append(handySymbol(zeichen), titel);
   info.append(meldung, el("p", null, weiter));
   return info;
+}
+
+// Vor dem DOM-Abgleich vergleichen, erst nach fitStage bzw. dem Handy-Aufbau messen.
+let lichtStand, lichtBlende;
+function rundenwechsel(v, tv){
+  const { game, phase, round } = v;
+  const vorher = lichtStand;
+  const nichts = () => {};
+  if (vorher && vorher.game === game && vorher.phase === phase && vorher.round === round) return nichts;
+  lichtStand = { game, phase, round };
+  if (lichtBlende){ lichtBlende(); return nichts; }
+  if (!vorher || !game || phase === "einstieg" || phase === "probeEnde" || (!tv && !v.you) || matchMedia("(prefers-reduced-motion: reduce)").matches) return nichts;
+
+  // Nur öffentliche Ansichten ausblenden. Keine Eingaben, Rollen oder verdeckten Karten kopieren.
+  let alt;
+  if (vorher.game === game && !["spy","mafia"].includes(game)){
+    const quelle = tv ? $("stage") : game === "sch" && vorher.phase === "reveal" && document.querySelector("#card.warteseite");
+    if (quelle && !quelle.querySelector("input,textarea,canvas")){
+      alt = quelle.cloneNode(true);
+      alt.removeAttribute("id");
+      alt.querySelectorAll("[id], [onclick]").forEach(e => { e.removeAttribute("id"); e.removeAttribute("onclick"); });
+      alt.querySelectorAll(".handy-kopf,.handy-fuss").forEach(e => e.remove());
+      alt.inert = true;
+    }
+  }
+  return () => {
+    const ziel = tv ? $("stage") : document.querySelector("#card .handy-mitte") || $("card");
+    const rect = ziel.getBoundingClientRect();
+    const oben = Math.max(0, rect.top), unten = Math.min(innerHeight, rect.bottom);
+    if (unten <= oben) return;
+    const rahmen = el("div", "rundenlicht" + (tv ? "" : " mobil"));
+    rahmen.setAttribute("aria-hidden", "true");
+    Object.assign(rahmen.style, { top:oben+"px", height:(unten-oben)+"px", left:rect.left+"px", width:rect.width+"px" });
+    if (alt) rahmen.append(alt);
+    const id = ({ bluff:"blf", mafia:"maf" })[game] || game;
+    const name = { sch:"Schätz-Duell", leo:"Leopardy", act:MODE_N[v.mode] || "Erklären / Pantomime / Zeichnen",
+      slf:"Stadt-Land-Fluss", blf:"Bluff", who:"Wer bin ich?", spy:"Spion", stn:"Stirnraten", wb:"Wortbombe", maf:"Mafia" };
+    rahmen.style.setProperty("--spiel", "var(--" + id + ")");
+    const motiv = el("div","licht-motiv"), titel = el("div","licht-spiel");
+    titel.append(handySymbol(id), name[id]);
+    const text = Number.isInteger(round) ? "Runde " + (round + (game === "wb" ? 0 : 1))
+      : ({ board:"Spielbrett", all:"Frage", result:"Auflösung", reveal:"Auflösung", end:"Ergebnis",
+           who:"Wer ist dran?", choose:"Auswahl", ready:"Bereit?", run:"Los!" })[phase] || "Weiter geht’s";
+    const zier = el("div","licht-zier");
+    zier.innerHTML = '<svg viewBox="0 0 32 32"><path d="M16 0Q18 14 32 16Q18 18 16 32Q14 18 0 16Q14 14 16 0"/></svg>';
+    motiv.append(titel, text, zier);
+    rahmen.append(motiv);
+    const ende = () => {
+      if (lichtBlende !== ende) return;
+      rahmen.remove();
+      document.body.classList.remove("licht-an");
+      lichtBlende = null;
+    };
+    lichtBlende = ende;
+    document.body.classList.add("licht-an");
+    document.body.append(rahmen);
+    const animation = motiv.getAnimations()[0];
+    if (animation) animation.finished.then(ende, ende);
+    else ende();
+  };
 }

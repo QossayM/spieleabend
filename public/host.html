@@ -495,6 +495,7 @@ i{border-radius:50%;font:900 25px/1 var(--disp);display:inline-grid;place-items:
 
 <script src="/qrcode.js"></script>
 <script src="/common.js"></script>
+<script src="/einstieg.js"></script>
 <script src="/avatars.js"></script>
 <script src="/klang.js"></script>
 <script src="/musik.js"></script>
@@ -637,6 +638,8 @@ $("menue").onclick = () => menue(!document.body.classList.contains("offen"));
 document.addEventListener("pointerdown", e => { if (!e.target.closest("#werkzeuge,#menue")) menue(false); });
 document.addEventListener("keydown", e => { if (e.key==="Escape" && document.body.classList.contains("offen")){ menue(false); e.stopImmediatePropagation(); } });
 function render(){
+  const posen = avatarWechsel(V);
+  const licht = rundenwechsel(V, true);
   klangSync();
   $("code").textContent = V.code;
   const inGame = !!V.game;
@@ -648,18 +651,19 @@ function render(){
   patchInto(live, st => {
     st.className = "stage";
     renderStage(st, inGame);
-    if (inGame || openGame) sternenbuehne(st, aktionen);
+    if ((inGame || openGame) && !regelTafel(V)) sternenbuehne(st, aktionen);
   });
   document.body.classList.toggle("show", !!(inGame || openGame));
   if (!document.body.classList.contains("show") || (pk !== lastPhase && V.phase === "end")) menue(false);
-  if (pk !== lastPhase){ lastPhase = pk; live.classList.remove("enter"); void live.offsetWidth; live.classList.add("enter"); clearTimeout(render.t); render.t = setTimeout(() => live.classList.remove("enter"), 700); }
+  lastPhase = pk;
   patchInto($("scores"), foot => {
     const liste = el("div","rang");
+    if (regelTafel(V)) return;
     if (inGame) renderScores(liste);
     else if (openGame) for (const p of lobbyPlayers()){
       const sc = el("div","sc");
       sc.title = p.name;
-      sc.append(avatarEl(p.av,"sc-av"),el("span","n",p.name));
+      sc.append(spielerAvatar(p,"sc-av"),el("span","n",p.name));
       liste.append(sc);
     }
     if (inGame ? V.game === "mafia" && V.phase === "roles" : openGame === "mafia") liste.classList.add("maf-liste");
@@ -668,6 +672,8 @@ function render(){
   });
   mountCanvas("board-wrap", board);
   fitStage();
+  posen();
+  licht();
   narrate();
   wbSync();
 }
@@ -688,7 +694,8 @@ function sternenbuehne(st, aktionen){
     if (info.textContent === name) info.remove();
     else titel.append(info);
   }
-  if (letzteRunde(V) && !(key === "act" && V.phase !== "run")) titel.append(el("span","letzte",key === "leo" ? "Letzte Frage" : key === "mafia" ? "Letzte Partie" : "Letzte Runde"));   // Erklären sagt es vor dem Zug schon groß
+  if (V.probe) titel.append(el("span","probe",PROBE_TEXT));
+  else if (letzteRunde(V) && !(key === "act" && V.phase !== "run")) titel.append(el("span","letzte",key === "leo" ? "Letzte Frage" : key === "mafia" ? "Letzte Partie" : "Letzte Runde"));   // Erklären sagt es vor dem Zug schon groß
   links.style.setProperty("--gc",GAME_MEDALS[key].color);
   links.append(gameMedal(key), titel);
   const uhr = inhalt.querySelector(":scope > .clock, .dh-clock .clock");
@@ -712,6 +719,13 @@ function sternenbuehne(st, aktionen){
 
 function fitStage(){
   const st = $("stage");
+  if (st.classList.contains("einstieg")){
+    // Die ganze Tafel auf das verfügbare Seitenverhältnis einpassen.
+    st.style.zoom = "";
+    const innen = st.firstElementChild;
+    innen.style.zoom = Math.min(innerWidth / 1600, innerHeight / 900);
+    return;
+  }
   if (st.querySelector(".v1")){
     st.style.zoom = "";
     st.querySelector(".v1").style.zoom = Math.min(innerWidth/1600,innerHeight/900);
@@ -751,11 +765,15 @@ function fitStage(){
 addEventListener("resize", () => V && fitStage());
 document.fonts && document.fonts.ready.then(() => V && fitStage());
 function renderTop(tb, inGame){
-  if (inGame && V.phase !== "end"){
-    if (!confirmEnd){ const b = el("button", "btn", "Spiel beenden"); b.onclick = () => { confirmEnd = true; render(); }; tb.appendChild(b); }
+  if (regelTafel(V)){
+    confirmEnd = false;
+    const b = el("button", "btn", "Zur Spielauswahl");
+    b.onclick = () => host("lobby"); tb.append(b);
+  } else if (inGame && V.phase !== "end"){
+    if (!confirmEnd){ const b = el("button", "btn", V.probe ? "Probe beenden" : "Spiel beenden"); b.onclick = () => { confirmEnd = true; render(); }; tb.appendChild(b); }
     else {
       const w = el("span", "confirm"); w.append(el("span", "muted", "Wirklich beenden?"));
-      const y = el("button", "btn", "Ja, Ergebnis zeigen"); y.onclick = () => { confirmEnd = false; host("finish"); };
+      const y = el("button", "btn", V.probe ? "Ja, Probe beenden" : "Ja, Ergebnis zeigen"); y.onclick = () => { confirmEnd = false; host("finish"); };
       const n = el("button", "btn", "Weiterspielen"); n.onclick = () => { confirmEnd = false; render(); };
       w.append(y, n); tb.appendChild(w);
       return;   // während der Rückfrage nur diese Knöpfe: die Kopfzeile bleibt so breit wie vorher und springt nicht
@@ -771,7 +789,7 @@ function renderTop(tb, inGame){
   if (V.game === "mafia"){
     const vb = el("button", "btn music", voiceOn ? (V.voice ? "Erzähler: KI-Stimme" : "Erzähler: Browser") : "Erzähler aus"); vb.setAttribute("aria-pressed", voiceOn);
     vb.title = "Erzählerstimme ein- oder ausschalten";
-    vb.onclick = () => { voiceOn = !voiceOn; store.set("spieleabend-voice", voiceOn); if (!voiceOn){ stopNarr(); narrShow(); if (V.narrKey) host("narrDone", { key:V.narrKey }); } else say(mafNarration()); render(); }; tb.appendChild(vb);
+    vb.onclick = () => { voiceOn = !voiceOn; store.set("spieleabend-voice", voiceOn); if (!voiceOn){ stopNarr(); narrShow(); if (V.narrKey) host("narrDone", { key:V.narrKey }); } else if (!regelTafel(V)) say(mafNarration()); render(); }; tb.appendChild(vb);
   }
   const lb = el("button", "btn", "Lautstärke"); lb.onclick = lautDialog; tb.appendChild(lb);
   const fs = el("button", "btn", "Vollbild"); fs.onclick = () => document.documentElement.requestFullscreen?.().catch(() => {}); tb.appendChild(fs);
@@ -779,6 +797,7 @@ function renderTop(tb, inGame){
 function renderStage(st, inGame){
   if (inGame){ lobbySettings=false; newRoomNote = ""; openGame = null; }
   if (!inGame) renderLobby(st);
+  else if (regelTafel(V)) renderEinstieg(st);
   else if (V.phase === "end") renderEnd(st);
   else if (V.game === "sch") renderSch(st);
   else if (V.game === "leo") renderLeo(st);
@@ -796,6 +815,7 @@ function renderStage(st, inGame){
 function spielstatus(p){
   const {game,phase} = V;
   if (game === "who"){
+    if (p.solved && V.probe) return "Erraten";
     if (p.solved) return "+" + p.pts + (phase === "hints" ? " Punkte" : " beim " + p.at + ". Hinweis");
     if (phase !== "hints") return p.guesses.length ? "Nicht erraten" : "Kein Tipp";
     return !p.online ? "Offline" : p.locked ? "Daneben" : "Überlegt …";
@@ -824,7 +844,7 @@ function renderScores(s){
     }
     return;
   }
-  if (isSolo(V) || V.game === "stn"){
+  if (isSolo(V)){
     const spieler = V.game === "sch" ? V.guesses : V.prog;
     const list = spieler.map(p => ({...p, score:(V.scores[p.id] || 0) + (V.game === "slf" ? V.roundPts?.[p.id] || 0 : 0)}));
     const vor = p => zaehlung ? zaehlung.von[p.id] || 0 : p.score;   // umsortiert wird erst, wenn fertig gezählt ist
@@ -832,8 +852,9 @@ function renderScores(s){
     for (const p of list){
       const sc = el("div","sc"), name = el("span","n",p.name), status = spielstatus(p);
       if (status) name.append(el("small",p.solved || status.startsWith("✓") ? "treffer" : "",status));
-      sc.title = [p.name,status,p.score + " Punkte"].filter(Boolean).join(" · ");
-      sc.append(...avs(p,"sc-av"),name,punkteFeld(p.id,p.score));
+      sc.title = [p.name,status,!V.probe && p.score + " Punkte"].filter(Boolean).join(" · ");
+      sc.append(...avs(p,"sc-av"),name);
+      if (!V.probe) sc.append(punkteFeld(p.id,p.score));
       s.append(sc);
     }
     return;
@@ -841,7 +862,9 @@ function renderScores(s){
   V.teams.forEach((t, i) => {
     if (!t.members.length) return;
     const d = el("div", "sc" + (["leo","act","wb"].includes(V.game) && V.turn === i ? " turn" : "")); d.style.setProperty("--c", TC(i));
-    d.append(el("span", "n", t.name), punkteFeld(i, V.teamScores[i]));
+    d.append(el("span", "n", t.name));
+    if (V.probe){ s.append(d); return; }
+    d.append(punkteFeld(i, V.teamScores[i]));
     const pm = el("div", "pm"); const step = V.game === "leo" ? 100 : 1;
     [["+", step], ["−", -step]].forEach(([l, dv]) => { const b = el("button", null, l + Math.abs(dv)); b.title = "Punkte korrigieren"; b.onclick = () => host("score", { team:i, delta:dv }); pm.appendChild(b); });
     d.appendChild(pm); s.appendChild(d);
@@ -903,7 +926,6 @@ function lobbyGames(){
   const note = (box, text) => box.appendChild(el("p", "gt-note", text));
   add("sch", { title:"Schätz-Duell", tag:"Alle schätzen gleichzeitig, wer am nächsten dran ist, punktet.", color:"var(--gold)", need:"ab 1 Person",
     summary:[opts.sch.mode === "team" ? "Teams" : "Jeder für sich", opts.sch.rounds + " Fragen", opts.sch.time ? opts.sch.time + " s" : "ohne Zeit"].join(" · "),
-    start:() => host("start", { game:"sch", opts:opts.sch }),
     settings:box => {
       box.append(opt("Wertung", seg(["solo","team"], opts.sch.mode, m => m === "team" ? "Für das Team" : "Jeder für sich", m => opts.sch.mode = m)),
                  opt("Fragen", seg([5,10,15,20], opts.sch.rounds, n => n, n => opts.sch.rounds = n)),
@@ -917,7 +939,6 @@ function lobbyGames(){
 
   add("leo", { title:"Leopardy", tag:"Teams wählen reihum ein Feld, bei Fehlern wird geklaut. 6 Themen pro Spiel, frei wählbar.", color:"var(--t2)", need:"2+ Teams",
     summary:["Eintippen", opts.leo.board === "kurz" ? "24 Felder" : "48 Felder", opts.leo.cats.length ? opts.leo.cats.length + " Themen gewählt" : "Themen zufällig"].join(" · "),
-    start:() => host("start", { game:"leo", opts:opts.leo }),
     settings:box => {
       box.append(opt("Brett", seg(["kurz","voll"], opts.leo.board, x => x === "kurz" ? "Kurz, 24 Felder" : "Voll, 48 Felder", x => opts.leo.board = x)));
       const lc = el("div", "seg"), rnd = !opts.leo.cats.length;
@@ -931,7 +952,6 @@ function lobbyGames(){
 
   add("act", { title:"Erklären, Pantomime & Zeichnen", tag:"Einer erklärt, spielt vor oder zeichnet, das eigene Team rät.", color:"var(--draw)", need:"2+ Teams",
     summary:[opts.act.modes.map(m => MODE_N[m]).join(", "), opts.act.time + " s", "Ziel " + opts.act.goal].join(" · "),
-    start:() => host("start", { game:"act", opts:opts.act }),
     settings:box => {
       const ms = el("div", "seg");
       ["say","mime","draw"].forEach(m => { const on = opts.act.modes.includes(m); const bt = el("button", null, MODE_N[m]); bt.setAttribute("aria-pressed", on);
@@ -947,7 +967,6 @@ function lobbyGames(){
 
   add("wb", { title:"Wortbombe", tag:"Ein Thema, eine tickende Bombe: Wort laut rufen, am Handy weitergeben. Wer sie beim Knall hat, schenkt den anderen den Punkt.", color:"#ff8a5c", need:"2+ Teams",
     summary:[{ themen:"Themen", teile:"Silben", mix:"Themen & Silben" }[opts.wb.art], { kurz:"kurze", normal:"normale", lang:"lange" }[opts.wb.fuse] + " Zündschnur", "Ziel " + opts.wb.goal].join(" · "),
-    start:() => host("start", { game:"wb", opts:opts.wb }),
     settings:box => {
       box.append(opt("Aufgaben", seg(["mix","themen","teile"], opts.wb.art, x => ({ themen:"Nur Themen", teile:"Nur Silben", mix:"Gemischt" })[x], x => opts.wb.art = x)),
                  opt("Zündschnur", seg(["kurz","normal","lang"], opts.wb.fuse, x => ({ kurz:"Kurz", normal:"Normal", lang:"Lang" })[x], x => opts.wb.fuse = x)),
@@ -957,14 +976,12 @@ function lobbyGames(){
 
   add("slf", { title:"Stadt-Land-Fluss-Blitz", tag:"Ein Buchstabe, 5 Kategorien, die KI prüft jede Antwort.", color:"var(--ok)", need:"ab 1 Person",
     summary:[opts.slf.rounds + " Runden", "jeder gegen jeden"].join(" · "),
-    start:() => host("start", { game:"slf", opts:opts.slf }),
     settings:box => {
       box.append(opt("Runden", seg([3,5,8], opts.slf.rounds, n => n + " Runden", n => opts.slf.rounds = n)));
       note(box, "Wer als Erstes alle 5 Kategorien richtig hat, stoppt die Runde für alle. Wertung: einzige gültige Antwort 20, eigene 10, doppelte 5.");
     } });
   add("bluff", { title:"Bluff-Runde", tag:"Alle erfinden eine falsche Antwort, dann wird getippt: Welche ist die echte?", color:"var(--t0)", need:"ab 2 Personen",
     summary:[opts.bluff.rounds + " Fragen", "jeder gegen jeden"].join(" · "),
-    start:() => host("start", { game:"bluff", opts:opts.bluff }),
     settings:box => {
       box.append(opt("Fragen", seg([5,8,10], opts.bluff.rounds, n => n + " Fragen", n => opts.bluff.rounds = n)));
       note(box, "Erst schreibt jeder eine glaubwürdige falsche Antwort, dann tippen alle auf die echte. Echte gefunden: 2 Punkte. Für jeden, der auf deine Lüge hereinfällt: 1 Punkt. Macht mit 3 oder mehr Leuten am meisten Spaß.");
@@ -972,7 +989,6 @@ function lobbyGames(){
 
   add("who", { title:"Wer bin ich?", tag:"Hinweis für Hinweis: Wer zuerst errät, wer oder was gemeint ist, holt die meisten Punkte.", color:"var(--t3)", need:"ab 1 Person",
     summary:[opts.who.rounds + " Rätsel", opts.who.tempo ? opts.who.tempo + " s pro Hinweis" : "Hinweise per Klick"].join(" · "),
-    start:() => host("start", { game:"who", opts:opts.who }),
     settings:box => {
       box.append(opt("Anzahl der Rätsel", seg([5,8,10], opts.who.rounds, n => n + " Rätsel", n => opts.who.rounds = n)),
                  opt("Tempo der Hinweise", seg([12,20,0], opts.who.tempo, n => n === 12 ? "Schnell, 12 s" : n === 20 ? "Normal, 20 s" : "Per Klick", n => opts.who.tempo = n)));
@@ -987,14 +1003,12 @@ function lobbyGames(){
     } });
   add("stn", { title:"Stirnraten", tag:"Jeder denkt sich für jemand anderen eine Person aus. Alle sehen sie, nur man selbst nicht. Fragen, bis man's hat!", color:"#ffb36b", need:"ab 2 Personen",
     summary:[opts.stn.tempo ? opts.stn.tempo + " s pro Zug" : "ohne Zeitlimit"].join(" · "),
-    start:() => host("start", { game:"stn", opts:opts.stn }),
     settings:box => {
       box.append(opt("Zeit pro Zug", seg([0,60,90], opts.stn.tempo, n => n ? n + " s" : "Ohne Limit", n => opts.stn.tempo = n)));
       note(box, "Jeder bekommt am Handy einen Mitspieler zugelost und denkt sich für ihn eine Person aus (oder nimmt einen Vorschlag). Am Handy sieht man dann alle Personen, nur die eigene nicht. Reihum stellt man laut Ja/Nein-Fragen, bei einem „Nein“ ist die nächste Person dran. Wer dran ist, darf am Handy raten; Tippfehler sind egal, und die anderen können einen Tipp auch als richtig werten. Wer zuerst errät, bekommt so viele Punkte wie Leute mitspielen, dann je einen weniger.");
     } });
   add("spy", { title:"Der Spion", tag:"Alle kennen den geheimen Ort, nur einer nicht. Findet den Spion, bevor er den Ort errät!", color:"var(--bad)", need:"ab 3 Personen",
     summary:[opts.spy.rounds + " Runden", opts.spy.time / 60 + " Min. Fragezeit"].join(" · "),
-    start:() => host("start", { game:"spy", opts:opts.spy }),
     settings:box => {
       box.append(opt("Runden", seg([3,5,8], opts.spy.rounds, n => n + " Runden", n => opts.spy.rounds = n)),
                  opt("Fragezeit", seg([180,300,420], opts.spy.time, n => n / 60 + " Min.", n => opts.spy.time = n)));
@@ -1003,7 +1017,6 @@ function lobbyGames(){
   add("mafia", { title:"Mafia", tag:"Geheime Rollen: Die Mafia schlägt nachts zu, tagsüber sucht die Stadt die Täter.", color:"var(--mime)", need:"ab 4 Personen",
     locked:narratorReady() ? null : narratorSetup(),
     summary:[opts.mafia.night === "eyes" ? "Augen zu mit Erzähler" : "Alles am Handy", opts.mafia.extra.length > 5 ? "mit " + opts.mafia.extra.length + " Sonderrollen" : opts.mafia.extra.length ? "mit " + opts.mafia.extra.map(k => MAF_EXTRA[k]).join(", ") : "ohne Sonderrollen", opts.mafia.rounds + (opts.mafia.rounds === 1 ? " Partie" : " Partien"), opts.mafia.time / 60 + " Min. Diskussion"].join(" · "),
-    start:() => host("start", { game:"mafia", opts:opts.mafia }),
     settings:box => {
       box.append(opt("Nacht", seg(["eyes","phone"], opts.mafia.night, m => m === "eyes" ? "Augen zu (Erzähler)" : "Alles am Handy", m => opts.mafia.night = m)),
                  opt("Partien", seg([1,3,5], opts.mafia.rounds, n => n + (n === 1 ? " Partie" : " Partien"), n => opts.mafia.rounds = n)),
@@ -1166,7 +1179,7 @@ const arc=`<svg class="arc" viewBox="0 0 150 66" fill="none" stroke="#ffdf84" st
         const pv = el("div", "pav" + (m.bot ? " bot" : m.online ? "" : " off") + (fresh ? " new" : ""));
         if(winner?.id===m.id) pv.classList.add("winner");
         pv.title=m.name+(m.bot?" · Bot":m.online?"":" · offline");
-        pv.append(avatarEl(m.av), el("span", "nm", m.name));
+        pv.append(spielerAvatar(m), el("span", "nm", m.name));
         const x = el("button", "x", "×"); x.title = m.name + " entfernen"; x.setAttribute("aria-label", m.name + " entfernen"); x.onclick = () => host("kick", { id:m.id }); pv.appendChild(x);
         avs.appendChild(pv);
       });
@@ -1186,7 +1199,7 @@ const arc=`<svg class="arc" viewBox="0 0 150 66" fill="none" stroke="#ffdf84" st
     t.members.forEach(m=>{
       const person=el("div","person"+(m.online || m.bot?"":" offline"));
       person.title=m.name;
-      person.append(avatarEl(m.av),el("span","name",m.name));
+      person.append(spielerAvatar(m),el("span","name",m.name));
       roster.appendChild(person);
     });
     if (!count) roster.appendChild(el("div","waiting","+ Platz frei"));
@@ -1207,7 +1220,7 @@ const arc=`<svg class="arc" viewBox="0 0 150 66" fill="none" stroke="#ffdf84" st
     b.append(medal,el("span","gameTitle",g.title));
     b.title=g.need+" · "+g.tag+(g.locked?" · Erzähler einrichten":"");
     b.setAttribute("aria-label",g.title+" · "+b.title);
-    b.onclick = () => { openGame = g.key; render(); window.scrollTo(0, 0); };
+    b.onclick = () => { openGame = g.key; klangLaden(g.key); render(); window.scrollTo(0, 0); };
     shelf.appendChild(b);
   });
   L.appendChild(shelf);
@@ -1226,35 +1239,51 @@ function showGameRules(title,text){
 
 // Erst nach dem Countdown starten, damit die volle Spielzeit erhalten bleibt.
 function vorstart(g){
-  if (document.querySelector(".vorstart") || V.game) return;
-  if (!gamePlayable(g.key)) return g.start(); // Server meldet die fehlenden Personen.
-  const dialog = el("dialog","vorstart"), kopf = el("div","rundenkopf"), text = el("div","tafel");
-  const zahl = el("strong",null,"3"), abbrechen = el("button","btn","Abbrechen");
-  dialog.setAttribute("aria-label",g.title+" startet in drei Sekunden");
-  text.append(el("p","eyebrow",g.title), el("h2",null,"Los geht’s in"), zahl);
-  kopf.append(fanusFigur("start"));
-  dialog.append(kopf,text,abbrechen);
-  document.body.appendChild(dialog);
-  dialog.showModal();
-  const ende = performance.now() + 3000;
-  let zuletzt = 0; klangLaden(g.key); if (g.key === "mafia" && voiceOn) sfxLoad();
-  function schliessen(){
-    clearInterval(timer);
-    dialog.close();
-    dialog.remove();
+  if (V.game) return;
+  klangLaden(g.key);
+  if (g.key === "mafia" && voiceOn) sfxLoad();
+  host("start", { game:g.key, opts:opts[g.key], einstieg:true, probe:$("probeWahl").checked,
+    statisch:matchMedia("(prefers-reduced-motion: reduce)").matches });
+}
+
+function renderEinstieg(st){
+  const spiel = EINSTIEG[V.game], ende = V.phase === "probeEnde", ruhig = !V.endAt;
+  if (V.game === "act" && board.n != null) board.reset(null);
+  st.classList.add("einstieg");
+  const innen = el("section","regelblatt"), kopf = el("header"), titel = el("h1");
+  innen.style.setProperty("--spiel","var(--"+spiel.id+")");
+  titel.append(handySymbol(spiel.id), spiel.name);
+  if (V.game === "act") titel.className = "lang";
+  kopf.append(titel);
+  const mitte = el("div","regeln"), fuss = el("footer");
+  const taste = el("button","weiter");
+  if (ende){
+    mitte.classList.add("fertig");
+    mitte.append(handySymbol("haken"), el("h2",null,"Probe beendet"));
+    taste.textContent = "Runde 1 starten";
+    taste.onclick = () => host("runde1");
+  } else {
+    const fort = el("div","fortschritt",ruhig ? "So geht’s" : "Schritt "+(V.schritt+1)+" von 3");
+    const balken = el("span","balken");
+    spiel.regeln.forEach((text,i) => {
+      const teil = el("div","schritt");
+      if (!ruhig && i === V.schritt) teil.classList.add("aktuell");
+      teil.append(einstiegsBild(V.game,i), el("span","nr",i+1), el("p",null,text));
+      mitte.append(teil);
+      balken.append(el("i",i <= V.schritt ? "an" : ""));
+    });
+    if (!ruhig) fort.append(balken);
+    kopf.append(fort);
+    const plan = el("div",null,"Danach");
+    plan.append(el("strong",null,V.probe ? "Proberunde ohne Punkte" : "Runde 1"));
+    fuss.append(plan);
+    taste.textContent = ruhig ? (V.probe ? "Proberunde starten" : "Runde 1 starten") : "Regeln überspringen";
+    taste.onclick = () => host("ueberspringen");
   }
-  const timer = setInterval(() => {
-    if (!dialog.open || V.game || openGame !== g.key || !gamePlayable(g.key)) return schliessen();
-    const rest = Math.ceil((ende - performance.now()) / 1000);
-    if (rest > 0){ zahl.textContent = rest; if (rest !== zuletzt){ zuletzt = rest; klang("puls" + Math.max(1, 4 - rest)); } }
-    else {
-      schliessen();
-      g.start();
-    }
-  }, 100);
-  abbrechen.onclick = schliessen;
-  dialog.onkeydown = e => { if (e.key === "Escape") e.stopPropagation(); };
-  dialog.oncancel = schliessen;
+  taste.append(handySymbol("pfeil"));
+  fuss.append(taste);
+  innen.append(kopf, mitte, fuss);
+  st.append(innen);
 }
 
 // Showbühne mit dem Abzeichen aus der Spielauswahl
@@ -1285,7 +1314,10 @@ function renderGamePage(st, g){
     rules.onclick=()=>showGameRules(g.title,text);
     go.appendChild(rules);
   }
-  go.appendChild(b);
+  const probe = el("label","probe-wahl"), wahl = el("input");
+  wahl.type = "checkbox"; wahl.id = "probeWahl";
+  probe.append(wahl, "Proberunde ohne Punkte");
+  go.append(probe, b);
   if (!gamePlayable(g.key)) side.appendChild(el("p", "muted", GAME_MIN[g.key] ? "Dafür braucht es mindestens " + GAME_MIN[g.key] + (GAME_MIN[g.key] === 1 ? " Person." : " Personen.") : "Dafür braucht es mindestens 2 Teams mit Leuten."));
   d.append(hero, side, go); st.appendChild(d);
 }
@@ -1376,7 +1408,7 @@ function renderLeo(st){
       c.ans.filter(x => x.team !== c.turn0).forEach(x => { const s = el("span", "chip" + (x.done ? " done" : ""), V.teams[x.team].name + (x.done ? " ✓ nach " + String(x.sec).replace(".", ",") + " s" : " überlegt …")); s.style.setProperty("--c", TC(x.team)); ch.appendChild(s); });
       st.appendChild(ch);
     }
-    st.appendChild(el("p", "muted", c.stage === "own" ? "Liegt " + tn(c.turn0) + " falsch, dürfen alle anderen Teams klauen. Falsch kostet nichts." : "Das erste richtige Team bekommt die " + c.value + " Punkte."));
+    st.appendChild(el("p", "muted", c.stage === "own" ? "Liegt " + tn(c.turn0) + " falsch, dürfen alle anderen Teams klauen. Falsch kostet nichts." : V.probe ? "Wer antwortet zuerst richtig?" : "Das erste richtige Team bekommt die " + c.value + " Punkte."));
     const ct = el("div", "ctrl");
     if (c.canSwap){ const s = el("button", "btn", "Andere Frage"); s.onclick = () => host("swap"); ct.appendChild(s); }
     const r = el("button", "btn", "Jetzt auflösen"); r.onclick = () => host("reveal"); ct.appendChild(r);
@@ -1405,7 +1437,7 @@ function renderLeo(st){
 function renderAct(st){
   const tn = V.teams[V.turn].name, mc = MODE_C[V.mode], mname = MODE_N[V.mode];
   st.style.setProperty("--mc", mc);
-  const ey = el("p", "eyebrow"); const b = el("b", null, tn); b.style.color = TC(V.turn); ey.append(b, " ist dran, Ziel " + V.goal + " Punkte"); st.appendChild(ey);
+  const ey = el("p", "eyebrow"); const b = el("b", null, tn); b.style.color = TC(V.turn); ey.append(b, V.probe ? " ist dran" : " ist dran, Ziel " + V.goal + " Punkte"); st.appendChild(ey);
   const drawing = V.mode === "draw" && V.phase === "run";
   if (!drawing) st.appendChild(el("p", "mode", mname));
   if (V.all && !drawing) st.appendChild(el("p", "verdict", "Alle Teams dürfen raten!"));
@@ -1522,7 +1554,7 @@ function renderWho(st){
   if (aktiv){
     const stern = el("div","punktestern");
     stern.append(el("strong",null,V.pts), V.pts === 1 ? "Punkt" : "Punkte");
-    st.append(stern);
+    if (!V.probe) st.append(stern);
     if (V.endAt) st.append(countdown(V.endAt), timebar(V.endAt, V.tempo));
     const ct = el("div", "ctrl");
     const rv = el("button", V.hint < 4 ? "btn" : "big", "Auflösen"); rv.onclick = () => host("reveal"); ct.append(rv);
@@ -1547,7 +1579,7 @@ function wbTopicEl(cls){
   p.append(a, el("b", null, b), c); return p;
 }
 function renderWb(st){
-  st.appendChild(el("p", "eyebrow", "Runde " + V.round + " · Ziel " + V.goal + " Punkte"));
+  if (!V.probe) st.appendChild(el("p", "eyebrow", "Runde " + V.round + " · Ziel " + V.goal + " Punkte"));
   st.appendChild(wbTopicEl("wb-topic" + (V.topic && V.topic.k !== "thema" ? " teil" : "")));
   const h = V.holder, tc = h && h.team != null ? TC(h.team) : "var(--gold)";
   if (V.phase === "boom"){
@@ -1566,7 +1598,7 @@ function renderWb(st){
   const row = el("div", "wb-row");
   const bomb = el("div", "wb-bomb" + (V.phase === "run" ? " live" : "")); bomb.id = "wb-bomb"; bomb.innerHTML = WB_SVG;
   const who = el("div", "wb-holder"); who.style.setProperty("--c", tc);
-  if (h){ const a = avatarEl(h.av); a.classList.add("wb-av"); who.append(a); }
+  if (h){ const a = spielerAvatar(h); a.classList.add("wb-av"); who.append(a); }
   const nm = el("p", "wb-name"); nm.append(el("b", null, h ? h.name : "…")); who.append(nm);
   who.append(el("p", "muted", V.phase === "ready" ? "fängt an" : h && h.team != null ? V.teams[h.team].name : ""));
   row.append(bomb, who); st.appendChild(row);
@@ -1596,7 +1628,7 @@ const WB_SVG = `<svg viewBox="0 0 120 120" aria-hidden="true">
 // Ticken am Fernseher: wird mit der Zeit schneller, nach festem Muster (verrät die echte Restzeit nicht)
 function wbSync(){
   const ph = V && V.game === "wb" ? V.phase : null;
-  if (ph === "boom" && wbLastPhase === "run") wbBang();
+  if ((ph === "boom" || V?.probeKnall) && wbLastPhase === "run") wbBang();
   wbLastPhase = ph;
   wbWach(!!ph && ph !== "end");
   if (ph === "run" && V.runAt){ if (!wbTickT) wbTick(); }
@@ -1633,8 +1665,8 @@ function renderStirn(st){
     V.prog.forEach(p => {
       const d = el("div", "stn-card" + (p.id === V.turn && V.phase === "play" ? " turn" : "") + (p.solved ? " solved" : ""));
       d.style.setProperty("--c", pc(p.id));
-      d.append(avatarEl(p.av), el("b", null, p.name), el("span", "id" + (p.ident ? "" : " q"), p.ident || "???"));
-      if (p.solved) d.append(el("small", null, p.rank + ". · +" + p.pts));
+      d.append(spielerAvatar(p), el("b", null, p.name), el("span", "id" + (p.ident ? "" : " q"), p.ident || "???"));
+      if (p.solved) d.append(el("small", null, V.probe ? "Erraten" : p.rank + ". · +" + p.pts));
       else if (rev) d.append(el("small", null, "nicht erraten"));
       if (rev && p.by) d.append(el("small", null, "von " + p.by));
       g.appendChild(d);
@@ -1884,7 +1916,7 @@ function sfx(kind, at){
 }
 // Welche Geräusche zu einer Ansage gehören: lead = davor, hit = vor dem Satz mit der Marke (Stufe 1 = <reveal>, 2 = <reveal2>)
 function narrFxOf(S){
-  if (S.phase === "roles") return S.round === 0 ? { lead:"auftakt" } : {};   // Startmotiv nur zu Beginn der Partie
+  if (S.phase === "roles") return S.round === 0 && !S.mitEinstieg ? { lead:"auftakt" } : {};   // Startmotiv nur zu Beginn der Partie
   const ann = S.phase === "over" ? S.ann : S.phase === "verdict" ? "verdict" : S.phase === "morning" ? "news" : S.phase === "hunt" && S.hunt && S.hunt.step === "shot" ? "hunt" : null;
   return ann === "verdict" && S.verdict ? { lead:"drum" } : ann === "news" && S.news ? { lead:"birds", hit:{ 2:"shot" } } : ann === "hunt" && S.hunt && S.hunt.target ? { hit:{ 1:"shot" } } : {};
 }
@@ -2362,7 +2394,7 @@ const bilOf = n => mafBilanz.p[bilKey(n)] || {};
 const zahlW = k => ["null", "einmal", "zweimal", "dreimal", "viermal", "fünfmal", "sechsmal", "siebenmal", "achtmal", "neunmal", "zehnmal"][k] || k + " Mal";
 const ordW = k => ["", "erste", "zweite", "dritte", "vierte", "fünfte", "sechste", "siebte", "achte", "neunte", "zehnte"][k] || k + ".";
 function mafDeathsTrack(){                           // Reihenfolge der Tode in der laufenden Partie mitschreiben
-  if (!V || V.game !== "mafia" || !V.prog) return;
+  if (!V || V.probe || V.game !== "mafia" || !V.prog) return;
   const key = V.code + "|" + V.round, dead = V.prog.filter(p => p.inGame && !p.alive).map(p => bilKey(p.name));
   if (mafTode.key !== key) mafTode = { key, order:[], unsure:dead.length > 1 };   // nach Neuladen mitten im Spiel: Reihenfolge unklar
   const neu = dead.filter(n => !mafTode.order.includes(n));
@@ -2606,7 +2638,7 @@ function narrate(){
   }
   if (V.voice && voiceOn && prefetched !== V.code){ prefetched = V.code; prefetchPlan(); prefetchReacts(); }
   if (V.game === "mafia" && voiceOn) sfxLoad();      // Geräusche schon mal laden (nur beim ersten Mal)
-  if (V.game !== "mafia" || V.phase === "end"){           // „Spiel beenden“ lässt game auf mafia, nur die Phase wird end
+  if (V.game !== "mafia" || regelTafel(V) || V.phase === "end"){           // „Spiel beenden“ lässt game auf mafia, nur die Phase wird end
     if (narrKey){ stopNarr(); mafEndeAus(); if (window.PocketTTS) PocketTTS.drop(); planSent = ""; }   // Mafia beendet: Erzähler sofort still
     narrKey = ""; musikVol(V.game === "wb" && V.phase === "run" ? 0.15 : 0.35); if (V.game == null) prefetchPlan(); return; }
   musikVol(V.phase === "verdict" || V.phase === "hunt" ? 0 : V.phase === "morning" ? 0.12 : V.phase === "vote" ? 0.17 : V.phase === "night" ? 0.22 : 0.25);   // beim Urteil ganz aus (Trommelwirbel)   // Musik leiser, damit man den Erzähler versteht
@@ -2618,7 +2650,7 @@ function narrate(){
     if (!first || V.phase === "roles"){ pickLog = []; const t = mafNarration(); pickCommit(pickLog); pickLog = null;
       say(t, narrFxOf(V)).then(ok => { if (ok){ mafSchluss(); done(); } }); }   // nach Neuladen mitten im Spiel nicht nachplappern
     else { narrShow(); done(); }
-    mafBilanzOut(); mafBilanzSave();               // erst nach dem Spruch zählen, der Spruch nutzt die alte Bilanz
+    if (!V.probe){ mafBilanzOut(); mafBilanzSave(); }               // erst nach dem Spruch zählen, der Spruch nutzt die alte Bilanz
   }
   prefetchPlan();                                // auch wenn sich nur die Vorschau ändert (z. B. neue Stimme bei der Abstimmung)
 }

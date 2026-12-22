@@ -22,7 +22,7 @@ const klangAufl = (a, b) => !!a && !!b && a.game === b.game && a.phase !== b.pha
 // Steht fest, dass danach Schluss ist? Dann gibt es Motiv, treibende Musik (musik.js) und den Hinweis am Fernseher.
 // Leopardy: das letzte Feld. Erklären: jemand ist am Ziel, die anderen ziehen nach. Wortbombe: egal, wer explodiert, ein Team gewinnt. Stirnraten hat keine Runden.
 function letzteRunde(v){
-  if (!v || !v.game || v.phase === "end") return false;
+  if (!v || !v.game || v.probe || v.phase === "einstieg" || v.phase === "probeEnde" || v.phase === "end") return false;
   if (v.game === "leo"){ const b = v.board; return !!b && b.cats.length * b.rows.length - Object.keys(b.used).length === (v.phase === "result" ? 0 : 1); }
   if (v.game === "act") return !!v.finale;
   if (v.game === "wb") return v.phase !== "boom" && v.teams.filter((t, i) => t.members.length && v.teamScores[i] >= v.goal - 1).length > 1;
@@ -95,7 +95,7 @@ function klangDiff(a, b){
     return !neu.length ? [] : neu.length === 1 && klangSig(b, neu[0]) ? [[klangSig(b, neu[0]), 0, 1, dazu]] : [[dazu, 0]];
   }
   if (b.phase !== "end" && (a.game !== b.game || a.phase === "end")) return [["start", 0]];
-  if (a.game !== b.game) return [];
+  if (a.game !== b.game || ["einstieg","probeEnde"].includes(a.phase) || b.phase === "probeEnde") return [];
   const g = b.game, neu = a.phase !== b.phase;
   if (b.phase === "end") return neu ? [["ENDE", 0]] : [];
   if (klangAufl(a, b)){
@@ -265,7 +265,7 @@ function reaktSpielen(a, b){
 function klangSpielen(a, b, z){
   for (let [n, at, vol, ersatz] of klangDiff(a, b)){
     if (ersatz && !klangBufs[n]) n = ersatz;
-    if (n === "start" && b.game === "mafia" && voiceOn) continue;   // spielt der Erzähler selbst vor seinem ersten Satz (narrFxOf)
+    if (n === "start" && b.game === "mafia" && voiceOn && b.phase !== "einstieg") continue;   // spielt der Erzähler selbst vor seinem ersten Satz (narrFxOf)
     if (n === "ENDE"){ ehrungAn(b.ranking); continue; }
     if (n === "gag"){ if ((z && z.vorn != null) || Date.now() - gagAt < 240000 || Math.random() < 0.4) continue; gagAt = Date.now(); n = "posaune"; }   // selten, sonst ist er nicht mehr lustig
     if (n === "falsch"){ if (Date.now() - falschAt < 1200) continue; falschAt = Date.now(); }

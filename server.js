@@ -58,9 +58,50 @@ const activeTeams = r => [...Array(r.teamCount).keys()].filter(t => membersOf(r,
 function setTimer(r, ms, fn){ clearTimeout(r.timer); r.timer = setTimeout(() => { r.timer = null; fn(); broadcast(r); }, ms); }
 function clearTimer(r){ clearTimeout(r.timer); r.timer = null; }
 
+/* ---------------- Regeltafel und Proberunde ---------------- */
+const SPIELSTART = { sch:schStart, leo:leoStart, act:actStart, slf:slfStart, bluff:blfStart,
+  who:whoStart, spy:spyStart, stn:stnStart, wb:wbStart, mafia:mafStart };
+const aufTafel = g => g?.phase === "einstieg" || g?.phase === "probeEnde";
+const SCHRITT_MS = 5000;
+function startFehler(r, spiel){
+  const n = r.players.length;
+  if (["slf","who"].includes(spiel) && !n) return "Dafür braucht es mindestens eine Person.";
+  if (spiel === "spy" && n < 3) return "Der Spion braucht mindestens 3 Personen, am besten 4 oder mehr.";
+  if (spiel === "stn" && n < 2) return "Stirnraten braucht mindestens 2 Personen, am besten 3 oder mehr.";
+  if (spiel === "mafia" && n < 4) return "Mafia braucht mindestens 4 Personen, am besten 6 oder mehr.";
+  if (spiel === "bluff" && n < 2) return "Die Bluff-Runde braucht mindestens 2 Personen, am besten 3 oder mehr.";
+  if (["leo","act","wb"].includes(spiel) && activeTeams(r).length < 2) return "Dafür braucht es mindestens 2 Teams mit Spielern.";
+}
+function einstieg(r, b){
+  clearTimer(r);
+  const g = r.g = { kind:b.game, phase:"einstieg", startOpts:b.opts || {}, probe:!!b.probe, schritt:0,
+    endAt:b.statisch ? null : Date.now() + 3 * SCHRITT_MS };
+  function weiter(){
+    if (r.g !== g) return;
+    if (++g.schritt === 3) spielBeginnen(r, g);
+    else setTimer(r, g.endAt - (2 - g.schritt) * SCHRITT_MS - Date.now(), weiter);
+  }
+  if (g.endAt) setTimer(r, SCHRITT_MS, weiter);
+}
+function spielBeginnen(r, g){
+  clearTimer(r);
+  if (startFehler(r, g.kind)){ r.g = null; return; }
+  // Startfunktionen ziehen neue Aufgaben und Rollen und setzen sämtliche Spielzähler zurück.
+  SPIELSTART[g.kind](r, g.startOpts);
+  r.g.mitEinstieg = true;
+  if (g.probe){ r.g.probe = true; r.g.startOpts = g.startOpts; }
+}
+function probeBeenden(r){
+  const { kind, startOpts, letter, order, topic } = r.g;
+  const ersteAufgabe = kind === "leo" && r.g.cur ? leoEntry(r) : order?.[0];
+  clearTimer(r);
+  // Keine Auflösung mit Wertung, kein Eintrag in lastResult. Alte Rückrufe verlieren ihr Spielobjekt.
+  r.g = { kind, phase:"probeEnde", startOpts, letter, ersteAufgabe, topic };
+}
+
 /* ---------------- Schätz-Duell ---------------- */
 function schStart(r, o){
-  const cats = (o.cats||[]).filter(c => SCH_CATS.includes(c));
+  const cats = (Array.isArray(o.cats) ? o.cats : []).filter(c => SCH_CATS.includes(c));
   const useCats = cats.length ? cats : SCH_CATS;
   const n = [5,10,15,20].includes(+o.rounds) ? +o.rounds : 10;
   const inCats = SCH.map((q,i) => i).filter(i => useCats.includes(SCH[i][3]));
@@ -76,6 +117,7 @@ function schRound(r){
 }
 function schReveal(r){
   const g = r.g; if (g.phase !== "guess") return;
+  if (g.probe) return probeBeenden(r);
   clearTimer(r);
   const qi = g.order[g.round], Q = SCH[qi], a = Q[1], year = Q[2] === "";
   const ids = Object.keys(g.guesses).filter(id => r.players.some(p => p.id === id));
@@ -116,7 +158,7 @@ function leoStart(r, o){
   const cats = shuffle([...want, ...rest]);
   cats.forEach((pi, ci) => rows.forEach(lv => {
     const list = LEO.pool[pi].lv[lv];
-    const [q] = drawFresh(r, list, e => "l|" + e[0], 1);
+    const [q] = drawFresh(r, list, e => "l|" + e[0], 1, !r.g?.probe);
     picks[ci+"-"+lv] = list.indexOf(q);
   }));
   r.g = { kind:"leo", rows, picks, cats, used:{}, turn:pickRand(activeTeams(r)), phase:"board", cur:null,
@@ -130,6 +172,7 @@ function leoPick(r, ci, lv){
   const g = r.g; const k = ci+"-"+lv;
   if (g.phase !== "board" || !g.rows.includes(lv) || !(ci >= 0 && ci < g.cats.length) || g.used[k] !== undefined) return;
   g.cur = { ci, lv, v:LEO_VALUES[lv], ok:null, winner:-1, turn0:g.turn };
+  if (g.probe) seenAdd(r, "l|" + leoEntry(r)[0]);
   leoAllOpen(r);
 }
 /* Reihum ohne Buzzer: Das Team am Zug wählt ein Feld und tippt als Erstes eine Antwort.
@@ -142,7 +185,7 @@ function leoAllOpen(r){
 }
 function leoSteal(r){
   const g = r.g, c = g.cur;
-  if (!activeTeams(r).some(t => t !== c.turn0)){ leoAllScore(r); leoResult(r); return; }
+  if (!activeTeams(r).some(t => t !== c.turn0)){ if (g.probe) return probeBeenden(r); leoAllScore(r); leoResult(r); return; }
   c.stage = "steal"; c.waitEnd = false; c.startAt = Date.now(); g.endAt = Date.now() + STEAL_MS;
   setTimer(r, STEAL_MS, () => leoAllEnd(r));
 }
@@ -177,6 +220,7 @@ function leoAllEnd(r, force){
   clearTimer(r);
   if (Object.values(c.ans).some(e => e.pend)){ c.waitEnd = true; c.force = c.force || !!force; g.endAt = null; return; }   // auf die KI warten (höchstens 7 s)
   if (!force && c.stage === "own" && !(c.ans[c.turn0] && c.ans[c.turn0].ok)){ leoSteal(r); return; }
+  if (g.probe) return probeBeenden(r);
   leoAllScore(r); leoResult(r);
 }
 // Punkte (neu) verteilen; vorher vergebene werden zurückgenommen, damit der Host Urteile umdrehen kann
@@ -256,13 +300,14 @@ function actClearDrawing(g){ g.drawN = (g.drawN || 0) + 1; g.strokes = []; g.dra
 // Ein Begriff erraten (team) oder übersprungen (null): Punkte gutschreiben, Stufe hoch, sofort der nächste Begriff
 function actMark(r, team){
   const g = r.g; if (g.phase !== "run") return;
-  const pts = team != null ? actPts(g) : 0;
+  const pts = team != null && !g.probe ? actPts(g) : 0;
   g.words.push({ w:g.word, team, pts, lv:g.level });
   if (team != null){ g.teamScores[team] += pts; g.level = Math.min(5, g.level + 1); }
   actNewWord(r, g.word);
 }
 function actEnd(r){
   const g = r.g; if (g.phase !== "run") return;
+  if (g.probe) return probeBeenden(r);
   clearTimer(r);
   g.words.push({ w:g.word, team:null, pts:0, lv:g.level, open:true });
   g.phase = "result"; g.endAt = null;
@@ -401,10 +446,17 @@ function flushSeen(r){
   r.seenOut = { add:[], del:[] };
 }
 // n Einträge ziehen, bevorzugt noch nicht gesehene; ist die Liste durch, fängt sie von vorne an
-function drawFresh(r, list, keyOf, n){
+function drawFresh(r, list, keyOf, n, merken = true){
+  // In der Probe nur die tatsächlich gespielte Frage aus dem Vorrat nehmen.
+  if (r.g?.phase === "einstieg" && r.g.probe && r.g.kind !== "leo") n = Math.min(n, 1);
   let fresh = list.filter(x => !seenHas(r, keyOf(x)));
   if (fresh.length < n){ list.forEach(x => seenDel(r, keyOf(x))); fresh = list.slice(); }
-  const out = shuffle(fresh.slice()).slice(0, n); out.forEach(x => seenAdd(r, keyOf(x))); return out;
+  const auswahl = shuffle(fresh.slice());
+  // Auch beim Neubeginn eines verbrauchten Fragenstapels nicht sofort die Probe wiederholen.
+  if (r.g?.phase === "probeEnde" && auswahl.length > 1 && auswahl[0] === r.g.ersteAufgabe) auswahl.push(auswahl.shift());
+  const out = auswahl.slice(0, n);
+  if (merken) out.forEach(x => seenAdd(r, keyOf(x)));
+  return out;
 }
 
 /* ---------------- Stadt-Land-Fluss-Blitz (jeder gegen jeden) ---------------- */
@@ -420,12 +472,13 @@ const slfNorm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀
   .replace(/^(der|die|das|ein|eine|the|el|al)[\s-]+/, "").replace(/[^a-z0-9]+/g, " ").trim();
 const slfLetterOk = (t, L) => slfNorm(t).charAt(0).toUpperCase() === L;
 function slfStart(r, o){
+  const probeBuchstabe = r.g?.phase === "probeEnde" ? r.g.letter : null;
   r.g = { kind:"slf", rounds:[3,5,8].includes(+o.rounds) ? +o.rounds : 5, round:-1, usedLetters:[], scores:{} };
-  slfRound(r);
+  slfRound(r, probeBuchstabe);
 }
-function slfRound(r){
+function slfRound(r, probeBuchstabe){
   const g = r.g; g.round++;
-  const letters = SLF_LETTERS.filter(L => !g.usedLetters.includes(L));
+  const letters = SLF_LETTERS.filter(L => L !== probeBuchstabe && !g.usedLetters.includes(L));
   g.letter = pickRand(letters.length ? letters : SLF_LETTERS); g.usedLetters.push(g.letter);
   g.cats = drawFresh(r, SLF_CATS, c => "sc|" + c, SLF_N);
   g.ans = {}; g.phase = "write"; g.stopBy = null; g.endAt = Date.now() + SLF_MS;
@@ -478,6 +531,7 @@ function slfMaybeStop(r, p){
 }
 function slfStop(r, pid){
   const g = r.g; if (g.phase !== "write") return;
+  if (g.probe) return probeBeenden(r);
   clearTimer(r); g.phase = "review"; g.stopBy = pid; g.endAt = null;
   // Was noch als Entwurf im Feld stand, wird jetzt geprüft und zählt mit
   r.players.forEach(p => (g.ans[p.id] || []).forEach((e, ci) => { if (e && e.st === "draft") slfCheck(r, p, ci, e); }));
@@ -569,6 +623,7 @@ function blfStrike(r, oid){
 }
 function blfReveal(r){
   const g = r.g; if (g.phase !== "write" && g.phase !== "vote") return;
+  if (g.probe) return probeBeenden(r);
   clearTimer(r);
   if (!g.opts) g.opts = [{ text:blfNice(blfQ(g)[1]), truth:true, by:[], id:0 }];
   const pts = {}, add = (id, n) => pts[id] = (pts[id] || 0) + n;
@@ -623,7 +678,7 @@ function whoGuess(r, p, text){
   g.lock[p.id] = h;
   const done = ok => {
     e.pend = false; e.ok = ok;
-    if (ok && !g.solved[p.id]){ g.solved[p.id] = { h, pts:WHO_PTS[h] }; g.scores[p.id] = (g.scores[p.id] || 0) + WHO_PTS[h]; }
+    if (ok && !g.solved[p.id]){ g.solved[p.id] = { h, pts:g.probe ? 0 : WHO_PTS[h] }; if (!g.probe) g.scores[p.id] = (g.scores[p.id] || 0) + WHO_PTS[h]; }
     whoMaybeReveal(r);
   };
   if (isCorrect(text, W.a, W.alt)) return done(true);
@@ -643,6 +698,7 @@ function whoMaybeReveal(r){
 }
 function whoReveal(r){
   const g = r.g; if (g.phase !== "hints") return;
+  if (g.probe) return probeBeenden(r);
   clearTimer(r); g.phase = "reveal"; g.endAt = null;
   const W = whoW(g), nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
   const solved = Object.entries(g.solved).sort((x, y) => x[1].h - y[1].h);
@@ -728,6 +784,7 @@ function spyGuess(r, p, place){
 }
 function spyReveal(r, outcome){
   const g = r.g; if (g.phase === "reveal" || g.phase === "end") return;
+  if (g.probe) return probeBeenden(r);
   clearTimer(r);
   const pts = {}, add = (id, n) => pts[id] = (pts[id] || 0) + n;
   const others = r.players.filter(p => p.id !== g.spy);
@@ -810,7 +867,7 @@ function stnFix(r){ const g = r.g; if (g && g.kind === "stn" && g.phase === "pla
 function stnNo(r, n){ const g = r.g; if (g.phase === "play" && (n == null || +n === g.turnN)) stnNextTurn(r); }
 function stnSolve(r, id, text){
   const g = r.g; if (g.solved[id]) return;
-  const pts = Math.max(1, g.order.length - g.nSolved);
+  const pts = g.probe ? 0 : Math.max(1, g.order.length - g.nSolved);
   g.solved[id] = { pts, rank:++g.nSolved, text };
   g.scores[id] = (g.scores[id] || 0) + pts;
 }
@@ -831,6 +888,7 @@ function stnConfirm(r, p){
 }
 function stnReveal(r){
   const g = r.g; if (g.phase === "reveal" || g.phase === "end") return;
+  if (g.probe) return probeBeenden(r);
   clearTimer(r); g.phase = "reveal"; g.endAt = null;
   const nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
 }
@@ -1248,6 +1306,7 @@ function mafCast(r, p, target){
 // Der Dorfdepp überlebt seine erste Rauswahl (darf dann nicht mehr abstimmen), der Richter kann die Abstimmung abbrechen.
 function mafTally(r){
   const g = r.g; if (g.phase !== "vote") return;
+  if (g.probe) return probeBeenden(r);
   clearTimer(r); g.narr = null;
   const { skip, max, top } = mafCount(r), cancel = g.judgeCancel, decree = g.decree; g.judgeCancel = false; g.decree = null;
   const out = decree || (cancel ? null : mafCount(r).out), fool = !!out && g.roles[out] === "fool" && !g.foolHit[out], more = [];
@@ -1303,6 +1362,7 @@ const mafSide = t => mafBad(t) ? "mafia" : ["jester", "exe", "killer", "survivor
 function mafWin(r, force){
   const g = r.g, w = force || mafWinner(r);
   if (!w) return false;
+  if (g.probe){ probeBeenden(r); return true; }
   clearTimer(r); g.narr = null;
   // Gewinnerseite +2, wer noch lebt +1; Narr, Henker, Serienmörder und Liebespaar allein +3; Überlebender lebend +2
   const pts = {};
@@ -1365,15 +1425,17 @@ function mafAdvance(r){
 const WB_FUSE = { kurz:[15,35], normal:[25,55], lang:[40,80] };
 const WB_SAFE = 3000, WB_LOCK = 1000, WB_OBJ = 4000, WB_AUTO = 9000, WB_GONE = 3000;   // WB_GONE: so lange darf der Halter offline sein
 function wbStart(r, o){
+  const probeThema = r.g?.phase === "probeEnde" ? r.g.topic : null;
   r.g = { kind:"wb", goal:[3,5,7].includes(+o.goal) ? +o.goal : 5, art:["themen","teile","mix"].includes(o.art) ? o.art : "mix",
           fuse:WB_FUSE[o.fuse] ? o.fuse : "normal", teamScores:Array(r.teamCount).fill(0), round:0, pi:{}, turnT:pickRand(activeTeams(r)) };
-  wbRound(r);
+  wbRound(r, probeThema);
 }
-function wbTopic(r){
+function wbTopic(r, probeThema){
   const g = r.g, themen = g.art === "themen" || (g.art === "mix" && Math.random() < 0.6);
   const list = themen ? WB.themen.map(t => ["thema", t]) : WB.teile, key = x => "w|" + x[0] + "|" + x[1];
   let opts = list.filter(x => !seenHas(r, key(x)));
   if (!opts.length){ list.forEach(x => seenDel(r, key(x))); opts = list.slice(); }
+  if (probeThema && opts.length > 1) opts = opts.filter(([k,t]) => k !== probeThema.k || t !== probeThema.t);
   const x = pickRand(opts); seenAdd(r, key(x)); return { k:x[0], t:x[1] };
 }
 // Reihum im Team, Leute ohne Verbindung werden übersprungen (Bots spielen mit)
@@ -1384,10 +1446,10 @@ function wbPick(r, t){
 }
 const wbNextTeam = (r, t) => { const at = activeTeams(r); return at[(at.indexOf(t) + 1) % at.length] ?? at[0]; };
 const wbTeamOf = r => { const p = r.players.find(x => x.id === r.g.holder); return p ? p.team : r.g.turnT; };
-function wbRound(r){
+function wbRound(r, probeThema){
   const g = r.g; clearTimer(r);
   if (!activeTeams(r).includes(g.turnT)) g.turnT = activeTeams(r)[0];
-  Object.assign(g, { round:g.round + 1, topic:wbTopic(r), phase:"ready", boom:null, log:[], prev:null, passN:0, runAt:null, endAt:null });
+  Object.assign(g, { round:g.round + 1, topic:wbTopic(r, probeThema), phase:"ready", boom:null, log:[], prev:null, passN:0, runAt:null, endAt:null });
   g.holder = wbPick(r, g.turnT); g.passAt = Date.now();
 }
 function wbLight(r){   // Zündschnur an, die Laufzeit bleibt geheim
@@ -1424,6 +1486,7 @@ function wbObject(r, p){
 }
 function wbBoom(r){
   const g = r.g; if (g.phase !== "run") return;
+  if (g.probe){ probeBeenden(r); r.g.probeKnall = true; return; }
   const t = wbTeamOf(r);
   activeTeams(r).forEach(x => { if (x !== t) g.teamScores[x]++; });
   g.phase = "boom"; g.boom = { id:g.holder, team:t }; g.turnT = t;   // wer explodiert ist, fängt die nächste Runde an
@@ -1465,12 +1528,13 @@ function wbGone(r, h){
 }
 
 // Wenn alle (die online sind) fertig sind, geht es automatisch weiter. Auch nach einem Verbindungsabbruch prüfen.
-function autoAdvance(r){ schMaybeAuto(r); blfMaybeVote(r); blfMaybeReveal(r); whoMaybeReveal(r); spyMaybeVote(r); spyMaybeTally(r); mafAuto(r); stnMaybePlay(r); stnFix(r); wbFix(r); }
+function autoAdvance(r){ if (aufTafel(r.g)) return; schMaybeAuto(r); blfMaybeVote(r); blfMaybeReveal(r); whoMaybeReveal(r); spyMaybeVote(r); spyMaybeTally(r); mafAuto(r); stnMaybePlay(r); stnFix(r); wbFix(r); }
 
 /* ---------------- Spielende ---------------- */
 const SOLO_GAMES = ["slf", "bluff", "who", "spy", "mafia", "stn"];
 function finish(r){
   const g = r.g; clearTimer(r);
+  if (g.probe) return probeBeenden(r);
   let ranking;
   if ((g.kind === "sch" && g.mode === "solo") || SOLO_GAMES.includes(g.kind))
     ranking = r.players.map(p => ({ id:p.id, name:p.name, team:p.team, score:g.scores[p.id] || 0 })).sort((a,b) => b.score - a.score);
@@ -1521,6 +1585,13 @@ function view(r, me, host){
   };
   if (!g) return v;
   v.phase = g.phase; v.endAt = g.endAt || null; v.ranking = g.ranking || null; v.feierAt = g.feierAt || null;
+  if (g.probe) v.probe = true;
+  if (g.mitEinstieg) v.mitEinstieg = true;
+  if (aufTafel(g)){
+    if (g.phase === "einstieg") v.schritt = g.schritt;
+    if (host && g.probeKnall) v.probeKnall = true;
+    return v;
+  }
   if (g.teamScores) v.teamScores = g.teamScores;
   const nameOf = id => (r.players.find(p => p.id === id) || {}).name || "?";
 
@@ -1836,7 +1907,7 @@ function body(req){
     req.on("end", () => { try { res(JSON.parse(s || "{}")); } catch { res({}); } }); });
 }
 function json(res, code, obj){ res.writeHead(code, { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store" }); res.end(JSON.stringify(obj)); }
-const FILES = { "/":"player.html", "/host":"host.html", "/style.css":"style.css", "/sterne.css":"sterne.css", "/common.js":"common.js", "/qrcode.js":"qrcode.js", "/avatars.js":"avatars.js", "/klang.js":"klang.js", "/musik.js":"musik.js", "/dran.js":"dran.js" };
+const FILES = { "/":"player.html", "/host":"host.html", "/style.css":"style.css", "/sterne.css":"sterne.css", "/common.js":"common.js", "/einstieg.js":"einstieg.js", "/qrcode.js":"qrcode.js", "/avatars.js":"avatars.js", "/klang.js":"klang.js", "/musik.js":"musik.js", "/dran.js":"dran.js" };
 const TYPES = { ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"text/javascript; charset=utf-8" };
 const Figuren = require("./public/avatars.js");
 const AVATAR_COUNT = Figuren.count;
@@ -1928,6 +1999,7 @@ const server = http.createServer(async (req, res) => {
   if (action === "host"){
     if (b.hostToken !== r.hostToken) return json(res, 403, { error:"Kein Host" });
     const g = r.g, k = g && g.kind;
+    if (aufTafel(g) && !["ueberspringen","runde1","lobby","fx"].includes(b.do)) return json(res, 200, { ok:true });
     switch (b.do){
       case "teams":   r.teamCount = Math.min(4, Math.max(2, +b.n || 2)); shuffleTeams(r); break;
       case "shuffle": shuffleTeams(r); break;
@@ -1940,19 +2012,17 @@ const server = http.createServer(async (req, res) => {
         assignTeam(r, bp); r.players.push(bp); break;
       }
       case "clearBots": r.players = r.players.filter(p => !p.bot); if (g) autoAdvance(r); break;
-      case "start":
-        if (b.game === "sch") schStart(r, b.opts || {});
-        else if (b.game === "slf"){ if (!r.players.length) return json(res, 400, { error:"Dafür braucht es mindestens eine Person." }); slfStart(r, b.opts || {}); }
-        else if (b.game === "who"){ if (!r.players.length) return json(res, 400, { error:"Dafür braucht es mindestens eine Person." }); whoStart(r, b.opts || {}); }
-        else if (b.game === "spy"){ if (r.players.length < 3) return json(res, 400, { error:"Der Spion braucht mindestens 3 Personen, am besten 4 oder mehr." }); spyStart(r, b.opts || {}); }
-        else if (b.game === "stn"){ if (r.players.length < 2) return json(res, 400, { error:"Stirnraten braucht mindestens 2 Personen, am besten 3 oder mehr." }); stnStart(r, b.opts || {}); }
-        else if (b.game === "mafia"){ if (r.players.length < 4) return json(res, 400, { error:"Mafia braucht mindestens 4 Personen, am besten 6 oder mehr." }); mafStart(r, b.opts || {}); }
-        else if (b.game === "bluff"){ if (r.players.length < 2) return json(res, 400, { error:"Die Bluff-Runde braucht mindestens 2 Personen, am besten 3 oder mehr." }); blfStart(r, b.opts || {}); }
-        else if (activeTeams(r).length < 2) return json(res, 400, { error:"Dafür braucht es mindestens 2 Teams mit Spielern." });
-        else if (b.game === "leo") leoStart(r, b.opts || {});
-        else if (b.game === "act") actStart(r, b.opts || {});
-        else if (b.game === "wb") wbStart(r, b.opts || {});
+      case "start": {
+        if (!Object.hasOwn(SPIELSTART, b.game) || (g && b.einstieg)) break;
+        const fehler = startFehler(r, b.game);
+        if (fehler) return json(res, 400, { error:fehler });
+        // Der TV fordert die Tafel an. Direkte API-Starts bleiben mit bisherigen Clients kompatibel.
+        if (b.einstieg) einstieg(r, b);
+        else SPIELSTART[b.game](r, b.opts || {});
         break;
+      }
+      case "ueberspringen": if (g?.phase === "einstieg") spielBeginnen(r, g); break;
+      case "runde1": if (g?.phase === "probeEnde") spielBeginnen(r, g); break;
       case "lobby":   clearTimer(r); if (g && g.phase === "end") r.lastResult = { kind:k, ranking:g.ranking }; r.g = null; break;
       case "finish":  if (g) finish(r); break;
       case "fx":      r.fx = !!b.on; break;                       // Fernseher macht Ton (für die Siegerehrung)
@@ -1976,7 +2046,7 @@ const server = http.createServer(async (req, res) => {
       case "skipExp": if (k === "act" && g.phase !== "result" && g.phase !== "run"){ g.explainer = null; g.level = null; g.word = null; g.phase = "who"; } break;
       case "actGot":  if (k === "act" && (b.wn == null || +b.wn === g.words.length) && (b.team == null || (+b.team >= 0 && +b.team < r.teamCount))) actMark(r, b.team == null ? null : +b.team); break;
       case "actEnd":  if (k === "act") actEnd(r); break;
-      case "score":   if (g && g.teamScores && g.teamScores[b.team] != null) g.teamScores[b.team] += +b.delta || 0; break;
+      case "score":   if (g && !g.probe && g.teamScores && g.teamScores[b.team] != null) g.teamScores[b.team] += +b.delta || 0; break;
     }
     broadcast(r); return json(res, 200, { ok:true });
   }
@@ -1985,7 +2055,7 @@ const server = http.createServer(async (req, res) => {
   if (!p) return json(res, 401, { error:"unknown" });
   const g = r.g, k = g && g.kind;
   if (action === "react"){ const x = react(r, p, String(b.e || "")); if (x.ok) broadcast(r); return json(res, 200, x); }
-  if (action === "act" && g){
+  if (action === "act" && g && !aufTafel(g)){
     switch (b.do){
       case "guess": {
         const v = Number(b.value);

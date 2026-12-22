@@ -7,4 +7,127 @@
 <symbol id="stift" viewBox="0 0 24 24"><path d="M3 21l5-1 13-13-4-4L4 16zM14 6l4 4"/></symbol>
 <symbol id="tv" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/></symbol>
 <symbol id="stern" viewBox="0 0 24 24"><path d="M12 2l3 7 7 .8-5.3 5 1.5 7-6.2-3.6L5.8 22l1.5-7L2 9.8 9 9z"/></symbol>
+<symbol id="act" viewBox="0 0 32 32"><path d="M16 9V2l7 2-7 2M2 17Q9 16 16 9q7 7 14 8H2Zm2 0v11h24V17M11 17l5-8 5 8M10 28q5-4 6-11 1 7 6 11"/></symbol>
+<symbol id="blf" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="m9 14 3-2 2 2m7-2v3M10 20q6 6 12-1"/></symbol>
+<symbol id="who" viewBox="0 0 32 32"><ellipse cx="16" cy="13" rx="10" ry="11"/><path d="M16 24v6M13 10a3 3 0 1 1 5 2.3q-2 1.4-2 2.7m0 3.5v.1"/></symbol>
+<symbol id="spy" viewBox="0 0 32 32"><circle cx="13" cy="13" r="10"/><path d="M20 20l9 9M8 13a5 5 0 0 1 5-5"/></symbol>
+<symbol id="maf" viewBox="0 0 32 32"><path d="M5 23q3-4 3-10a8 8 0 0 1 16 0q0 6 3 10H5Zm11-18V2m-3 25q3 4 6 0M12 13q0-3 3-4"/></symbol>
+<symbol id="auge" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3.3"/></symbol>
+<symbol id="verdeckt" viewBox="0 0 24 24"><path d="M3 3l18 18M6 6Q3 8 2 12q6 10 15 6M10 5q7-2 12 7l-2 3M9 10a3.5 3.5 0 0 0 5 5"/></symbol>
+<!-- Zweifarbiger Kartendruck mit Sternen, Monden und Schloss -->
+<!-- Als Gruppe erbt das Muster auch über eine externe SVG die Farben der Handyseite. -->
+<g id="raute">
+  <path d="M0 24 16 0 32 24 16 48Z" fill="none" stroke="var(--muted)" stroke-width=".8" opacity=".21"/>
+  <path d="M16 20l1 3 2 1-2 1-1 3-1-3-2-1 2-1Z" fill="var(--muted)" opacity=".34"/>
+</g>
+<g id="rautenreihe">
+  <use href="#raute"/><use href="#raute" x="32"/><use href="#raute" x="64"/><use href="#raute" x="96"/><use href="#raute" x="128"/>
+  <use href="#raute" x="160"/><use href="#raute" x="192"/><use href="#raute" x="224"/><use href="#raute" x="256"/><use href="#raute" x="288"/>
+</g>
+<path id="kartenstern" d="M0-12Q1-1 9 0 1 1 0 12-1 1-9 0-1-1 0-12" fill="currentColor"/>
+<g id="ecke" fill="none" stroke="currentColor" stroke-width="1.5">
+  <path d="M14 78V46Q42 42 46 14H99M14 40V14H40Q37 36 14 40ZM18 64Q61 57 64 18" />
+  <use href="#kartenstern" transform="translate(24 24) scale(.67)" stroke="none"/>
+  <path d="M17 85V69M69 17H98M53 53 73 73M54 62l7 7M62 54l7 7"/>
+  <circle cx="49" cy="49" r="2" fill="currentColor"/>
+</g>
+<g id="halb">
+  <use href="#ecke"/><use href="#ecke" transform="translate(284 0) scale(-1 1)"/>
+  <path d="M102 14h80M113 20l29 13 29-13M131 96l11-13 11 13" fill="none" stroke="currentColor" stroke-width="1.4"/>
+  <use href="#kartenstern" transform="translate(142 20) scale(.54)"/>
+  <path d="M155 62A16 16 0 1 1 138 43 14 14 0 0 0 155 62" fill="currentColor"/>
+  <use href="#kartenstern" transform="translate(149 49) scale(.54)"/>
+  <use href="#kartenstern" transform="translate(101 61) scale(.44)"/>
+  <use href="#kartenstern" transform="translate(183 61) scale(.44)"/>
+  <use href="#kartenstern" transform="translate(42 118) scale(.77)"/>
+  <use href="#kartenstern" transform="translate(242 118) scale(.77)"/>
+  <path d="M18 202V89M266 202V89M14 202V85M270 202V85" stroke="currentColor" opacity=".8"/>
+</g>
+<g id="strahl" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+  <path d="M0-80V-102M-6-79l-2-11M6-79l2-11M-12-79l-3-16M12-79l3-16"/>
+</g>
+<g id="viertel">
+  <use href="#strahl"/><use href="#strahl" transform="rotate(22.5)"/><use href="#strahl" transform="rotate(45)"/><use href="#strahl" transform="rotate(67.5)"/>
+</g>
+<symbol id="druck" viewBox="0 0 284 404">
+  <g transform="translate(-18 -45)">
+    <use href="#rautenreihe"/><use href="#rautenreihe" y="48"/><use href="#rautenreihe" y="96"/><use href="#rautenreihe" y="144"/><use href="#rautenreihe" y="192"/>
+    <use href="#rautenreihe" y="240"/><use href="#rautenreihe" y="288"/><use href="#rautenreihe" y="336"/><use href="#rautenreihe" y="384"/><use href="#rautenreihe" y="432"/>
+  </g>
+  <rect x="7" y="7" width="270" height="390" rx="8" fill="none" stroke="currentColor" stroke-width="2"/>
+  <use href="#halb"/><use href="#halb" transform="translate(284 404) rotate(180)"/>
+  <g transform="translate(142 202)">
+    <use href="#viertel"/><use href="#viertel" transform="rotate(90)"/><use href="#viertel" transform="rotate(180)"/><use href="#viertel" transform="rotate(270)"/>
+    <path d="M0-112 64-64 112 0 64 64 0 112-64 64-112 0-64-64Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
+    <use href="#kartenstern" x="-112"/><use href="#kartenstern" x="112"/><use href="#kartenstern" y="-109"/><use href="#kartenstern" y="109"/>
+    <circle r="74" fill="var(--bg)" stroke="currentColor" stroke-width="3"/>
+    <circle r="68" fill="none" stroke="currentColor" stroke-dasharray="1.8 5.3" stroke-width="2.3"/>
+    <circle r="61" fill="var(--panel)" stroke="currentColor"/>
+    <use href="#kartenstern" transform="translate(-44 -8) scale(.56)"/><use href="#kartenstern" transform="translate(44 -8) scale(.56)"/>
+    <path d="M-19-3v-16a19 19 0 0 1 38 0v16" stroke="var(--gold)" stroke-width="8" fill="none"/>
+    <rect x="-30" y="-9" width="60" height="46" rx="9" fill="var(--praegung)"/>
+    <rect x="-30" y="-12" width="60" height="46" rx="9" fill="var(--gold)"/>
+    <path d="M-4 13a8 8 0 1 1 8 0L6 24H-6Z" fill="var(--bg)"/>
+    <path d="M-25 0q0-7 7-7h25" fill="none" stroke="var(--licht)" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</symbol>
+<symbol id="leo" viewBox="0 0 32 32"><path d="M2 11v6m0-3h14q6 0 12-8v20q-6-8-12-8H9a3 3 0 0 0 0 6h7a3 3 0 0 0 3-3v-2M9 10v4m5-4v4M28 5v22"/></symbol>
+<symbol id="slf" viewBox="0 0 32 32"><rect x="6" y="3" width="20" height="22" rx="5"/><path d="M6 9h20M6 16h20M16 9v7M11 25l-4 4m14-4 4 4M10 20.5h1m10 0h1"/></symbol>
+<symbol id="stn" viewBox="0 0 32 32"><rect x="5" y="3" width="22" height="11" rx="2"/><path d="M7 14v6a9 9 0 0 0 18 0v-6m-13 4v1m8-1v1m-6 4q2 2 4 0M11 8.5h10"/></symbol>
+<symbol id="wb" viewBox="0 0 32 32"><path d="M15 9a10 10 0 1 0 8 8l2-2-8-8-2 2Zm6 2 1-3M25 5l2-2m0 6h3M21 4V2M8 19q0-3 3-4"/></symbol>
+<symbol id="pokal" viewBox="0 0 24 24"><path d="M6 3h12v5c0 11-12 11-12 0zM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 4v5m-4 0h8"/></symbol>
+<symbol id="ohr" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 14 5c-2 2-1 6-6 6a4 4 0 0 1-4-4M8 10a4 4 0 1 1 7 2l-2 3"/></symbol>
+<symbol id="schlaf" viewBox="0 0 24 24"><path d="M3 9Q12 21 21 9M6 12l-2 3m6-1-1 4m5-4 1 4m3-6 2 3"/></symbol>
+<path id="glanz" d="M0-7Q.6-.6 5 0Q.6.6 0 7Q-.6.6-5 0Q-.6-.6 0-7" fill="var(--licht)"/>
+<g id="sterne" fill="var(--muted)">
+ <path d="M18 45l42-26 35 33 37-21m114 51 24-37 34 8 15-33" stroke="var(--muted)" stroke-opacity=".23" fill="none"/>
+ <path stroke="var(--muted)" stroke-linecap="round" stroke-width="1.8" d="M167 23h.1M334 67h.1M112 137h.1M279 94h.1M57 77h.1M224 86h.1M2 121h.1M169 43h.1M336 130h.1M114 104h.1M281 104h.1M59 130h.1M226 43h.1M4 121h.1M171 86h.1M338 77h.1M116 94h.1M283 137h.1M61 67h.1M228 23h.1M6 5h.1M173 13h.1M340 47h.1M118 107h.1M285 54h.1M63 27h.1M230 26h.1M8 51h.1M175 102h.1M342 40h.1M120 143h.1M287 133h.1M65 10h.1M232 52h.1M10 120h.1M177 75h.1M344 56h.1M122 63h.1M289 96h.1M67 16h.1M234 101h.1M12 73h.1M179 71h.1M346 95h.1M124 6h.1M291 82h.1M69 45h.1M236 34h.1M14 49h.1M181 90h.1M348 18h.1M126 111h.1M293 91h.1"/>
+ <use href="#glanz" x="18" y="45"/><use href="#glanz" x="95" y="52"/><use href="#glanz" x="270" y="45"/><use href="#glanz" x="319" y="20"/>
+ <use href="#glanz" x="358" y="117"/><use href="#glanz" x="38" y="99"/><use href="#glanz" x="225" y="19"/>
+ <circle cx="60" cy="19" r="2"/><circle cx="132" cy="31" r="2"/><circle cx="304" cy="53" r="2"/>
+</g>
+<symbol id="pol" viewBox="0 0 390 220" preserveAspectRatio="none">
+ <use href="#sterne"/>
+ <circle cx="324" cy="88" r="59" fill="var(--gold)" opacity=".08"/>
+ <circle cx="324" cy="88" r="23" fill="var(--licht)"/>
+ <g fill="var(--gold)" opacity=".22"><circle cx="313" cy="89" r="5"/><circle cx="321" cy="99" r="3"/><circle cx="333" cy="78" r="4"/></g>
+ <path fill="var(--dunst)" d="M0 148l60-40 23 19 29-34 46 63 98-18 25-23 13 9 44-28 52 47v77H0Z"/>
+ <path fill="var(--paper)" d="M0 148l60-40 23 19 29-34 27 37-27-23 4 17-11-7-27 21 1-8-19-15-6 9-6-2zm261-8 20-25 13 9 44-28 52 47-49-33 9 18-21-13-6 11-6-5-21 13-15-11Z"/>
+ <path fill="var(--panel)" d="M0 114l53 41 45-26 49 35 130-12 29-14 17 10 54-33 13 6v99H0z"/>
+ <path fill="var(--dunst)" d="M0 114l53 41-31-16 4 10-26-19zm323 34 54-33 13 6v7l-14-6-11 13-2-5z"/>
+ <path fill="var(--muted)" d="M0 169q95-9 183 8l207-19v62H0Z"/>
+ <path fill="var(--line)" d="M0 174q118-2 186 9l204-20v57H0z"/>
+ <g fill="var(--nacht)"><path d="M30 170v-18l10-9h40l12 10v17h-5v5h-3v-5H38v4h-3v-4zM43 149v-12h5v12zm53 24v-52h2v52zm-4-45h10v2H92z"/><path d="M310 175v-19h16v19zm24-1v-13h12v13z"/></g>
+ <path fill="var(--paper)" d="M26 154l13-13h42l14 13-15-8H39zm282 3 10-9 10 9z"/>
+ <path fill="var(--gold)" d="M37 156h6v7h-6zm14 0h6v7h-6zm10 0h6v7h-6zm10 0h6v7h-6zm25-38 3 4h-5zm218 42h5v6h-5zm24 4h4v4h-4z"/>
+ <path fill="var(--panel)" d="M0 182l67-2-23 5 110 9 160-19 76 1v44H0Z"/>
+ <path fill="var(--bg)" d="M0 187l107 16 117-6 125-15-28 8 69-2v32H0Z"/>
+</symbol>
+<symbol id="zelt" viewBox="0 0 390 220" preserveAspectRatio="none">
+ <use href="#sterne"/>
+ <g fill="none" stroke="var(--dunst)" stroke-width="1.5"><path d="M0 50q80 83 195 12 115 71 195-12"/></g>
+ <path fill="var(--muted)" d="M6 56l14 11-15 6zm42 26 16 3-12 13zm50 7 15-2-6 14zm180-2 15 2-9 13zm52-2 15-4-4 16zm40-19 14-10v17z"/>
+ <path fill="var(--gold)" d="M26 70l15 7-14 8zm48 17 14 2-9 12zm228 2 14-2-6 14zm50-12 13-7-1 16z"/>
+ <path fill="var(--panel)" d="M0 139q57-18 134 26l116-4q80-38 140-24v83H0z"/>
+ <g id="zirkus"><path fill="var(--dunst)" d="M4 155q47-14 58-43 13 29 58 43h-8v44H13v-44z"/>
+ <path fill="var(--line)" d="M4 155q47-14 58-43-13 34-32 43zm44 0 14-43 14 43zm48 0q-21-9-34-43 13 29 58 43zM13 155h17v44H13zm35 0h28v44H48zm48 0h16v44H96z"/>
+ <path fill="var(--gold)" d="M61 113V95l21 6-18 5v7zM48 193q10-12 14-38 4 26 14 38z"/></g>
+ <use href="#zirkus" transform="translate(390 45) scale(-.75 .75)"/>
+ <path fill="var(--bg)" d="M0 180q83 18 174 5t216-3v38H0z"/>
+</symbol>
+<symbol id="nacht" viewBox="0 0 390 300">
+ <use href="#sterne" y="12"/>
+ <circle cx="195" cy="106" r="95" fill="var(--gold)" opacity=".08"/>
+ <path fill="var(--licht)" d="M216 53a54 54 0 1 0 30 81 49 49 0 0 1-30-81Z"/>
+ <use href="#glanz" x="226" y="90"/><use href="#glanz" x="245" y="65"/>
+ <path fill="var(--panel)" d="M0 182q48-47 169-2t221-33v138H0z"/>
+ <path fill="var(--raise)" d="M0 216q115-70 210-31t180 2v88H0z"/>
+ <g fill="var(--bg)"><path d="M6 266v-57h-6l35-36 36 36h-7v56zm53-25v-23l31-31 31 31v32zm65 16v-62h-9l44-36 44 36h-8v62zm83 0v-90h-6l25-56 26 56h-6v90zm42 0v-53h-9l34-29 34 29h-10v53zm59 0v-67l36-43 45 43v67z"/></g>
+ <g fill="var(--licht)" opacity=".7"><path d="M33 209h7v10h-7zm50 13h7v9h-7zm57-14h7v10h-7zm18 0h7v10h-7zm107-1h8v9h-8zm72-17h8v11h-8zm17 0h8v11h-8z"/><circle cx="226" cy="181" r="7"/></g>
+ <path fill="var(--nacht)" d="M0 216q93 34 206 13t184 2v38q-94-16-194 4T0 245z"/>
+</symbol>
+<symbol id="lupe" viewBox="0 0 100 100" fill="none" stroke-linecap="round"><path d="M75 66 96 92" stroke="var(--ink)" stroke-width="13"/><path d="M75 66 96 92" stroke="var(--gold)" stroke-width="7"/>
+ <circle cx="62" cy="53" r="18" stroke="var(--ink)" stroke-width="7" fill="var(--paper)" fill-opacity=".09"/>
+ <circle cx="62" cy="53" r="18" stroke="var(--gold)" stroke-width="3.3"/><path d="M50 51q1-8 9-10" stroke="var(--paper)" stroke-width="2.5"/></symbol>
+<symbol id="schall" viewBox="0 0 100 100" overflow="visible" fill="none" stroke-linecap="round"><path d="M92 33q12 11 4 26m4-34q18 16 7 38m1-47q24 19 11 50" stroke="var(--licht)" stroke-width="4"/></symbol>
 </svg>

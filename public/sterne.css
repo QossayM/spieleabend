@@ -198,14 +198,47 @@ body.show{
 .inhalt .glist .g{padding:.45vw;flex-basis:15%}
 .inhalt .g .v{font-size:min(1.9vw,3.3vh)}
 .inhalt .tapebox{background:var(--panel);border-radius:1vw;padding:.5vw 1.2vw}
-.vorstart{border:0;background:transparent;text-align:center;padding:2vw;overflow:visible}
-.vorstart::backdrop{background:url("/img/sternenbuehne.svg") center/100% 100% no-repeat,radial-gradient(ellipse at 50% 43%,#aa427b,#66276f 35%,#391642 68%,#210c2c)}
-.vorstart .rundenkopf{--platz:min(21vw,37vh);display:flex;justify-content:center}
-.vorstart .tafel{width:63vw;justify-items:center;gap:1vh}
-.vorstart .eyebrow{color:var(--beere)}
-.vorstart h2{margin:0;font:900 min(3.5vw,5.6vh)/1.2 var(--display)}
-.vorstart strong{color:var(--beere);font:900 min(12vw,18vh)/1 var(--display)}
-.vorstart .btn{margin-top:5vh}
+/* Regeltafel B, als Einheit in fitStage eingepasst. */
+.show:has(.stage.einstieg) .scores{display:none}
+.show .stage.einstieg{
+  --nacht:color-mix(in srgb,var(--ink) 66%,var(--bg));--rand:color-mix(in srgb,var(--muted) 24%,transparent);
+  width:100%;overflow:hidden;background:url("/img/sternenbuehne.svg") center/100% 100% no-repeat,
+    radial-gradient(ellipse at 50% 43%,var(--bg-hi),var(--panel) 49%,var(--nacht) 92%)
+}
+.regelblatt{position:relative;width:1600px;height:900px;flex:none;container-type:size;color:var(--fg)}
+.regelblatt :is(header,footer){display:flex;align-items:center;justify-content:space-between;position:absolute;inset:5.7% 7% auto 5.2%;gap:2cqw}
+.regelblatt h1{display:flex;align-items:center;gap:1cqw;margin:0;font:900 3.25cqw/1.1 var(--display);letter-spacing:-.04em;color:var(--spiel)}
+.regelblatt h1.lang{font-size:2.28cqw}
+.regelblatt h1 svg{width:4.7cqw;height:4.7cqw}
+.regelblatt .fortschritt{background:var(--bg);border:.1cqw solid var(--rand);border-radius:999px;padding:.75cqw 1.3cqw;display:flex;gap:1.55cqw;align-items:center;font-size:1.7cqw;font-weight:800;flex:none}
+.regelblatt .balken{display:flex;gap:.45cqw}
+.regelblatt .balken i{width:3.3cqw;height:.57cqw;background:var(--rand);border-radius:999px}
+.regelblatt .balken i.an{background:var(--gold)}
+.regelblatt footer{inset:auto 5.2% 5.3%;font-size:1.68cqw;font-weight:750;color:var(--muted)}
+.regelblatt footer strong{margin-left:.5em;color:var(--fg)}
+.regelblatt .weiter{margin-left:auto;border:.11cqw solid var(--rand);background:var(--panel);color:var(--fg);font:800 1.55cqw/1.15 var(--body);padding:1cqw 1.6cqw;display:flex;align-items:center;gap:.7cqw;border-radius:999px;box-shadow:0 .25cqw var(--ink);transition:transform var(--dur-tap) var(--press)}
+.regelblatt .weiter:active{box-shadow:inset 0 2px var(--rand);transform:translateY(3px)}
+.regelblatt .regeln{position:absolute;inset:21% 3.5% 13%;display:flex;justify-content:center;align-items:flex-start;gap:1.5cqw}
+.regelblatt .schritt{position:relative;width:30cqw;display:flex;flex-direction:column;align-items:center}
+.regelblatt .einstiegsbild{width:21.5cqw}
+.regelblatt .nr{display:grid;place-items:center;width:3.6cqw;aspect-ratio:1;border-radius:50%;background:var(--panel);border:.15cqw solid var(--muted);font:850 1.8cqw/1 var(--display);margin-top:1.3cqw}
+.regelblatt .aktuell .nr{color:var(--ink);background:var(--gold);border-color:var(--gold)}
+.regelblatt .schritt:not(:last-child)::after{content:"";position:absolute;top:17.43cqw;left:59%;width:87%;height:.13cqw;background:var(--rand)}
+.regelblatt .schritt p{font:820 2.18cqw/1.2 var(--body);letter-spacing:-.028em;width:96%;text-wrap:balance;text-shadow:0 .16cqw var(--ink);margin:1.45cqw 0 0}
+.regelblatt .aktuell .einstiegsbild{filter:drop-shadow(0 0 1.3cqw color-mix(in srgb,var(--spiel) 30%,transparent))}
+.regelblatt .fertig{flex-direction:column;align-items:center;font:900 3.5cqw/1.2 var(--display)}
+.regelblatt .fertig svg{color:var(--ok);width:10cqw;height:10cqw}
+.regelblatt .fertig h2{margin:0}
+.regelblatt .fertig + footer button{background:var(--gold);color:var(--ink)}
+.probe-wahl{display:flex;align-items:center;gap:.6vw;font:800 clamp(15px,1.35vw,25px)/1.2 var(--body);cursor:pointer;grid-column:1/-1}
+.probe-wahl input{width:1.3em;height:1.3em;accent-color:var(--gold);cursor:pointer}
+.stern:has(.spielname .probe) .lvlpts{display:none}
+.spielname .probe{display:block;font-size:min(1.3vw,2.4vh);margin-top:.5vh}
+@media (prefers-reduced-motion:reduce){
+  .regelblatt .weiter:active{transform:none}
+  .regelblatt .aktuell .nr{color:var(--fg);background:var(--panel);border-color:var(--muted)}
+  .regelblatt .aktuell .einstiegsbild{filter:none}
+}
 
 /* Mafia – die Rollen nutzen die ganze Tafel, in beiden Ansichten nach Seite geordnet. */
 .inhalt .gd.mafia-setup{width:100%;--space:min(.65vw,1.15vh)}

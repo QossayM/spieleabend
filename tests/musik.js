@@ -6,6 +6,7 @@ const PORT = 9348, SP = 3028, B = "http://localhost:" + SP, sleep = ms => new Pr
 let ok = 0, bad = 0; const check = (c, m) => { c ? ok++ : bad++; console.log((c ? "OK  " : "FAIL") + " " + m); };
 
 const v = (game, phase, x) => ({ game, phase, endAt:1, ...x });
+check(["einstieg","probeEnde"].every(phase => ["sch","mafia","wb"].every(game => musikWahl(v(game,phase),10) === "lobby")), "Regeltafel und Probeende bleiben bei der Lobby-Musik");
 check(musikWahl(null, 0) === "lobby" && musikWahl({ game:null }, 0) === "lobby" && musikWahl(v("sch", "end"), 0) === "lobby" && musikWahl(v("sch", "reveal"), 0) === "lobby", "Lobby, Auflösung und Endstand: muntere Musik");
 check(musikWahl(v("sch", "guess", { time:60 }), 40) === "wachsen" && musikWahl(v("sch", "guess", { time:60 }), 0) === "denken" && musikWahl(v("sch", "guess", { endAt:null }), 0) === "denken", "Schätzen: mit Uhr wachsende Spuren, ohne Uhr nur ruhig");
 const sp = (x, ...l) => l.map(left => musikSpuren(v("sch", "guess", x), left)).join("");

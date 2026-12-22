@@ -14,7 +14,7 @@ function musikSpuren(v, left){
 }
 // Welches Stück passt? left = Sekunden bis zum Ende der Uhr. Mafia hat eigene Stücke für Nacht und Abstimmung (erst wenn die Uhr läuft, also nach der Ansage), die Wortbombe nie Zeitdruck (verriete den Knall).
 function musikWahl(v, left){
-  if (!v || !v.game || v.phase === "end") return "lobby";
+  if (!v || !v.game || ["end","einstieg","probeEnde"].includes(v.phase)) return "lobby";
   if (v.game === "mafia") return v.phase === "over" ? "lobby" : v.phase === "night" ? "nacht" : v.phase === "vote" && left > 0 ? "urteil" : "denken";
   if (!(MUSIK_DENKEN[v.game] || []).includes(v.phase)) return "lobby";
   return v.endAt && v.game !== "wb" && left > 0 ? "wachsen" : v.game !== "spy" && letzteRunde(v) ? "finale" : "denken";   // Spion: minutenlanges Reden, da bleibt es ruhig
