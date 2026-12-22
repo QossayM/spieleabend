@@ -1,7 +1,7 @@
 """Baut die Hintergrundmusik (public/sfx/musik-*.mp3) aus denselben CC0-Orchesteraufnahmen wie die Effekte, für die Mafia-Nacht dazu CC0-Naturaufnahmen.
-Aufruf: ~/.spieleabend-stimme/bin/python klang/musik.py [lobby lobby2 lobby3 denken denken2 denken3 druck nacht urteil]   (braucht numpy, scipy, ffmpeg)
+Aufruf: ~/.spieleabend-stimme/bin/python klang/musik.py [lobby lobby2 lobby3 denken denken2 denken3 finale nacht urteil | wachsen | hoerprobe-wachsen]   (braucht numpy, scipy, ffmpeg)
 Alle Stücke: 120 Schläge pro Minute (1 Takt = 2 s, jeder zweite Schlag trifft das Sekundenticken), C-Dur.
-lobby und denken (samt Varianten 2 und 3) sind nahtlose Schleifen von 64 s, druck steigert sich 16 s lang bis zum Gong. nacht (Schleife, 64 s) und urteil (Abstimmung, 60 s) gehören zu Mafia. finale ist denken für die letzte Runde, treibend (Schleife, 64 s). Vor jedem Stück liegen VOR Sekunden
+lobby und denken (samt Varianten 2 und 3) sind nahtlose Schleifen von 64 s, wachsen baut vier Spuren (musik-w-*.mp3, je 16 s), die musik.js bei laufender Uhr nach Restzeit einblendet. nacht (Schleife, 64 s) und urteil (Abstimmung, 60 s) gehören zu Mafia. finale ist denken für die letzte Runde, treibend (Schleife, 64 s). Vor jedem Stück liegen VOR Sekunden
 Vorlauf (MUSIK_VOR in klang.js), damit MP3-Ränder die Schleife nicht stören."""
 import functools, os, subprocess, sys
 import numpy as np
@@ -88,26 +88,8 @@ def denken():
         for a in (2, 6): m.schlag(hp(load("Percussion/Claves1_Hit_v1_rr1_Sum"), 300), t + 1, a, .025, -.4, .4)
     return m.schleife()
 
-def druck():
-    """Die letzten 16 Sekunden: pulsierende Celli, steigende Muster, immer dichter; endet offen auf G7, der Gong löst auf."""
-    m = Stueck(8, nach=1.5)
-    folge = [(45, (57, 60, 64)), (45, (60, 64, 69)), (41, (57, 60, 65)), (41, (60, 65, 69)), (38, (62, 65, 69)), (38, (65, 69, 74)), (43, (62, 67, 71)), (43, (65, 71, 74))]
-    for t, (g, d) in enumerate(folge):
-        k = .55 + .45 * t / 7                                       # wächst über die ganze Strecke
-        for a in range(8):
-            m("spic", g + 12 if a % 4 != 3 else g + 19, t, a, .42 * k * (1.15 if a % 4 == 0 else .8), -.2, .2)
-            m("marimba", d[(0, 1, 2, 1, 0, 1, 2, 1)[a]] + 12, t, a, .3 * k * (1.1 if a % 4 == 0 else .8), .25, .25)
-            m.schlag(hp(load(SHAKER % (1 + a)), 900), t, a, .09 * k, .35, .1)
-            if t >= 4: m("gspic", d[a % 3] + 12, t, a, .26 * k, .4, .25)
-            if t >= 6: m("gspic", d[(a + 1) % 3] + 12, t, a + .5, .2 * k, -.4, .25); m("spic", g + 12, t, a + .5, .22 * k, -.1, .2)
-        for a in (0, 4): m("bass", g if g > 40 else g + 12, t, a, .5 * k, 0, .15)
-        if t >= 2: pauke_leise(m, t, 0, .2 * k)
-        if t >= 4: pauke_leise(m, t, 4, .18 * k)
-        m.flaeche(d, t, 1, .1 * k, .25)
-    x = load("Percussion/Snare2-rollSN_v1_rr1_Sum")[:int(3.9 * SR)]; m.add(hp(x, 200) * np.linspace(0, 1, len(x))[:, None] ** 2, 12, .22, 0, .15)
-    return m.out(.6)
 def finale():
-    """Letzte Runde: denken mit Motor. Celli pulsieren, Bass und Pauke schieben, das Rundenmotiv blitzt kurz auf. Bleibt unter druck, damit der Schluss noch zulegt."""
+    """Letzte Runde: denken mit Motor. Celli pulsieren, Bass und Pauke schieben, das Rundenmotiv blitzt kurz auf. Läuft nur ohne Uhr; mit Uhr wachsen die Spuren."""
     m = Stueck(32)
     folge = [(45, (57, 64, 69, 72)), (41, (57, 60, 65, 72)), (48, (55, 64, 67, 72)), (43, (55, 62, 67, 74)),
              (45, (57, 64, 69, 76)), (41, (57, 65, 69, 72)), (50, (57, 65, 69, 74)), (43, (59, 62, 67, 74))]
@@ -278,14 +260,66 @@ def denken3():
         if n % 4 == 1: m("glock", d[3] + 12, t + 1, 0, .05, -.45, .6)
     return m.schleife()
 
+# ---------- Paket 10: Musik, die mitwächst. Vier Spuren zu 16 s (8 Takte), gleiche Akkorde, nahtlos; musik.js blendet sie nach Restzeit ein ----------
+WACHS = [(45, (57, 64, 69, 72)), (41, (57, 60, 65, 69)), (48, (55, 64, 67, 72)), (43, (55, 62, 67, 71)),
+         (45, (57, 60, 64, 69)), (41, (57, 65, 69, 72)), (50, (57, 62, 65, 69)), (43, (55, 59, 62, 67))]   # Am F C G Am F Dm G: endet offen, der Gong (C) löst auf
+@functools.lru_cache(None)
+def wachsen():
+    """Liefert die vier Spuren: grund (Harfe, Bratschen, Cello), trommel (Shaker, Snare, leise Pauke), bass (pulsierende Celli und Bass), hektik (Geigen, Marimba, Wirbel)."""
+    sp = [Stueck(8) for _ in range(4)]; grund, trommel, bass, hektik = sp
+    for t, (g, d) in enumerate(WACHS):
+        grund("cello", g, t, 0, .4, 0, .3); grund("bass", g, t, 0, .25, 0, .2); grund.flaeche(d[:3], t, 1, .12, .4)
+        for a in range(8):
+            if t % 4 == 3 and a == 7: continue
+            grund("harfe", d[(0, 1, 2, 3, 2, 1, 2, 1)[a]], t, a, .28 if a % 4 == 0 else .18, -.35 + .22 * (a % 4), .4)
+        if t % 2: grund("marimba", d[3], t, 3, .2, .35, .35)
+        for a in range(8): trommel.schlag(hp(load(SHAKER % (1 + (a + t) % 8)), 900), t, a, .12 if a % 2 == 0 else .075, .35, .1)
+        for a in (2, 6): trommel.schlag(hp(load("Percussion/Snare2-taps_v2_rr%d_Sum" % (1 + (a > 3))), 200), t, a, .13, .15)
+        trommel.schlag(_pauke(g), t, 0, .24, 0, .3); trommel.schlag(_pauke(g), t, 4, .12, 0, .3)
+        for a in range(8): bass("spic", g + 12 if a % 4 != 3 else g + 19, t, a, .36 * (1.2 if a % 4 == 0 else .75), -.2, .2)
+        for a in (0, 3, 4, 6): bass("bass", g if g > 40 else g + 12, t, a, .5 if a in (0, 4) else .32, 0, .15)
+        for a in range(8):
+            hektik("gspic", d[(1, 2, 3, 2)[a % 4]] + 12, t, a, .2, .4, .25); hektik("gspic", d[(3, 2, 1, 2)[a % 4]] + 12, t, a + .5, .15, -.4, .25)
+            if a % 2 == 0: hektik("marimba", d[(0, 2, 1, 3)[a // 2]] + 12, t, a, .26, .25, .25)
+        for a in (2, 6): pauke_leise(hektik, t, a, .14)
+    x = load("Percussion/Snare2-rollSN_v1_rr1_Sum")[:int(1.9 * SR)]; hektik.add(hp(x, 200) * np.linspace(0, 1, len(x))[:, None] ** 2, 14, .16, 0, .15)   # Wirbel in die nächste Eins
+    return [m.schleife() for m in sp]
+WACHS_NAMEN = ("grund", "trommel", "bass", "hektik")
+
+def hoerprobe_wachsen():
+    """64 s Uhr: alle 16 s kommt eine Spur dazu (je 1 s eingeblendet), am Ende der Gong."""
+    st = wachsen(); n = len(st[0]); x = np.zeros((4 * n + int(3.4 * SR), 2))
+    for i, y in enumerate(st):
+        for k in range(i, 4):
+            z = y.copy()
+            if k == i: z[:SR] *= np.linspace(0, 1, SR)[:, None]
+            x[k * n:(k + 1) * n] += z
+    x[4 * n:4 * n + SR] += st[0][:SR] * np.linspace(1, 0, SR)[:, None] * .3
+    g = e.zeit(); x[4 * n:4 * n + len(g)] += g * .9
+    return x
+
 def lufs(x):
     r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-i", "-", "-af", "ebur128", "-f", "null", "-"], input=x.astype(np.float32).tobytes(), capture_output=True).stderr.decode()
     return float(r.rsplit("I:", 1)[1].split()[0])
 
 # Name -> (Funktion, Lautheit in LUFS, Schleife?)
-ALLE = {"lobby":(lobby, -16, True), "denken":(denken, -19, True), "lobby2":(lobby2, -16, True), "lobby3":(lobby3, -16, True), "denken2":(denken2, -19, True), "denken3":(denken3, -19, True), "druck":(druck, -16, False), "finale":(finale, -18, True),
+ALLE = {"lobby":(lobby, -16, True), "denken":(denken, -19, True), "lobby2":(lobby2, -16, True), "lobby3":(lobby3, -16, True), "denken2":(denken2, -19, True), "denken3":(denken3, -19, True), "finale":(finale, -18, True),
         "nacht":(nacht, -23, True), "urteil":(urteil, -18, False)}
+WACHS_LUFS = -17                                                    # alle vier Spuren zusammen; jede Spur bekommt denselben Faktor
+def wachs_spuren():
+    st = wachsen(); f = 10 ** ((WACHS_LUFS - lufs(sum(st))) / 20); return [y * f for y in st]
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["hoerprobe-wachsen"]:                       # ZIEL=Designideen/Klang
+        x = hoerprobe_wachsen(); x = limit(x * 10 ** ((WACHS_LUFS - lufs(x[:-4 * SR])) / 20)); f = os.path.join(e.OUT, "Hoerprobe-Wachsen.mp3")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-i", "-", "-c:a", "libmp3lame", "-b:a", "160k", f], input=x.astype(np.float32).tobytes(), check=True)
+        print(f, "%.1f s" % (len(x) / SR)); sys.exit()
+    if sys.argv[1:2] == ["wachsen"]:
+        v = int(VOR * SR)
+        for name, x in zip(WACHS_NAMEN, wachs_spuren()):
+            x = np.concatenate([x[-v:], x, x[:3 * v]]); f = os.path.join(e.OUT, "musik-w-%s.mp3" % name)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-i", "-", "-c:a", "libmp3lame", "-b:a", "128k", "-map_metadata", "-1", f], input=x.astype(np.float32).tobytes(), check=True)
+            print("%-8s %5.1f s  %6.1f LUFS  Spitze %.2f  %4d KB" % (name, len(x) / SR, lufs(x), np.abs(x).max(), os.path.getsize(f) // 1024))
+        sys.exit()
     for name in sys.argv[1:] or ALLE:
         fn, ziel, rund = ALLE[name]; x = fn(); x = x * 10 ** ((ziel - lufs(x)) / 20); v = int(VOR * SR)
         x = limit(np.concatenate([x[-v:], x, x[:3 * v]]) if rund else np.concatenate([np.zeros((v, 2)), x]))

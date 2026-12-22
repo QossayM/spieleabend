@@ -8,7 +8,7 @@
   - Große Dateien (`host.html`, `server.js`, `player.html`) nie ganz lesen, nur gezielt mit `rg` oder Zeilenbereichen.
   - Screenshots und Bilder nur nach Layoutänderungen ansehen: eine Fernseher- und eine Handygröße. Den Rest prüft `measure.js` als Text.
   - Entwürfe nur auf Wunsch, höchstens zwei Varianten. Bei Unklarheit kurz fragen, statt mehrere Varianten zu bauen.
-  - Tests: während der Arbeit nur die betroffenen Gruppen (`tests/run.sh stirn`), die volle Reihe einmal am Ende.
+  - Tests: pro Aufgabe nur die betroffenen Gruppen (`tests/run.sh stirn klang`). Die volle Reihe (>10 Min.) nur vor Commit/Push oder wenn `server.js` bzw. gemeinsame Dateien (`common.js`, `style.css`, `avatars.js`) geändert wurden.
   - Bei reinen Änderungen in `Designideen/` (kein Spielcode) keine Tests und kein `measure.js`, nur die Entwurfsdatei selbst prüfen.
   - Lange Testläufe einmal starten und erst am Ende lesen, nicht zwischendurch nachsehen (jede Abfrage schickt den ganzen Verlauf erneut mit). Ein roter Test ohne Bezug zur Aufgabe kommt in die Übergabe, wird nicht untersucht.
   - Übergabe-Einträge höchstens drei Zeilen, im Verlauf eine Zeile pro Aufgabe. Die Datei unter etwa 50 Zeilen halten, Altes nach `UEBERGABE-ARCHIV.md` verschieben.
@@ -37,8 +37,8 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
   `fitStage()` zoomt die Bühne, damit der TV nie scrollt. Mafia-Erzähler: `mafNarration`, `narrate`, `browserSay`, `ttsFetch`.
 - `public/player.html` (~1300 Z.): Handy, gleiche `render<Spiel>(c)`-Struktur.
 - `public/sfx/`: Erzähler-Geräusche (CC0, Quellen in `QUELLEN.md`), in host.html `sfx`, `narrFxOf`. Sätze wählt `pickV` mit Verlauf (`pickHist`, keine Wiederholungen). Running Gags pro Name: `mafGag`, Bilanz `mafBilanz` (localStorage am TV).
-- `public/klang.js`: Spielgeräusche am TV (`klangDiff` = welcher Wechsel klingt wie, Countdown, Siegerehrung; `klangPunkte`/`zaehlAn` = Punkte zählen hoch, Führungswechsel). Klänge baut `klang/effekte.py`, alles in C-Dur.
-- `public/musik.js`: Hintergrundmusik am TV (`musikWahl` = welches Stück in welcher Phase: Lobby, Nachdenken, Zeitdruck, Mafia-Nacht, Mafia-Abstimmung; `musikRede` = leiser, solange der Erzähler spricht; `musikVol`, Überblendung `musikSync`; Lobby und Nachdenken haben je drei Fassungen, reihum über `musikFassung`). Stücke baut `klang/musik.py` (120 BPM, C-Dur). Offene Sound-Pakete: `klang/PLAN.md`.
+- `public/klang.js`: Spielgeräusche am TV (`klangDiff` = welcher Wechsel klingt wie, Countdown, Siegerehrung; `klangReakt`/`reaktSpielen` = Reaktionen 👏😂😱🥁 vom Handy, Server `react`/`reactOk`; `klangPunkte`/`zaehlAn` = Punkte zählen hoch, Führungswechsel). Klänge baut `klang/effekte.py`, alles in C-Dur. Lautheit misst `python3 klang/pegel.py` (Erzähler-Geräusche: Ausgleich `SFX_DB` in host.html).
+- `public/musik.js`: Hintergrundmusik am TV (`musikWahl` = welches Stück in welcher Phase: Lobby, Nachdenken, mitwachsende Spuren bei laufender Uhr (`musikSpuren`), Mafia-Nacht, Mafia-Abstimmung; `musikRede` = leiser, solange der Erzähler spricht; `musikVol`, Überblendung `musikSync`; Lobby und Nachdenken haben je drei Fassungen, reihum über `musikFassung`). Stücke baut `klang/musik.py` (120 BPM, C-Dur). Offene Sound-Pakete: `klang/PLAN.md`.
 - `public/dran.js`: leises „Du bist dran“ am Handy (`dranKey` = wann, nie bei Spion/Mafia), Glocke in der Kopfzeile schaltet es ab.
 - `public/common.js` (`$`, `el`, `post`), `public/avatars.js` (`avatarEl`, `avs`, `withAv`), `public/style.css` (gemeinsam).
 - `ai.js`: Gemini/Groq-Helfer, ohne Schlüssel aus; `AI_MOCK=1` für Tests. `match.js`: Tippfehler-tolerante Antwortprüfung.
@@ -57,4 +57,4 @@ Bots für einen echten Raum: `BOTS=6 node tests/bots.js RAUMCODE` (Standard: Ren
 
 ## Regeln beim Ändern
 - Der TV darf nie scrollen: nach Layout-Änderungen `measure.js` laufen lassen. Handy darf scrollen.
-- Nach Änderungen `tests/run.sh` laufen lassen.
+- Nach Änderungen die betroffenen Testgruppen laufen lassen; `tests/run.sh` (volle Reihe) vor Commit/Push und nach Änderungen an `server.js` oder gemeinsamen Dateien.

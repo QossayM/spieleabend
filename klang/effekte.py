@@ -610,6 +610,57 @@ def finale():
     return m.n("roehre", 72, 14 * T, .4, -.2, .6).n("glock", 91, 14 * T, .12, .3, .5).out(1.4)
 ALLE.update({"finale":(finale, -16)})
 
+# ---------- Reaktionen vom Handy: kurz und leise, damit drei gleichzeitig nicht nerven ----------
+def r_klatsch():
+    """👏 Ein kurzer Schwall echter Applaus (gleiche CC0-Aufnahme wie die Siegerehrung), schwillt an und ab."""
+    m = Mix(1.4); a = hp(load(APPLAUS)[int(2.5 * SR):int(3.6 * SR)], 250).copy(); a = a / np.sqrt((a ** 2).mean()) * .2
+    a *= np.sin(np.linspace(0, np.pi, len(a)))[:, None] ** .7
+    return m.add(a, 0, 1, 0, .1).out(.3)
+def r_lach():
+    """😂 Gestopfte Trompete kichert „hi-hi-hi-ha“ abwärts, Xylophon tupft mit."""
+    m = Mix(1.3)
+    for k, (p, v) in enumerate(((79, .8), (79, .7), (76, .8), (72, 1))):
+        at = k * .095; m.n("trpd", p, at, .5 * v, .2, .28, .06 if k < 3 else .2, .05); m.n("xylo", p + 12, at, .14 * v, -.2, .25)
+    return m.out(.4)
+def r_schreck():
+    """😱 Kurzer Schreck in a-Moll: Streicher-Tremolo rutscht hoch, tiefes Blech und Pauke darunter."""
+    m = Mix(1.6)
+    for p, pan in ((57, -.3), (60, 0), (64, .3)): m.n("celtrem", p, 0, .3, pan, .35, .5, .3)
+    m.n("pos", 45, 0, .35, -.1, .3, .35, .2).n("horn", 57, 0, .25, .2, .35, .35, .2); pauke(m, .5, 0, 3)
+    for k, p in enumerate((81, 84, 88)): m.n("streich", p, .03 + k * .04, .12, .3, .45, .3, .3)
+    return m.out(.5)
+def r_tusch():
+    """🥁 Ba-dum-tss: zwei Schläge auf der kleinen Trommel und Bassdrum, dann das Becken."""
+    m = Mix(1.5); T = .125
+    m.add(load("Percussion/Snare2-HitSN_v5_rr1_Sum"), 0, .35, .1, .15).add(load("Percussion/BDrumNewhit_v7_rr1_Sum"), T, .45, 0, .15)
+    m.add(load("Percussion/Snare2-HitSN_v5_rr2_Sum"), T, .3, .1, .15)
+    return m.add(hp(load("Percussion/cymbal-crash1_mf_rr1"), 300), 3 * T, .35, .25, .2).out(.6)
+ALLE.update({"r-klatsch":(r_klatsch, -24), "r-lach":(r_lach, -24), "r-schreck":(r_schreck, -24), "r-tusch":(r_tusch, -24)})
+
+# ---------- Erkennungston pro Spieler: jede Vorlage (Avatar 0–29) hat ihr eigenes Motiv aus drei Tönen ----------
+# Töne aus C-Dur (G4–E6), der letzte ist ein Ton des C-Dur-Akkords, damit es immer „ankommt“. Ausgewählt werden die 30 Folgen,
+# die sich am stärksten voneinander unterscheiden (Tonhöhe und Richtung). Dazu drei Rhythmen mit je eigener Klangfarbe.
+SIG_N = 30
+def sig_folgen():
+    skala, akk = [67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84, 86, 88], {72, 76, 79, 84, 88}
+    alle = [(a, b, c) for a in skala for b in skala for c in akk if a != b and b != c and abs(b - a) <= 9 and abs(c - b) <= 9 and 3 <= max(a, b, c) - min(a, b, c) <= 12]
+    sgn = lambda x: (x > 0) - (x < 0)
+    def abst(x, y):
+        return sum(abs(p - q) for p, q in zip(x, y)) + 4 * sum(sgn(x[k + 1] - x[k]) != sgn(y[k + 1] - y[k]) for k in range(2)) + 2 * (x[2] != y[2])
+    wahl = [(72, 76, 79)]
+    while len(wahl) < SIG_N: wahl.append(max((f for f in alle if f not in wahl), key=lambda f: min(abst(f, w) for w in wahl)))
+    return wahl
+SIG_RHYTHMUS = [(0, .125, .25), (0, .25, .5), (0, .125, .375)]   # Sechzehntel zur Musik (120 BPM)
+SIG_FARBE = [("marimba", "glock"), ("harfe", "geige"), ("zupf", "xylo")]
+def sig(i):
+    """Erkennungston: drei Töne, der letzte klingt aus, darunter leise der C-Dur-Grund."""
+    m = Mix(1.6); f = sig_folgen()[i]; r = SIG_RHYTHMUS[i % 3]; haupt, glanz = SIG_FARBE[i % 3]
+    for k, (at, p) in enumerate(zip(r, f)):
+        letzt = k == 2; m.n(haupt, p, at, .7 if letzt else .55, -.2 + .2 * k, .28)
+        if letzt: m.n(glanz, p + 12 if glanz == "glock" else p, at, .2, .25, .4)
+    return m.n("cello", 48, r[2], .3, 0, .3).out(.6)
+ALLE.update({"sig%d" % (i + 1): (lambda i=i: sig(i), -21) for i in range(30)})   # 30 = SIG_N (pegel.py liest diese Zeile ohne den Rest)
+
 if __name__ == "__main__":
     for name in sys.argv[1:] or ALLE:
         fn, ziel = ALLE[name]; x = fn(); x = limit(x * 10 ** ((ziel - loud(x)) / 20))

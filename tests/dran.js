@@ -1,5 +1,5 @@
 // „Du bist dran“ am Handy: Regel (dran.js) und echte Handy-Seite im stummen Chrome. Nie bei Spion oder Mafia, abschaltbar.
-const { dranKey, dranNeu } = require("../public/dran.js");
+const { dranKey, dranNeu, stnVibe } = require("../public/dran.js");
 const { spawn } = require("child_process"), fs = require("fs"), path = require("path"), os = require("os");
 const S = path.join(os.tmpdir(), "spieleabend-tests"); fs.mkdirSync(S, { recursive:true });
 const PORT = 9349, SP = 3029, B = "http://localhost:" + SP, sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -11,6 +11,15 @@ check(dranNeu(v("stn", "play", { turn:"b" }), v("stn", "play", { turn:"a" })) &&
 check(dranNeu(v("wb", "run", { passN:1 }), v("wb", "run", { passN:2, isHolder:true })) && !dranNeu(v("wb", "run", { passN:2, isHolder:true }), v("wb", "run", { passN:2, isHolder:true })) && !dranNeu(v("wb", "run", { passN:1, isHolder:true }), v("wb", "run", { passN:2 })), "Wortbombe: wer sie bekommt");
 const alles = { turn:0, isHolder:true, isExplainer:true, starter:"a", mine:{ spy:true }, step:"mafia" };
 check(["spy", "mafia"].every(g => ["roles", "talk", "vote", "last", "night", "day", "play", "run", "board", "who"].every(p => dranKey(v(g, p, alles)) === null && dranKey(v(g, p, { ...alles, turn:"a" })) === null)), "Spion und Mafia: nie");
+const sv = (x, y) => stnVibe(v("stn", "play", x), v("stn", "play", y)), lg = (id, ok) => ({ id, ok, fresh:true, text:"X" });
+check(sv({ turn:"a", turnN:3, mine:{} }, { turn:"b", turnN:4, mine:{ solved:{ rank:1 } }, lastGuess:lg("a", true) }) === "richtig", "Stirnraten-Vibration: selbst erraten");
+check(sv({ turn:"b", turnN:4, mine:{}, lastGuess:lg("a", false) }, { turn:"b", turnN:4, mine:{ solved:{ rank:1 } }, lastGuess:lg("a", true) }) === "richtig"
+  && stnVibe(v("stn", "play", { turn:"b", turnN:4, mine:{} }), v("stn", "reveal", { turnN:4, mine:{ solved:{ rank:2 } } })) === "richtig", "Stirnraten-Vibration: „Doch richtig“ der anderen, auch wenn danach aufgelöst wird");
+check(sv({ turn:"a", turnN:3, mine:{} }, { turn:"b", turnN:4, mine:{}, lastGuess:lg("a", false) }) === "falsch" && sv({ turn:"b", turnN:3, mine:{} }, { turn:"c", turnN:4, mine:{}, lastGuess:lg("b", false) }) === null
+  && sv({ turn:"b", turnN:3, mine:{} }, { turn:"c", turnN:4, mine:{}, lastGuess:lg("b", true) }) === null, "Stirnraten-Vibration: falsch nur beim eigenen Tipp, fremde Tipps still");
+check(sv({ turn:"b", turnN:3, mine:{} }, { turn:"a", turnN:4, mine:{} }) === "dran" && sv({ turn:"b", turnN:3, mine:{} }, { turn:"c", turnN:4, mine:{} }) === null, "Stirnraten-Vibration: kurz, wenn der eigene Zug kommt");
+check(stnVibe(null, v("stn", "play", { turn:"a", mine:{ solved:{} } })) === null && stnVibe(v("leo", "board", { turn:0 }), v("leo", "board", { turn:0, turnN:1 })) === null
+  && stnVibe(v("wb", "run", {}), v("stn", "play", { turn:"a", mine:{ solved:{} } })) === null, "Stirnraten-Vibration: neu geladen, Spielwechsel und andere Spiele still");
 check(!dranNeu(null, v("leo", "board", { turn:0 })) && dranKey({ game:"leo", phase:"board", turn:0 }) === null, "Neu geladen oder nicht dabei: still");
 
 const srv = spawn(process.execPath, [path.join(__dirname, "../server.js")], { env:{ ...process.env, PORT:SP, VOICE_KEY:"" }, stdio:"ignore" });
@@ -45,6 +54,11 @@ setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 60000);
   check(await runde() === "false", "Abgeschaltet: still");
   await cmd("Page.reload"); await bis(`typeof V !== "undefined" && V && V.you && !!document.querySelector(".dranknopf")`); check(await ev(`!dranAn && !!document.querySelector(".dranknopf.aus")`), "Bleibt nach dem Neuladen aus");
   await tipp(".dranknopf"); check(await bis(`dranAn && !!dranBuf`), "Wieder an");
+  const vib = `(() => { window.__v = []; navigator.vibrate = m => { __v.push(m.join("-")); return true; }; const y = { id:V.you.id, team:0 }, a = { game:"stn", phase:"play", you:y, turn:"x", turnN:1, mine:{} };
+    dranSync(a, { ...a, turn:y.id, turnN:2 }); dranSync({ ...a, turn:y.id, turnN:2 }, { ...a, turnN:3, lastGuess:{ id:y.id, ok:false, fresh:true } });
+    dranSync({ ...a, turn:y.id, turnN:4 }, { ...a, turnN:5, mine:{ solved:{ rank:1 } }, lastGuess:{ id:y.id, ok:true, fresh:true } }); return __v.join(); })()`;
+  check(await ev(vib) === "60,260,50-80-50", "Stirnraten: Handy vibriert bei dran, falsch, richtig");
+  await ev(`dranAn = false; 0`); check(await ev(vib) === "", "Glocke aus: keine Vibration"); await ev(`dranAn = true; 0`);
   if (process.env.BILD){ await sleep(500); fs.writeFileSync(process.env.BILD, Buffer.from((await cmd("Page.captureScreenshot")).result.data, "base64")); }
   check(!errs.length, "Keine Fehler auf der Seite " + errs.join(" | ").slice(0, 300)); done();
 })().catch(e => { check(false, "ABBRUCH " + e.message); done(); });

@@ -5,14 +5,22 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 ## In Arbeit
 
 ## Stand und offene Punkte
-- **Remote/live:** `origin/main` und `fork/main` mit Sound-Paketen A–D (21.12.).
+- **Remote/live:** `origin/main` und `fork/main` mit Sound-Paketen A–D und zweiter Staffel 1–5 (f675236, 22.12.).
 - **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo; Auswahl teils offen (u. a. `Designideen/TV-Spiel/`).
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 481 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
 
-- **Sounddesign, zweite Staffel:** sechs Pakete für eigene Chats, Beschreibung in `klang/PLAN.md`. 1 Mafia-Atmosphäre: eingebaut. 2 Punkte/Auflösungen: eingebaut. 3 Finale, 4 stumme Momente, 5 Musikvarianten: eingebaut. 6 Probe an der Box: offen.
+- **Sounddesign:** zweite Staffel 1–5 live; dritte Staffel 7–12 lokal fertig, Reihe 18/18 grün, noch nicht committet. Offen: 6 Probe an der Box und an Handys (Nutzer), Details `klang/PLAN.md`.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
-- 22.12. Claude – Gesamtprüfung Sound-Pakete 1–5 vor Push: volle Reihe 18/18 grün (waketest auf freiem Port, 3016 alter Server; endtest/e2e nach Chrome-Startfehler einzeln grün). Noch nicht committet.
+- 22.12. Claude – Sound-Paket 9: Reaktionen 👏😂😱🥁 vom Handy (nur Lobby/Auflösung/Ende, nie Spion/Mafia; 3 s Sperre, max. 3), TV Ton + Emoji. server.js, player/host.html, klang.js, effekte.py, sfx, tests/klang.js. measure + Reihe 18/18 grün. Offen: Box/Handy. Lokal.
+- 22.12. Claude – Gesamtprüfung Pakete 7, 8, 10–12: volle Reihe 18/18 grün, Syntax ok. Paket 9 danach fertig (siehe oben). Lokal, nicht committet.
+- 22.12. Claude – Sound-Paket 11: Motiv pro Figur `sig1–30` bei Beitritt, Führungswechsel, Sieg (nie Spion/Mafia/Teams). effekte.py, klang.js, sfx, QUELLEN, tests/klang.js. klang 81/81 grün. Offen: Box. Lokal.
+- 22.12. Claude – Sound-Paket 10: bei laufender Uhr 4 Spuren statt denken→druck (`musikSpuren`, `musik-w-*`, `druck` entfernt). musik.py/.js, pegel.py, sfx, tests/musik.js. musik+klang grün. Offen: Box. Lokal.
+- 22.12. Claude – Sound-Paket 8: drei Regler gab es schon (4a26fbe, kein alter Einzelwert zu übernehmen). Nur tests/klang.js: Erzähler-Regler geprüft, Wackler (Audio-Uhr) behoben; klang 8× grün, Reihe 17/18: rollen rot (5 Mafia-Sonderrollen, reiner Servertest, ohne Bezug, nicht untersucht). Lokal.
+- 22.12. Claude – Sound-Paket 7 Pegel: `klang/pegel.py` (misst sfx/pack), Schüsse +6/+2,8 dB per `SFX_DB` in host.html, Pegel-Test in tests/klang.js. Reihe 16/18, klang (Regler) und e2e einzeln grün. Offen: Box. Lokal.
+- 22.12. Claude – Sound-Paket 12: beim Stirnraten vibriert das Handy des Ratenden (dran/richtig/falsch, `stnVibe` in dran.js, Glocke aus = keine Vibration), kein Ton wegen Echo mit dem TV. dran.js, tests/dran.js. Reihe 17/18: klang rot „Lautstärke-Regler“ (TV, wohl paralleles Paket 7, nicht untersucht). Offen: an Android testen. Lokal.
+- 22.12. Claude – Dritte Staffel Sounddesign (Pakete 7–12) in klang/PLAN.md aufgeteilt. Nur Doku, keine Tests.
+- 22.12. Claude – Gesamtprüfung Sound-Pakete 1–5 vor Push: volle Reihe 18/18 grün (waketest auf freiem Port, 3016 alter Server; endtest/e2e nach Chrome-Startfehler einzeln grün). Commit f675236 auf origin und fork, live auf Render geprüft (host, klang/musik/dran.js bytegleich).
 - 21.12. Claude – Sound-Paket 3 Finale eingebaut: Motiv, `musik-finale`, Hinweis „Letzte Runde“ (`letzteRunde` in klang.js; act per `finale` in server.js). host.html, sterne.css, musik.js, sfx, Tests. measure grün, Reihe 16/18: wortbombe (Punkte-Prüfung) und randfaelle („Internet“) je 1× rot, einzeln je 3× grün. Offen: Box. Lokal.
 - 21.12. Claude – Sound-Paket 2: Punkte zählen am TV hoch, Akzent bei Führungswechsel, Spion/Bluff klingen je Ausgang. klang.js, host.html, server.js (`runde1`), sterne.css, effekte.py, sfx, tests/klang.js. measure + volle Reihe grün (Kopie, eigene Ports, mit Paket 1, 3, 4). Offen: an echter Box anhören. Lokal.
 - 21.12. Claude – Sound-Paket 5 eingebaut: je drei Fassungen für Lobby und Nachdenken, reihum (`musikFassung`), nur Benötigtes wird geladen. musik.js, musik.py, tests/musik.js (dort auch zwei Testzeilen von Paket 3 repariert), sfx, QUELLEN.md. Volle Reihe grün (18/18, Kopie mit eigenen Ports); musik einzeln 1 von 3 Läufen vor dem Browserstart hängen geblieben. Offen: anhören. Lokal.
@@ -40,13 +48,3 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 - 19.12. Claude – server.js: Stirnraten-Zug springt nach Rauswurf weiter (offline bleibt dran); Wortbombe: Halter >3 s offline → Bombe an Teammitglied, 1 s Sperre gegen Doppelklick-Zünden. randfaelle in run.sh (82 grün). Volle Reihe grün (endtest 1× Startfehler, einzeln 2× grün). Lokal.
 - 19.12. Claude – Randfälle Schätz-Duell, Stadt-Land-Fluss, Leopardy, Erklären (tests/randfaelle.js): alle grün, keine Lecks, kein Absturz. Gesamt 75 grün/7 rot (nur die 5 alten Funde + 2 Doppelklick). Nichts repariert.
 - 19.12. Claude – Randfälle Bluff/Wer bin ich/Spion in tests/randfaelle.js: nur Doppelklick auf „Abstimmen“ überspringt die Abstimmung (Bluff, Spion, per API); sonst grün, keine Lecks. Nichts repariert.
-- 19.12. Claude – Randfälle geprüft (tests/randfaelle.js): Doppelklick „Nächste Runde“ zündet sofort; Offline-Halter behält Bombe; Stirnraten-Zug bleibt bei weg/gekickt (TV „?“). Nichts repariert.
-- 19.12. Claude – Token sparen: Stimmen-/Erzählerteil aus CLAUDE.md nach `stimme/HINWEISE.md`, Zeilenangaben/Testliste aktualisiert, Sparregeln ergänzt, Übergabe gekürzt (Altes ins Archiv). CLAUDE.md, stimme/HINWEISE.md, UEBERGABE*.md.
-- 19.12. Claude – Fehlersuche ohne Spielfehler; tests/avtest.js wackelte (Figur 7 belegt), jetzt garantiert freie Figur, 6× grün. Lokal.
-- 19.12. Claude – KI-Moderator entfernt, KI-Prüfung bleibt. Commit 62eb36a, gepusht.
-- 19.12. Claude – Neues Teamspiel Wortbombe (`wb`). Commit 5d04c5c, gepusht.
-- 19.12. Claude – Leopardy: Themenauswahl, Fragen neu auf 100–800 verteilt. Commit a1da392.
-- 18.12. Codex – Endstand bis 5 Spalten, geteilte Plätze bei Gleichstand. Commit f4fde01.
-- 18.12. Claude – stimme.py: MLX-Cache 1 GB, nach jedem Satz geleert. Lokal. Offen: kürzere Vorlage senkt Speicherspitze.
-- 18.12. Codex – Mafia am TV bis 30 Personen geordnet. Commit 7dccd44.
-- 18.12. Claude – Mafia: neue Rollen, Erzähler erklärt Rollen, Stimmpaket 465. Commits 6220844…abb6e51.

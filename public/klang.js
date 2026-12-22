@@ -51,7 +51,8 @@ function klangPunkte(a, b, fuehrer){
   const einheit = b.game === "leo" ? 100 : 1, mehr = Math.max(0, ...Object.keys(bis).map(k => bis[k] - (von[k] || 0)));
   const n = Math.min(KLANG_ZAEHL, Math.ceil(mehr / einheit)), f = klangFuehrer(bis);
   const vorn = f != null && fuehrer != null && f !== fuehrer && !klangRunde1(b) && (n > 0 || (b.game === "act" && b.phase === "result")) ? f : null;
-  return n || vorn != null ? { von, bis, einheit, n, vorn, ab: !neu ? 0.6 : b.game === "wb" ? 2 :
+  const sig = vorn != null && !(b.teamScores && !(b.game === "sch" && b.mode === "solo")) ? klangSig(b, vorn) : null;   // nur wenn eine Person vorn liegt
+  return n || vorn != null ? { von, bis, einheit, n, vorn, sig, ab: !neu ? 0.6 : b.game === "wb" ? 2 :
     b.game === "slf" ? ZEILE_AB + ((b.cats || []).length - 1) * ZEILE_TAKT + 0.6 : 1.5 } : null;
 }
 // Stand nach j von n Schritten. Abzüge gelten sofort, gezählt wird nur nach oben.
@@ -69,13 +70,29 @@ function klangFertig(v){   // wie viele haben schon abgegeben? (steht auch am Fe
   if (v.game === "leo" && v.phase === "all" && v.cur.stage === "steal") return n(v.cur.ans, x => x.done && x.team !== v.cur.turn0);
   return 0;
 }
+// ---------- Erkennungston: jede Figur hat ihr Motiv aus drei Tönen (sig1–30, klang/effekte.py) ----------
+// Vorlagen 0–29 direkt, eigene Figuren (ab 1000) nach Nummer; ist das Motiv im Raum schon vergeben, das nächste freie.
+// Nie bei Spion und Mafia (verrät sonst, wer vorn liegt oder gewinnt), nie für Teams.
+const SIG_N = 30, KLANG_SIG = Array.from({ length:SIG_N }, (_, i) => "sig" + (i + 1));
+function klangSigs(v){
+  const frei = new Set(KLANG_SIG.keys()), m = {};
+  for (const p of (v && v.teams || []).flatMap(t => t.members)){
+    if (p.av == null || !frei.size) continue;
+    let k = (p.av < SIG_N ? p.av : p.av - 1000) % SIG_N; if (k < 0) k += SIG_N;
+    while (!frei.has(k)) k = (k + 1) % SIG_N;
+    frei.delete(k); m[p.id] = KLANG_SIG[k];
+  }
+  return m;
+}
+const klangSig = (v, id) => !v || v.game === "spy" || v.game === "mafia" || id == null ? null : klangSigs(v)[id] || null;
 // Unterschied zweier Stände -> Geräusche [[Name, Verzögerung in s, Lautstärke]]. „gag“ = nur selten spielen.
 function klangDiff(a, b){
   if (!a || !b || a.code !== b.code) return [];
   if (!b.game && a.game) return [];
   if (!b.game){   // Lobby: wer dazukommt, klingt; jeder Weitere einen Ton höher
     const da = v => v.teams.flatMap(t => t.members).map(p => p.id), alt = new Set(da(a)), n = da(b);
-    return n.some(id => !alt.has(id)) ? [["dazu" + ((n.length - 1) % 5 + 1), 0]] : [];
+    const neu = n.filter(id => !alt.has(id)), dazu = "dazu" + ((n.length - 1) % 5 + 1);   // einer allein: sein Motiv (4. Feld = Ersatz, falls noch nicht geladen)
+    return !neu.length ? [] : neu.length === 1 && klangSig(b, neu[0]) ? [[klangSig(b, neu[0]), 0, 1, dazu]] : [[dazu, 0]];
   }
   if (b.phase !== "end" && (a.game !== b.game || a.phase === "end")) return [["start", 0]];
   if (a.game !== b.game) return [];
@@ -122,12 +139,22 @@ function klangDiff(a, b){
   if (g === "leo" && b.phase === "all" && a.cur && a.cur.stage === "own" && b.cur.stage === "steal") return [["falsch", 0]];
   const n = klangFertig(b); return n <= klangFertig(a) ? [] : g === "sch" && n === b.guesses.length ? [["fertig", 0]] : [["ab" + Math.min(8, n), 0]];
 }
+// Reaktionen vom Handy: jede neue (Nummer n) einmal, Ton „r-…“. Ob sie erlaubt ist, entscheidet der Server (reactOk).
+const KLANG_REAKT = ["klatsch", "lach", "schreck", "tusch"];
+const REAKT_EMOJI = { klatsch:"👏", lach:"😂", schreck:"😱", tusch:"🥁" };
+function klangReakt(a, b){
+  if (!a || !b || a.code !== b.code) return [];
+  const alt = Math.max(0, ...(a.reacts || []).map(x => x.n));
+  return (b.reacts || []).filter(x => x.n > alt && KLANG_REAKT.includes(x.e)).map(x => ["r-" + x.e, 0, 0.8, x.n]);
+}
 // Siegerehrung: wann wird welcher Platz sichtbar (Sekunden)? null = keine (alle gleich oder nur einer)
-function klangEhrung(ranking){
+function klangEhrung(ranking, v){
   const r = ranking || []; if (r.length < 2 || r[r.length - 1].rank === 1) return null;
   let t = 0.5; const s = [];
   for (const k of [3, 2]) if (r.some(x => x.rank === k)){ s.push({ rank:k, name:"platz" + k, at:t }); t += 1.3; }
   s.push({ rank:0, name:"wirbel", at:t }, { rank:1, name:"sieg", at:t + 2.25 });   // Wirbel 1,9 s, dann kurz Stille
+  const erste = r.filter(x => x.rank === 1), sig = erste.length === 1 ? klangSig(v, erste[0].id) : null;   // ein Sieger allein: sein Motiv über dem Applaus
+  if (sig) s.push({ rank:0, name:sig, at:t + 5.25 });
   return s;
 }
 // „Richtig“ und „Falsch“ gibt es in vier Fassungen: zufällig, aber keine der letzten beiden noch einmal
@@ -137,7 +164,7 @@ function klangFassung(name){
   const vor = fassungVor[name] || [], frei = Array.from({ length:n }, (_, i) => i + 1).filter(i => !vor.includes(i)), i = frei[Math.floor(Math.random() * frei.length)];
   fassungVor[name] = [i, ...vor].slice(0, 2); return i > 1 ? name + i : name;
 }
-if (typeof module !== "undefined") module.exports = { KLANG_EXTRA, letzteRunde, klangFassung, KLANG_FASSUNGEN, klangDiff, klangTick, klangAufl, klangEhrung, klangEigene, klangStand, klangFuehrer, klangPunkte, klangZwischen };
+if (typeof module !== "undefined") module.exports = { KLANG_REAKT, REAKT_EMOJI, klangReakt, KLANG_EXTRA, letzteRunde, klangFassung, KLANG_FASSUNGEN, klangDiff, klangTick, klangAufl, klangEhrung, klangSigs, klangSig, KLANG_SIG, klangEigene, klangStand, klangFuehrer, klangPunkte, klangZwischen };
 
 /* ---------- Abspielen (nutzt audioCtx, actx, tonZiel, V, render, host aus host.html, musG und musikWeg aus musik.js) ---------- */
 const KLANG_NAMEN = ["tick", "tack", "start", "runde", "finale", ...[1, 2, 3, 4, 5].map(i => "dazu" + i), ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => "ab" + i), ...[1, 2, 3, 4, 5].map(i => "treffer" + i), "puls1", "puls2", "puls3",
@@ -151,7 +178,7 @@ let ehrung = null;   // { ab: Plätze ab hier sichtbar, srcs, timer }
 const klangHoerbar = () => klangAn && !!actx && actx.state === "running" && !!klangBufs.aufloesung && !!klangBufs.sieg;
 function klangLaden(spiel){   // die eigenen Klänge erst, wenn das Spiel dran ist
   if (!klangAn || !audioCtx()) return;
-  [...klangEigene(spiel), ...(KLANG_AUSGANG[spiel] || []), ...(KLANG_EXTRA[spiel] || []), ...(spiel === "wb" ? KLANG_WB : spiel === "mafia" ? KLANG_MAF : []), ...KLANG_NAMEN].forEach(n => { if (klangBufs[n] !== undefined) return; klangBufs[n] = null;
+  [...klangEigene(spiel), ...KLANG_SIG, ...(KLANG_AUSGANG[spiel] || []), ...(KLANG_EXTRA[spiel] || []), ...KLANG_REAKT.map(e => "r-" + e), ...(spiel === "wb" ? KLANG_WB : spiel === "mafia" ? KLANG_MAF : []), ...KLANG_NAMEN].forEach(n => { if (klangBufs[n] !== undefined) return; klangBufs[n] = null;
     fetch("/sfx/" + n + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => actx.decodeAudioData(a))
       .then(b => { klangBufs[n] = b; klangMelden(); }).catch(() => { delete klangBufs[n]; }); });
 }
@@ -169,9 +196,9 @@ function musikLeise(auf, sek){   // schnell runter, nach sek sanft zurück
 function klangMelden(){ const on = klangHoerbar(); if (V && V.game && on !== klangFx){ klangFx = on; host("fx", { on }); } }
 function ehrungAus(){ if (!ehrung) return; clearTimeout(ehrung.timer); ehrung.srcs.forEach(s => { try { s && s.stop(); } catch(e){} }); ehrung = null; musikLeise(1, 0); }
 function ehrungAn(ranking){
-  const plan = klangEhrung(ranking); if (!plan){ klang("aufloesung"); musikLeise(0.25, 1.5); return; }
+  const plan = klangEhrung(ranking, V); if (!plan){ klang("aufloesung"); musikLeise(0.25, 1.5); return; }
   ehrungAus(); const e = ehrung = { ab:4, srcs:plan.map(p => klang(p.name, p.at)), timer:null }, t0 = performance.now();
-  musikLeise(0.12, plan[plan.length - 1].at + 5.5);
+  musikLeise(0.12, plan.find(p => p.name === "sieg").at + 5.5);
   const schritte = plan.filter(p => p.rank), weiter = () => {
     const p = schritte.shift(); if (!p || ehrung !== e) return;
     e.timer = setTimeout(() => { if (ehrung !== e) return; e.ab = p.rank; render(); weiter(); }, Math.max(0, p.at * 1000 - (performance.now() - t0)));
@@ -189,7 +216,7 @@ function zaehlAn(z){
   const um = (sek, f) => { e.timer = setTimeout(() => { if (zaehlung === e) f(); }, Math.max(0, sek * 1000 - (performance.now() - t0))); };
   if (klangHoerbar()){
     for (let j = 0; j < z.n; j++) e.srcs.push(klang("zaehl" + (KLANG_ZAEHL - z.n + j + 1), z.ab + j * KLANG_SCHRITT));   // die letzten n Töne: endet immer auf dem Grundton
-    if (z.vorn != null) e.srcs.push(e.akzent = klang("fuehrung", ende));
+    if (z.vorn != null) e.srcs.push(e.akzent = (z.sig && klang(z.sig, ende)) || klang("fuehrung", ende));
     musikLeise(0.25, ende + (z.vorn != null ? 1 : 0.2));
   }
   const fertig = () => { zaehlung = null; render(); };
@@ -222,15 +249,28 @@ function klangSync(){
   const z = zaehlSync(a, b);
   if (klangHoerbar()) klangSpielen(a, b, z);
   if (z) zaehlAn(z);
+  reaktSpielen(a, b);
+}
+// Reaktion: kurzer Ton (Musik bleibt), Emoji steigt am Rand auf. Nie mehr als 3 zugleich (Server).
+function reaktSpielen(a, b){
+  for (const [n, at, vol] of klangReakt(a, b)){
+    if (klangHoerbar()) klang(n, at, vol);
+    if (typeof document === "undefined") continue;
+    let box = document.getElementById("reaktTV"); if (!box){ box = document.createElement("div"); box.id = "reaktTV"; document.body.appendChild(box); }
+    const e = document.createElement("span"); e.className = "reakt"; e.textContent = REAKT_EMOJI[n.slice(2)];
+    e.style.left = (6 + Math.random() * 10) + "vw"; e.style.setProperty("--dx", (Math.random() * 6 - 3) + "vw");
+    box.appendChild(e); setTimeout(() => e.remove(), 2600);
+  }
 }
 function klangSpielen(a, b, z){
-  for (let [n, at, vol] of klangDiff(a, b)){
+  for (let [n, at, vol, ersatz] of klangDiff(a, b)){
+    if (ersatz && !klangBufs[n]) n = ersatz;
     if (n === "start" && b.game === "mafia" && voiceOn) continue;   // spielt der Erzähler selbst vor seinem ersten Satz (narrFxOf)
     if (n === "ENDE"){ ehrungAn(b.ranking); continue; }
     if (n === "gag"){ if ((z && z.vorn != null) || Date.now() - gagAt < 240000 || Math.random() < 0.4) continue; gagAt = Date.now(); n = "posaune"; }   // selten, sonst ist er nicht mehr lustig
     if (n === "falsch"){ if (Date.now() - falschAt < 1200) continue; falschAt = Date.now(); }
     const src = klang(n, at, vol); if (src && /^zeile/.test(n)) zeilen.push(src);
-    if (src && !/^ab/.test(n)) musikLeise(/^(treffer|dazu|wbgeb|hinweis|strich|gilt)/.test(n) ? 0.55 : 0.25, at + (/^(treffer|dazu|wbgeb|hinweis|strich|gilt)/.test(n) ? 0.5 : n === "start" ? 2.2 : n === "finale" ? 2.4 : 1.4));
+    if (src && !/^ab/.test(n)) musikLeise(/^(treffer|dazu|sig|wbgeb|hinweis|strich|gilt)/.test(n) ? 0.55 : 0.25, at + (/^(treffer|dazu|sig|wbgeb|hinweis|strich|gilt)/.test(n) ? 0.5 : n === "start" ? 2.2 : n === "finale" ? 2.4 : 1.4));
   }
 }
 // Neuer Stand vom Server: vor einer Auflösung 0,45 s Stille, dann erst zeigen

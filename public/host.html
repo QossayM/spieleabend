@@ -317,6 +317,11 @@ header.top{flex-wrap:wrap;row-gap:10px}
 .wb-bomb.live svg{animation:wbPulse var(--beat) ease-in-out infinite}
 .wb-bomb.live .wb-spark{animation:wbSpark .18s steps(2) infinite;transform-origin:104px 14px}
 .wb-bomb:not(.live) .wb-spark{display:none}
+/* Reaktionen vom Handy: steigen am linken Rand auf, fest über allem, verändern das Layout nicht */
+#reaktTV{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+#reaktTV .reakt{position:absolute;bottom:-12vh;font-size:9vh;line-height:1;animation:reaktAuf 2.5s cubic-bezier(.2,.7,.4,1) forwards;filter:drop-shadow(0 .4vh .8vh rgba(0,0,0,.4))}
+@keyframes reaktAuf{0%{transform:translate(0,0) scale(.6);opacity:0}12%{opacity:1;transform:translate(0,-12vh) scale(1.1)}80%{opacity:1}100%{transform:translate(var(--dx),-70vh) scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){#reaktTV .reakt{animation:reaktRuhig 2.5s forwards;bottom:12vh}@keyframes reaktRuhig{0%,100%{opacity:0}15%,80%{opacity:1}}}
 @keyframes wbPulse{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.07) rotate(2deg)}}
 @keyframes wbSpark{50%{transform:scale(1.35) rotate(20deg);opacity:.75}}
 .wb-holder{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
@@ -1860,6 +1865,7 @@ function lautDialog(){
 // Geplante Geräusche landen in narrSrcs, damit stopNarr sie mit abbricht.
 const SFX = { drum:["trommel"], shot:["schuss", "schuss2"], birds:["voegel", "voegel2"], tick:["tick"], tock:["tack"], auftakt:["start-mafia"] };
 const SFX_LEAD = { drum:2.4, birds:0.9, auftakt:2.9 }, SFX_VOL = { drum:0.9, shot:0.75, birds:0.7, tick:0.6, tock:0.6 }, sfxBufs = {};
+const SFX_DB = { schuss:6, schuss2:2.8 };   // Ausgleich je Aufnahme in dB, gemessen mit klang/pegel.py (Ziel im Spiel)
 let sfxN = 0;
 function sfxLoad(){
   if (!audioCtx()) return;
@@ -1869,9 +1875,9 @@ function sfxLoad(){
 }
 function sfx(kind, at){
   if (!voiceOn || !SFX[kind] || !audioCtx() || actx.state !== "running") return 0;
-  const list = SFX[kind], buf = sfxBufs[list[sfxN++ % list.length]];
+  const list = SFX[kind], datei = list[sfxN++ % list.length], buf = sfxBufs[datei];
   if (!buf){ sfxLoad(); return 0; }
-  const src = actx.createBufferSource(), g = actx.createGain(); src.buffer = buf; g.gain.value = SFX_VOL[kind] || 0.7;
+  const src = actx.createBufferSource(), g = actx.createGain(); src.buffer = buf; g.gain.value = (SFX_VOL[kind] || 0.7) * 10 ** ((SFX_DB[datei] || 0) / 20);
   src.connect(g); g.connect(tonZiel("erzaehler")); src.start(Math.max(actx.currentTime + 0.02, at || 0));
   if (kind !== "tick" && kind !== "tock") narrSrcs.push(src);
   return SFX_LEAD[kind] || 0;

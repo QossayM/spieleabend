@@ -1,5 +1,5 @@
 // Spielgeräusche: Regeln (klang.js) und echte Host-Seite im stummen Chrome: Abgabe, Pause, Auflösung, Siegerehrung, Handy verrät nichts
-const { KLANG_EXTRA, letzteRunde, klangFassung, KLANG_FASSUNGEN, klangDiff, klangTick, klangAufl, klangEhrung, klangEigene, klangFuehrer, klangPunkte, klangZwischen } = require("../public/klang.js");
+const { KLANG_REAKT, klangReakt, KLANG_EXTRA, letzteRunde, klangFassung, KLANG_FASSUNGEN, klangDiff, klangTick, klangAufl, klangEhrung, klangSigs, klangSig, KLANG_SIG, klangEigene, klangFuehrer, klangPunkte, klangZwischen } = require("../public/klang.js");
 const { spawn } = require("child_process"), fs = require("fs"), path = require("path"), os = require("os");
 const S = path.join(os.tmpdir(), "spieleabend-tests"); fs.mkdirSync(S, { recursive:true });
 const PORT = 9347, SP = 3027, B = "http://localhost:" + SP, sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -40,6 +40,11 @@ const spiele = ["sch", "leo", "act", "slf", "bluff", "who", "spy", "stn", "wb", 
 check(spiele.every(g => klangEigene(g)[0] === "start-" + g && klangEigene(g).every(n => fs.existsSync(path.join(__dirname, "../public/sfx", n + ".mp3")))), "Jedes Spiel hat sein Startmotiv, alle Dateien da");
 check(!klangEigene("spy").concat(klangEigene("mafia")).some(n => /^ab/.test(n)) && !klangEigene(null).length, "Spion und Mafia: keine eigenen Abgabetöne");
 check(namen(sch("reveal", [1]), sch("guess", [null])) === "runde" && namen(spy("reveal"), spy("talk")) === "runde", "Neue Runde klingt");
+// Pegel (Paket 7): jeder Effekt und jedes Musikstück höchstens ±2 LU vom Ziel in effekte.py/musik.py, Erzähler-Geräusche im Spiel (mit SFX_VOL)
+{ const { spawnSync } = require("child_process"), r = spawnSync("python3", [path.join(__dirname, "../klang/pegel.py"), "--json"], { encoding:"utf8" });
+  if (spawnSync("ffmpeg", ["-version"]).status !== 0 || r.status !== 0) console.log("SKIP Pegel (ffmpeg oder python3 fehlt) " + (r.stderr || "").slice(-200));
+  else { const p = JSON.parse(r.stdout), aus = p.filter(x => x.ab === null || Math.abs(x.ab) > 2);
+    check(p.length >= 140 && !aus.length, "Pegel: alle " + p.length + " Klänge im Ziel ±2 LU " + aus.map(x => x.name + " " + x.ab).join(", ")); } }
 // Letzte Runde: einmal einläuten, danach die normalen Töne
 const leoB = (phase, offen) => ({ game:"leo", code:"A", phase, cur:null, board:{ cats:["a", "b"], rows:[1, 2], used:Object.fromEntries(Array.from({ length:4 - offen }, (_, i) => [i, 0])) } });
 const bombe = (phase, ...s) => ({ game:"wb", code:"A", phase, goal:3, teamScores:s, teams:s.map(() => ({ members:[1] })) });
@@ -69,6 +74,18 @@ check(klangTick(uhr, 11) === null && klangTick(uhr, 9) === "tick" && klangTick(u
 check(klangTick({ ...uhr, game:"wb", phase:"run" }, 3) === null && klangTick({ game:"leo", phase:"result", endAt:1 }, 2) === null, "Wortbombe verrät nichts, Leopardy-Pause tickt nicht");
 check(klangEhrung([{ rank:1 }, { rank:1 }]) === null && klangEhrung([{ rank:1 }, { rank:2 }]).map(x => x.name).join() === "platz2,wirbel,sieg", "Siegerehrung nur mit Unterschied");
 check(klangEhrung([{ rank:1 }, { rank:2 }, { rank:3 }]).at(-1).at < 5.4, "Handys warten lange genug");
+// Erkennungston pro Figur
+const fig = (game, ...avs) => ({ game, code:"A", teams:[{ members:avs.map((av, i) => ({ id:"p" + i, av })) }, { members:[] }] });
+{ const m = klangSigs(fig(null, 0, 5, 29, 1005, 1000, 1030)), alle = Object.values(klangSigs(fig(null, ...Array.from({ length:30 }, (_, i) => i)))); 
+  check(m.p0 === "sig1" && m.p1 === "sig6" && m.p2 === "sig30" && m.p3 === "sig7" && m.p4 === "sig2" && m.p5 === "sig3" && new Set(alle).size === 30, "Jede Figur hat ihr Motiv, keine zwei gleich: " + JSON.stringify(m)); }
+check(KLANG_SIG.length === 30 && KLANG_SIG.every(n => fs.existsSync(path.join(__dirname, "../public/sfx", n + ".mp3"))), "Alle 30 Motive als Datei da");
+check(namen(fig(null, 3), fig(null, 3, 7)) === "sig8" && klangDiff(fig(null, 3), fig(null, 3, 7))[0][3] === "dazu2" && namen(fig(null), fig(null, 3, 7)) === "dazu2", "Beitritt: eigenes Motiv, mehrere zugleich der allgemeine Ton");
+check(klangSig(fig("spy", 3), "p0") === null && klangSig(fig("mafia", 3), "p0") === null && klangSig(fig("bluff", 3), "p0") === "sig4", "Nie bei Spion und Mafia");
+{ const b = (sc, x) => ({ ...st("bluff", "reveal", 2, sc), teams:fig(null, 4, 9).teams, ...x });
+  check(P2({ ...b({ p0:3, p1:3 }), phase:"vote" }, b({ p0:3, p1:4 }), "p0").sig === "sig10" && P2({ ...b({ p0:3, p1:3 }), phase:"vote", game:"spy" }, b({ p0:3, p1:4 }, { game:"spy" }), "p0").sig === null, "Führungswechsel: Motiv des Neuen, nicht beim Spion");
+  const e = klangEhrung([{ id:"p1", rank:1 }, { id:"p0", rank:2 }], b({}));
+  check(e.map(x => x.name).join() === "platz2,wirbel,sieg,sig10" && e.find(x => x.name === "sieg").at < 5.4 && klangEhrung([{ id:"p1", rank:1 }, { id:"p0", rank:2 }], b({}, { game:"spy" })).at(-1).name === "sieg"
+    && klangEhrung([{ team:0, rank:1 }, { team:1, rank:2 }], b({})).at(-1).name === "sieg", "Sieg: Motiv nach der Fanfare, nicht beim Spion und nicht für Teams"); }
 
 for (const n of ["richtig", "falsch"]){
   const x = Array.from({ length:400 }, () => klangFassung(n));
@@ -76,6 +93,11 @@ for (const n of ["richtig", "falsch"]){
 }
 check(klangFassung("fertig") === "fertig", "Andere Klänge bleiben gleich");
 
+// Reaktionen vom Handy: jede neue einmal, nichts beim Neuladen, alle Dateien da
+{ const r = (...n) => ({ code:"A", reacts:n.map(([n, e]) => ({ n, e })) }), nm = (a, b) => klangReakt(a, b).map(x => x[0]).join();
+  check(nm(r(), r([1, "klatsch"])) === "r-klatsch" && nm(r([1, "klatsch"]), r([1, "klatsch"], [2, "tusch"], [3, "lach"])) === "r-tusch,r-lach" && nm(r([2, "lach"]), r()) === "" && nm(null, r([1, "lach"])) === ""
+    && nm(r(), r([1, "boese"])) === "", "Reaktionen: jede neue einmal, Neuladen still, Unbekanntes nie");
+  check(KLANG_REAKT.every(e => fs.existsSync(path.join(__dirname, "../public/sfx/r-" + e + ".mp3"))), "Reaktionen: alle Dateien da"); }
 const srv = spawn(process.execPath, [path.join(__dirname, "../server.js")], { env:{ ...process.env, PORT:SP, VOICE_KEY:"" }, stdio:"ignore" });
 const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=" + PORT, "--user-data-dir=" + S + "/chrome-klang",
   "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--window-size=1280,720", "about:blank"], { stdio:"ignore" });
@@ -98,15 +120,17 @@ setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 120000);
   await ev(`host("start", { game:"sch", opts:{ mode:"solo", rounds:2, time:60, cats:[] } })`);
   check(await bis(`klangHoerbar() && klangFx === true`), "Klänge geladen, Server weiß Bescheid");
   check(await ev(`KLANG_NAMEN.every(x => klangBufs[x])`) || (await sleep(1500), await ev(`KLANG_NAMEN.every(x => klangBufs[x])`)), "Alle Dateien da und lesbar");
-  check(await ev(`/^dazu/.test(__k[0]) && __k.at(-1) === "start" && !/stumm/.test(__k.join())`), "Beitritt und Start klingt: " + await ev(`__k.join()`)); await ev(`__k.length = 0`);
+  check((await post("react", { room, token:P[0], e:"klatsch" })).ok === false, "Reaktion beim Schätzen gesperrt");
+  check(await ev(`/^(dazu|sig)/.test(__k[0]) && __k.at(-1) === "start" && !/stumm/.test(__k.join())`), "Beitritt und Start klingt: " + await ev(`__k.join()`)); await ev(`__k.length = 0`);
   // Mischpult: laute Summe bleibt unter Vollaussteuerung, Regler wirken und werden gemerkt
   const spitze = await ev(`(async () => { const echt = actx, p0 = pult; let r; try { actx = new OfflineAudioContext(1, 44100, 44100); pult = null;
     for (const k of ["effekte", "erzaehler"]) { const o = actx.createOscillator(), g = actx.createGain(); g.gain.value = 0.9; o.connect(g).connect(tonZiel(k)); o.start(); }
     r = (await actx.startRendering()).getChannelData(0).slice(4410).reduce((m, x) => Math.max(m, Math.abs(x)), 0); } finally { actx = echt; pult = p0; } return r; })()`);
   check(spitze > 0.4 && spitze < 1, "Limiter: Summe 1,8 kommt mit " + spitze.toFixed(2) + " heraus");
-  await ev(`lautDialog(); { const i = document.querySelectorAll(".laut input"); i[0].value = 0.5; i[0].oninput(); i[1].value = 0.2; i[1].oninput(); } 0`); await sleep(300);
-  check(await ev(`Math.abs(musikPegel() - 0.35 * 0.5 * 1.3) < 0.001 && Math.abs(pult.effekte.gain.value - 0.2) < 0.01 && store.get("spieleabend-laut").effekte === 0.2`), "Lautstärke-Regler wirken und werden gemerkt");
-  await ev(`document.querySelector(".laut").close(); setLaut("musik", 1); setLaut("effekte", 1); __k.length = 0`);
+  await ev(`lautDialog(); { const i = document.querySelectorAll(".laut input"); i[0].value = 0.5; i[0].oninput(); i[1].value = 0.2; i[1].oninput(); i[2].value = 0.7; i[2].oninput(); } 0`);
+  for (let n = 0; n < 30 && !await ev(`Math.abs(pult.effekte.gain.value - 0.2) < 0.01 && Math.abs(pult.erzaehler.gain.value - 0.7) < 0.01`); n++) await sleep(100);   // Audio-Uhr im Headless-Chrome läuft mal verzögert an
+  check(await ev(`Math.abs(musikPegel() - 0.35 * 0.5 * 1.3) < 0.001 && Math.abs(pult.effekte.gain.value - 0.2) < 0.01 && store.get("spieleabend-laut").effekte === 0.2 && Math.abs(pult.erzaehler.gain.value - 0.7) < 0.01 && pult.musik.gain.value === 1 && store.get("spieleabend-laut").erzaehler === 0.7`), "Drei Regler (Musik, Effekte, Erzähler) " + await ev(`[musikPegel(), pult.effekte.gain.value, pult.erzaehler.gain.value, pult.musik.gain.value, JSON.stringify(store.get("spieleabend-laut"))].join()`) + " wirken und werden gemerkt");
+  await ev(`document.querySelector(".laut").close(); setLaut("musik", 1); setLaut("effekte", 1); setLaut("erzaehler", 1); __k.length = 0`);
   const guess = (i, value) => post("act", { room, token:P[i], do:"guess", value });
   await guess(0, 1); await bis(`__k.length === 1`); await guess(1, 2); await bis(`__k.length === 2`);
   check(await ev(`__k.join()`) === "ab1,ab2", "Zwei Abgaben: " + await ev(`__k.join()`));
@@ -119,12 +143,12 @@ setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 120000);
   const pkt = `[...document.querySelectorAll("#scores .p[data-p]")].map(e => e.dataset.p + ":" + e.textContent).sort().join()`, echt = `V.guesses.map(p => p.id + ":" + (V.scores[p.id] || 0)).sort().join()`;
   check(await ev(`!!zaehlung && zaehlung.j === 0 && ${pkt} !== ${echt}`), "Vor dem Zählen steht der alte Stand");
   check(await bis(`!!document.querySelector("#scores .p.zaehlt")`, 3000), "Die Zahlen zählen sichtbar");
-  check(await bis(`!zaehlung`, 4000) && await ev(`${pkt} === ${echt}`) && await ev(`/zaehl8/.test(__k.join()) && !/stumm|fuehrung/.test(__k.join())`), "Fertig gezählt, in Runde 1 kein Führungsakzent: " + await ev(`__k.join()`));
+  check(await bis(`!zaehlung`, 4000) && await ev(`${pkt} === ${echt}`) && await ev(`/zaehl8/.test(__k.join()) && !/stumm|fuehrung|sig/.test(__k.join())`), "Fertig gezählt, in Runde 1 kein Führungsakzent: " + await ev(`__k.join()`));
   // Runde 2 mit Führungswechsel (Stand nachgestellt), mitten im Zählen neu zeichnen, dann abbrechen
   await ev(`__k.length = 0; window.__v = V; { const [x, y] = V.guesses.map(p => p.id), s = (a, b, phase) => ({ ...__v, round:1, phase, guesses:__v.guesses, scores:{ [x]:a, [y]:b } });
     V = s(5, 2, "guess"); render(); __k.length = 0; V = s(5, 9, "reveal"); render(); window.__y = y; } 0`);
   check(await bis(`zaehlung && zaehlung.j >= 2`, 3000) && await ev(`(render(), !!document.querySelector("#scores .p.zaehlt"))`), "Neuzeichnen stört das Zählen nicht");
-  check(await bis(`document.querySelector("#scores .p.vorn")?.dataset.p === __y`, 3000) && await ev(`/zaehl2.*zaehl8,fuehrung/.test(__k.join())`), "Führungswechsel mit Akzent: " + await ev(`__k.join()`));
+  check(await bis(`document.querySelector("#scores .p.vorn")?.dataset.p === __y`, 3000) && await ev(`/zaehl2.*zaehl8,sig[0-9]+$/.test(__k.join())`), "Führungswechsel mit Akzent: " + await ev(`__k.join()`));
   // Urteil mitten im Zählen umgedreht: endet auf dem neuen Stand, ohne Akzent
   await ev(`__k.length = 0; { const [x, y] = V.guesses.map(p => p.id); V = { ...V, phase:"guess", round:2, scores:{ [x]:5, [y]:2 } }; render(); V = { ...V, phase:"reveal", scores:{ [x]:5, [y]:9 } }; render(); } 0`);
   await bis(`zaehlung && zaehlung.j >= 1`, 3000); await ev(`V = { ...V, scores:{ ...V.scores, [__y]:4 } }; render(); window.__vorn = false; 0`);
@@ -166,9 +190,19 @@ setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 120000);
   await ev(`host("next")`); await bis(`V.phase === "write"`); check(await ev(`zeilen.length === 0`), "Nächste Runde: keine Töne mehr offen");
   await ev(`klangAn = false; host("slfStop")`); await bis(`V.phase === "review"`); await sleep(200); check(await ev(sicht) === "11111", "Ohne Ton steht die Tabelle sofort da"); await ev(`klangAn = true; 0`);
   // Mafia: das Motiv spielt der Erzähler vor dem ersten Satz, nicht doppelt
-  await ev(`host("lobby")`); await bis(`!V.game`); for (const name of ["Dea", "Eli"]) await post("join", { room, name });
+  await ev(`host("lobby")`); await bis(`!V.game`); for (const name of ["Dea", "Eli"]) P.push((await post("join", { room, name })).token);
+  // Reaktionen in der Lobby: Ton und Emoji am TV, Sperre pro Person, höchstens 3 zugleich, Dauerklick zählt einmal
+  await ev(`__k.length = 0`);
+  const rk = []; for (let i = 0; i < 5; i++) rk.push(await post("react", { room, token:P[0], e:"tusch" }));
+  check(rk[0].ok && rk.slice(1).every(x => x.wait), "Dauerklick: nur die erste Reaktion zählt");
+  check(await bis(`__k.includes("r-tusch") && document.querySelectorAll("#reaktTV .reakt").length === 1`) && await ev(`document.documentElement.scrollHeight <= innerHeight`), "TV: Ton und aufsteigendes Emoji, kein Scrollen");
+  const r2 = [await post("react", { room, token:P[1], e:"lach" }), await post("react", { room, token:P[2], e:"schreck" }), await post("react", { room, token:P[3], e:"klatsch" })];
+  check(r2[0].ok && r2[1].ok && r2[2].voll, "Höchstens 3 gleichzeitig am TV");
+  check(await bis(`["r-lach", "r-schreck"].every(n => __k.includes(n)) && __k.filter(n => /^r-/.test(n)).length === 3`), "Jede Reaktion klingt genau einmal: " + await ev(`__k.join()`));
+  check(await bis(`!V.reacts.length && !document.querySelector("#reaktTV .reakt")`, 4000), "Reaktionen verschwinden nach 2,5 s");
   await ev(`klangAn = true; klangLaden("mafia"); sfxLoad(); window.__fx = []; { const f = sfx; sfx = (k, a) => { const w = f(k, a); __fx.push(k + ":" + w); return w; }; } 0`); await bis(`sfxBufs["start-mafia"]`);
   await ev(`__k.length = 0; voiceOn = true; host("start", { game:"mafia", opts:{ rounds:1, time:120, extra:[] } })`); await bis(`V.game === "mafia"`);
+  check((await post("react", { room, token:P[4], e:"klatsch" })).ok === false, "Reaktion bei Mafia gesperrt");
   check(await bis(`__fx.length > 0`, 27000) && await ev(`__fx.join()`) === "auftakt:2.9" && !await ev(`__k.includes("start")`), "Mafia: Auftakt vor dem Erzähler, nur einmal: " + await ev(`__fx.join() + " / " + __k.join()`));
   check(!errs.length, "Keine Fehler auf der Seite " + errs.join(" | ").slice(0, 300)); done();
 })().catch(e => { check(false, "ABBRUCH " + e.message); done(); });

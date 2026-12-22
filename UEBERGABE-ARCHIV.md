@@ -170,3 +170,15 @@ Codex – Fanūs in der Lobby und Spielreaktionen in public/host.html, player.ht
 - 16.12. Codex – Showbühne für alle Spielseiten, C2-Abzeichen, Spielauswahl „Sternentaler“.
 - 16.12. Claude – Erzähleraussprache au/ch (`9c37cec`, cb5, Paket neu). Figurenbaukasten von Codex committet (`6934001`).
 - 16.12. Codex – Figurenbaukasten, gemeinsame Leitfäden (`AGENTS.md`, `CLAUDE.md`, Übergabe).
+
+## Aus der Übergabe verschoben (22.12.)
+- 18.12. Codex – Endstand bis 5 Spalten, geteilte Plätze bei Gleichstand. Commit f4fde01.
+- 18.12. Claude – stimme.py: MLX-Cache 1 GB, nach jedem Satz geleert. Lokal. Offen: kürzere Vorlage senkt Speicherspitze.
+- 18.12. Codex – Mafia am TV bis 30 Personen geordnet. Commit 7dccd44.
+- 18.12. Claude – Mafia: neue Rollen, Erzähler erklärt Rollen, Stimmpaket 465. Commits 6220844…abb6e51.
+- 19.12. Claude – Randfälle geprüft (tests/randfaelle.js): Doppelklick „Nächste Runde“ zündet sofort; Offline-Halter behält Bombe; Stirnraten-Zug bleibt bei weg/gekickt (TV „?“). Nichts repariert.
+- 19.12. Claude – Token sparen: Stimmen-/Erzählerteil aus CLAUDE.md nach `stimme/HINWEISE.md`, Zeilenangaben/Testliste aktualisiert, Sparregeln ergänzt, Übergabe gekürzt (Altes ins Archiv). CLAUDE.md, stimme/HINWEISE.md, UEBERGABE*.md.
+- 19.12. Claude – Fehlersuche ohne Spielfehler; tests/avtest.js wackelte (Figur 7 belegt), jetzt garantiert freie Figur, 6× grün. Lokal.
+- 19.12. Claude – KI-Moderator entfernt, KI-Prüfung bleibt. Commit 62eb36a, gepusht.
+- 19.12. Claude – Neues Teamspiel Wortbombe (`wb`). Commit 5d04c5c, gepusht.
+- 19.12. Claude – Leopardy: Themenauswahl, Fragen neu auf 100–800 verteilt. Commit a1da392.

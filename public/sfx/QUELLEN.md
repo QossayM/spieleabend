@@ -13,11 +13,11 @@ Geschnitten, gemischt und in der Lautstärke angeglichen mit ffmpeg.
 ## Gemeinsame Spielgeräusche
 
 `ab1–8`, `dazu1–5`, `runde`, `finale`, `start`, `treffer1–5`, `puls1–3`, `fertig`, `richtig`, `richtig2–4`, `falsch`, `falsch2–4`, `aufloesung`, `volltreffer`, `posaune`, `zeit`, `wirbel`, `platz2`, `platz3`, `sieg`,
-`zaehl1–8`, `fuehrung`, `erwischt`, `entkommen`, `reingefallen`, `durchschaut`,
+`zaehl1–8`, `fuehrung`, `erwischt`, `entkommen`, `reingefallen`, `durchschaut`, `sig1–30` (Erkennungston pro Figur),
 dazu pro Spiel `start-*`, `runde-*`, `ab*-*` (eigene Klangfarbe):
 arrangiert mit `klang/effekte.py` aus VS Chamber Orchestra Community Edition, CC0: https://github.com/sgossner/VSCO-2-CE
 
-- `musik-lobby`, `musik-lobby2`, `musik-lobby3`, `musik-denken`, `musik-denken2`, `musik-denken3`, `musik-druck`, `musik-finale`: eigene Stücke, gebaut mit `klang/musik.py` aus derselben Bibliothek (CC0).
+- `musik-lobby`, `musik-lobby2`, `musik-lobby3`, `musik-denken`, `musik-denken2`, `musik-denken3`, `musik-finale`, `musik-w-grund`, `musik-w-trommel`, `musik-w-bass`, `musik-w-hektik` (Spuren, die bei laufender Uhr dazukommen): eigene Stücke, gebaut mit `klang/musik.py` aus derselben Bibliothek (CC0).
 - Applaus in `sieg.mp3`: „applause cheer medium int theater“ (kyles), CC0: https://freesound.org/people/kyles/sounds/637159/
 
 ## Mafia
@@ -38,3 +38,5 @@ Geschnitten und gemischt mit `klang/effekte.py`, alle Aufnahmen CC0:
   „Mechanical alarm clock is ticking (SLAVA)“ (ST303) https://freesound.org/people/ST303/sounds/171043/
 - `wbknall`: „Explosion“ https://freesound.org/people/qubodup/sounds/182429/ und „Cannon Shot“ https://freesound.org/people/qubodup/sounds/187767/
   (qubodup, aus gemeinfreien Videos einer US-Behörde), dazu die große Trommel aus VSCO 2 CE.
+- `r-klatsch`, `r-lach`, `r-schreck`, `r-tusch` (Reaktionen vom Handy): selbst gebaut in `klang/effekte.py` aus VSCO 2 CE (CC0);
+  `r-klatsch` nutzt den Applaus aus `sieg.mp3` („applause cheer medium int theater“, kyles, CC0).

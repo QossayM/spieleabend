@@ -1491,11 +1491,28 @@ function lanUrls(){
     for (const a of list || []) if (a.family === "IPv4" && !a.internal) out.push(`http://${a.address}:${PORT}`);
   return out;
 }
+// Reaktionen vom Handy (👏 😂 😱 🥁): nur in Lobby, Auflösungen und am Ende, nie bei Spion und Mafia.
+// Sperre 3 s pro Person, höchstens 3 gleichzeitig am Fernseher (jede bleibt 2,5 s in der Liste).
+const REACT_E = ["klatsch", "lach", "schreck", "tusch"], REACT_SPERRE = 3000, REACT_DAUER = 2500, REACT_MAX = 3;
+const REACT_PHASEN = ["reveal", "result", "review", "boom", "end"];
+function reactOk(r){ const g = r.g; return !g || (g.kind !== "spy" && g.kind !== "mafia" && REACT_PHASEN.includes(g.phase)); }
+const reactsJetzt = r => (r.reacts || []).filter(x => Date.now() - x.at < REACT_DAUER);
+function react(r, p, e){
+  const now = Date.now();
+  if (!REACT_E.includes(e) || !reactOk(r)) return { ok:false };
+  if (now - (p.reactAt || 0) < REACT_SPERRE) return { ok:false, wait:true };
+  r.reacts = reactsJetzt(r); if (r.reacts.length >= REACT_MAX) return { ok:false, voll:true };
+  p.reactAt = now; r.reactN = (r.reactN || 0) + 1; r.reacts.push({ n:r.reactN, e, at:now });
+  setTimeout(() => { if (rooms.get(r.code) === r) broadcast(r); }, REACT_DAUER + 50);   // aus der Liste nehmen
+  return { ok:true };
+}
+
 function view(r, me, host){
   const g = r.g;
   const v = {
     now:Date.now(), code:r.code, host:!!host, urls:lanUrls(),
     you: me ? { id:me.id, name:me.name, team:me.team, av:me.av } : null,
+    reactOk:reactOk(r), reacts: host ? reactsJetzt(r).map(x => ({ n:x.n, e:x.e })) : undefined,
     teamCount:r.teamCount,
     teams:[...Array(r.teamCount).keys()].map(t => ({ name:r.teamNames[t], members:membersOf(r,t).map(p => ({ id:p.id, name:p.name, av:p.av, online:p.conns > 0, bot:!!p.bot })) })),
     game:g ? g.kind : null, lastResult:r.lastResult, schCats:SCH_CATS, leoCats:LEO.pool.map(c => c.name),
@@ -1967,6 +1984,7 @@ const server = http.createServer(async (req, res) => {
   const p = r.players.find(x => x.token === b.token);
   if (!p) return json(res, 401, { error:"unknown" });
   const g = r.g, k = g && g.kind;
+  if (action === "react"){ const x = react(r, p, String(b.e || "")); if (x.ok) broadcast(r); return json(res, 200, x); }
   if (action === "act" && g){
     switch (b.do){
       case "guess": {
