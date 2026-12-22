@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/.." || exit 1
 N=${NODE:-$(command -v node || echo /Users/qossay/.local/node-v24.22.3-darwin-arm64/bin/node)}
 TMP=${TMPDIR:-/tmp}/spieleabend-tests; mkdir -p "$TMP"
-ALL="klang musik fanus roles rollen mafia eyes narrsync tag full avtest stirn wortbombe randfaelle waketest endtest e2e"
+ALL="klang musik dran fanus roles rollen mafia eyes narrsync tag full avtest stirn wortbombe randfaelle waketest endtest e2e"
 WANT=${*:-$ALL}
 PORT=3011 VOICE_KEY=testkey "$N" server.js >/dev/null 2>&1 & P1=$!
 PORT=3012 VOICE_KEY=testkey "$N" server.js >/dev/null 2>&1 & P2=$!

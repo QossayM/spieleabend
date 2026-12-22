@@ -408,6 +408,16 @@ async function erklaeren(){
   await los(R); await R.host("actEnd"); await until(() => R.V().phase === "result"); await R.host("next"); await sleep(250);
   ok(R.V().phase === "end", "2 Personen: nach 20 Punkten und gleich vielen Zügen Endstand (Phase " + R.V().phase + ")");
   ende(R);
+  // Letzte Runde: Wer das Ziel erreicht, löst sie aus. „finale“ gilt erst für die Züge der anderen, danach ist Schluss.
+  R = await raum(["Ali", "Bea", "Cem", "Dana"]); { const { V, host } = R;
+    await host("start", { game:"act", opts:{ goal:20, time:60, modes:["say"], all:"aus" } }); await until(() => V().phase === "who");
+    const zug = async n => { const t = V().turn, e = R.byId(V().teams[t].members[0].id); await R.act(e, "claim"); await until(() => V().phase === "choose"); await R.act(e, "diff", { level:3 }); await until(() => V().phase === "ready");
+      await R.act(e, "go"); await until(() => V().phase === "run"); for (let i = 0; i < n; i++) await host("actGot", { team:t }); await until(() => V().teamScores[t] >= n * 3); };
+    await zug(7); ok(!V().finale, "Letzte Runde: noch nicht während des Zugs, der das Ziel erreicht");
+    await host("actEnd"); await until(() => V().phase === "result"); ok(V().finalRound && !V().finale, "Danach die Ansage: Die anderen ziehen nach");
+    await host("next"); await until(() => V().phase === "who"); ok(V().finale && V().finalRound, "Zug des anderen Teams: letzte Runde");
+    await zug(1); await host("actEnd"); await until(() => V().phase === "result"); ok(V().finale && !V().finalRound, "Nach dem letzten Zug keine falsche Ansage mehr");
+    await host("next"); ok(await until(() => V().phase === "end"), "Dann ist Schluss"); ende(R); }
 }
 
 (async () => {

@@ -92,6 +92,10 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .meav .eyebrow{display:block}
 .meav .avbtn{margin-top:8px;padding:6px 12px;font-size:14px}
 .head .avatar{width:32px;height:32px}
+.head .me{min-width:0}.head .team{flex:none}   /* bei langen Namen kürzt der Name, nicht das Team */
+.dranknopf{flex:none;width:40px;height:40px;margin:-3px -6px -3px 0;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--fg);cursor:pointer}
+.dranknopf.aus{color:var(--muted)}
+.dranknopf:focus-visible{outline:3px solid var(--gold)}
 .word{font:900 clamp(30px,10vw,52px)/1.08 var(--display);letter-spacing:-.04em;margin:0;text-align:center;text-wrap:balance;overflow-wrap:anywhere;hyphens:auto;color:var(--ink);
   background:var(--paper);border-radius:var(--r-panel);padding:26px 16px;box-shadow:0 6px 0 #cfc4b0}
 .mode{font:900 34px/1 var(--display);letter-spacing:-.04em;color:var(--mc);margin:0}
@@ -198,6 +202,7 @@ form.row .big{flex-grow:1}
 </div>
 <script src="/common.js"></script>
 <script src="/avatars.js"></script>
+<script src="/dran.js"></script>
 <script>
 const qs = new URLSearchParams(location.search);
 let room = (qs.get("r") || store.get("spieleabend-room") || "").toUpperCase();
@@ -230,7 +235,7 @@ function start(){
     if (token && !v.you){ store.del("spieleabend-token-" + room); token = ""; return start(); }
     const key = [v.game, v.phase, v.cur && v.cur.q, v.cur && v.cur.stage, v.isExplainer, v.round, v.hint].join("|");
     if (key !== lastKey && V){ if ((v.game === "leo" && v.phase === "all" && v.you && v.cur.stage === "steal" && v.you.team !== v.cur.turn0) || (v.game === "act" && v.isExplainer && v.phase === "choose") || (v.game === "leo" && v.phase === "board" && v.you && v.turn === v.you.team)) buzzFeel(); }
-    const fresh = key !== lastKey; lastKey = key; V = v; render();
+    const fresh = key !== lastKey; lastKey = key; dranSync(V, v); V = v; render();
     if (fresh){ const cd = $("card"); cd.classList.add("enter"); setTimeout(() => cd.classList.remove("enter"), 700); }
   }, ok => { connOk = ok; const c = document.querySelector(".head .conn"); if (c) c.textContent = ok ? "" : "offline"; },
   (t, d) => { if (t === "drawsync" && V && V.isExplainer && !pad.B.strokes.length) pad.B.sync(d); },
@@ -264,7 +269,7 @@ function _render(c){
   if (!V.you){ renderJoin(c); return; }
   const me = V.you, myT = V.teams[me.team];
   const head = h => { h.append(avatarEl(me.av), el("span", "me", me.name), el("span", "conn", connOk ? "" : "offline"));
-    const tc = el("span", "chip team", myT ? myT.name : ""); tc.style.setProperty("--c", TC(me.team)); h.appendChild(tc); };
+    const tc = el("span", "chip team", myT ? myT.name : ""); tc.style.setProperty("--c", TC(me.team)); h.append(tc, dranKnopf()); };
   c.style.setProperty("--c", TC(me.team));
   if (!V.game) renderLobby(c);
   else if (V.phase === "end") renderEnd(c);

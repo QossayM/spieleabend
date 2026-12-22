@@ -1,5 +1,5 @@
 // Spielgeräusche: Regeln (klang.js) und echte Host-Seite im stummen Chrome: Abgabe, Pause, Auflösung, Siegerehrung, Handy verrät nichts
-const { klangFassung, KLANG_FASSUNGEN, klangDiff, klangTick, klangAufl, klangEhrung, klangEigene } = require("../public/klang.js");
+const { KLANG_EXTRA, letzteRunde, klangFassung, KLANG_FASSUNGEN, klangDiff, klangTick, klangAufl, klangEhrung, klangEigene, klangFuehrer, klangPunkte, klangZwischen } = require("../public/klang.js");
 const { spawn } = require("child_process"), fs = require("fs"), path = require("path"), os = require("os");
 const S = path.join(os.tmpdir(), "spieleabend-tests"); fs.mkdirSync(S, { recursive:true });
 const PORT = 9347, SP = 3027, B = "http://localhost:" + SP, sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -14,6 +14,25 @@ check(namen(sch("guess", []), sch("reveal", [])) === "falsch", "Keiner hat gesch
 const spy = (phase, r, v) => ({ game:"spy", code:"A", phase, round:0, prog:[{ ready:r, voted:v }] });
 check(namen(spy("talk", false), spy("talk", true)) === "" && namen(spy("vote", 0, false), spy("vote", 0, true)) === "", "Spion: kein Ton für einzelne Handlungen");
 check(namen({ game:"mafia", code:"A", phase:"night" }, { game:"mafia", code:"A", phase:"morning" }) === "", "Mafia: nur der Erzähler");
+const aus = o => namen({ ...spy("vote"), outcome:null }, { ...spy("reveal"), outcome:o });
+check(aus("caught") === "erwischt" && aus("guessBad") === "erwischt" && ["escaped", "guessOk", "lastOk"].every(o => aus(o) === "entkommen") && namen(spy("vote"), spy("last")) === "aufloesung", "Spion: Auflösung klingt je nach Ausgang, letzte Chance bleibt offen");
+const blf = (phase, gut, schlecht) => ({ game:"bluff", code:"A", phase, round:0, prog:[], opts:[{ truth:true, voters:Array(gut).fill("x") }, { truth:false, voters:Array(schlecht).fill("x") }] });
+const bl = (g, s) => namen(blf("vote", 0, 0), blf("reveal", g, s));
+check(bl(0, 3) === "reingefallen" && bl(2, 2) === "durchschaut" && bl(1, 0) === "aufloesung" && bl(2, 3) === "aufloesung" && bl(0, 0) === "aufloesung", "Bluff: alle reingefallen, viele richtig, dazwischen neutral");
+// Punkte zählen
+const st = (game, phase, round, scores, x) => ({ game, code:"A", phase, round, scores, ...x }), P2 = (a, b, f) => klangPunkte(a, b, f);
+let z = P2(st("bluff", "vote", 1, { a:3, b:1 }), st("bluff", "reveal", 1, { a:3, b:5 }), "a");
+check(z.n === 4 && z.vorn === "b" && [0, 1, 4].map(j => klangZwischen(z, "b", j)).join() === "1,2,5" && klangZwischen(z, "a", 0) === 3, "Punkte zählen hoch, Führungswechsel erkannt");
+check(P2(st("bluff", "vote", 0, { a:3, b:1 }), st("bluff", "reveal", 0, { a:3, b:5 }), "a").vorn === null && P2(st("bluff", "vote", 1, { a:3, b:1 }), st("bluff", "reveal", 1, { a:3, b:3 }), "a").vorn === null
+  && P2(st("bluff", "vote", 1, { a:3 }), st("bluff", "reveal", 1, { a:5 }), "a").vorn === null, "Kein Akzent in Runde 1, bei Gleichstand oder wenn die Führung bleibt");
+check(P2(st("bluff", "vote", 2, { a:3, b:3 }), st("bluff", "reveal", 2, { a:3, b:4 }), "a").vorn === "b" && klangFuehrer({ a:0, b:0 }) === null && klangFuehrer({ a:2, b:2 }) === null, "Wechsel über einen Gleichstand hinweg zählt");
+const leoP = (phase, teamScores) => ({ game:"leo", code:"A", phase, teamScores, teams:[{ members:[1] }, { members:[1] }], board:{ used:{ a:0, b:1, c:0 } } });
+z = P2(leoP("all", [100, 300]), leoP("result", [900, 300]), "1");
+check(z.n === 8 && z.vorn === "0" && klangZwischen(z, "0", 3) === 400 && P2(leoP("result", [100, 300]), leoP("result", [200, 300]), "1") === null, "Leopardy zählt in Hundertern, Korrektur von Hand bleibt still");
+check(P2(st("mafia", "vote", 1, { a:0 }), st("mafia", "over", 1, { a:3 }), null) === null && P2(st("bluff", "reveal", 1, { a:1 }), st("bluff", "end", 1, { a:2 }), null) === null, "Mafia und Endstand zählen nie");
+z = P2(st("slf", "write", 1, { a:20 }), st("slf", "review", 1, { a:20 }, { roundPts:{ a:35 } }), "a");
+check(z.n === 8 && klangZwischen(z, "a", 8) === 55 && P2(st("slf", "review", 1, { a:20 }, { roundPts:{ a:35 } }), st("slf", "write", 2, { a:55 }), "a") === null, "Stadt-Land-Fluss zählt einmal, nicht noch einmal beim Weitergehen");
+check(P2(st("slf", "write", 1, {}), st("slf", "review", 1, {}, { cats:["a", "b", "c", "d", "e"], roundPts:{ a:5 } }), null).ab > 1.6 + 4 * 0.5, "Stadt-Land-Fluss zählt erst, wenn alle Kategorien offen sind");
 const lobby = (...ids) => ({ game:null, code:"A", teams:[{ members:ids.map(id => ({ id })) }, { members:[] }] });
 check(namen(lobby("a"), lobby("a", "b")) === "dazu2" && namen(lobby("a", "b"), lobby("a")) === "" && namen(lobby("a"), lobby("a")) === "" && namen(null, lobby("a")) === "", "Lobby: nur Beitritte klingen");
 check(namen(lobby("a"), sch("guess", [null])) === "start" && namen(lobby("a"), { game:"mafia", code:"A", phase:"roles" }) === "start" && namen(sch("end", []), lobby("a")) === "", "Spielstart klingt");
@@ -21,8 +40,30 @@ const spiele = ["sch", "leo", "act", "slf", "bluff", "who", "spy", "stn", "wb", 
 check(spiele.every(g => klangEigene(g)[0] === "start-" + g && klangEigene(g).every(n => fs.existsSync(path.join(__dirname, "../public/sfx", n + ".mp3")))), "Jedes Spiel hat sein Startmotiv, alle Dateien da");
 check(!klangEigene("spy").concat(klangEigene("mafia")).some(n => /^ab/.test(n)) && !klangEigene(null).length, "Spion und Mafia: keine eigenen Abgabetöne");
 check(namen(sch("reveal", [1]), sch("guess", [null])) === "runde" && namen(spy("reveal"), spy("talk")) === "runde", "Neue Runde klingt");
+// Letzte Runde: einmal einläuten, danach die normalen Töne
+const leoB = (phase, offen) => ({ game:"leo", code:"A", phase, cur:null, board:{ cats:["a", "b"], rows:[1, 2], used:Object.fromEntries(Array.from({ length:4 - offen }, (_, i) => [i, 0])) } });
+const bombe = (phase, ...s) => ({ game:"wb", code:"A", phase, goal:3, teamScores:s, teams:s.map(() => ({ members:[1] })) });
+check(namen(sch("reveal", [1], { round:1, total:3 }), sch("guess", [null], { round:2, total:3 })) === "finale" && namen(sch("reveal", [1], { round:0, total:3 }), sch("guess", [null], { round:1, total:3 })) === "runde", "Finale-Motiv nur vor der letzten Runde");
+check(!letzteRunde(null) && !letzteRunde(sch("end", [], { round:2, total:3 })) && !letzteRunde(sch("guess", [], { total:1 })) && letzteRunde({ game:"slf", phase:"write", round:2, rounds:3 }) && !letzteRunde({ game:"stn", phase:"play" }), "Letzte Runde: nicht am Ende, nicht bei nur einer, nie beim Stirnraten");
+check(namen(leoB("result", 1), leoB("board", 1)) === "finale" && !letzteRunde(leoB("result", 1)) && letzteRunde(leoB("result", 0)) && !letzteRunde(leoB("board", 2)), "Leopardy: letztes Feld");
+check(namen(bombe("boom", 2, 2), bombe("ready", 2, 2)) === "finale" && !letzteRunde(bombe("ready", 2, 1)) && namen(bombe("boom", 2, 1), bombe("ready", 2, 1)) === "", "Wortbombe: nur wenn sicher Schluss ist");
+const zug = (phase, finale) => ({ game:"act", code:"A", phase, finale, guessed:0 });
+check(namen(zug("result", false), zug("who", true)) === "finale" && namen(zug("ready", true), zug("run", true)) === "runde" && namen(zug("result", true), zug("who", true)) === "", "Erklären: beim ersten Nachziehen, nur einmal");
+const maf = (phase, round) => ({ game:"mafia", code:"A", phase, round, total:3 });
+check(namen(maf("over", 1), maf("roles", 2)) === "" && letzteRunde(maf("roles", 2)), "Mafia: Hinweis, aber kein Motiv");
 const act = n => ({ game:"act", code:"A", phase:"run", guessed:n });
 check(namen(act(0), act(1)) === "treffer1" && namen(act(7), act(8)) === "treffer5", "Erklären: Serie steigt");
+// Stumme Momente: Weitergeben, Hinweis, Feldwahl, Antworten durchgehen
+check(Object.values(KLANG_EXTRA).flat().every(n => fs.existsSync(path.join(__dirname, "../public/sfx", n + ".mp3"))), "Stumme Momente: alle Dateien da");
+const wb = (phase, passN) => ({ game:"wb", code:"A", phase, round:0, passN, goal:9, teams:[], teamScores:[] });
+check(namen(wb("run", 1), wb("run", 2)) === "wbgeb2" && namen(wb("run", 4), wb("run", 5)) === "wbgeb1" && !/wbgeb/.test(namen(wb("ready", 0), wb("run", 1)) + namen(wb("run", 3), wb("run", 3)) + namen(wb("run", 3), wb("boom", 3))), "Wortbombe: nur Weitergeben klingt, vier Fassungen reihum");
+const who = (hint, s, l) => ({ game:"who", code:"A", phase:"hints", round:0, total:9, hint, prog:[{ solved:s, locked:l }, {}] });
+check(namen(who(0), who(1)) === "hinweis1" && namen(who(3, false, true), who(4)) === "hinweis4" && namen(who(0), who(0, false, true)) === "falsch" && namen(who(1), who(2, true)) === "richtig", "Wer bin ich: jeder Hinweis klingt, Richtig geht vor");
+const leo = (phase, value) => ({ game:"leo", code:"A", phase, board:{ cats:[1, 2], rows:[0, 1], used:{} }, cur:value && { value, stage:"own", ans:[] } });
+check([100, 300, 400, 600, 700, 800].map(x => namen(leo("board"), leo("all", x))).join() === "feld1,feld1,feld2,feld2,feld3,feld3", "Leopardy: Feldwahl nach Punktwert, kein Rundenton");
+const slf = (phase, st, by) => ({ game:"slf", code:"A", phase, round:0, rounds:3, cats:["a", "b", "c", "d", "e"], table:phase === "review" ? [[{ id:1, st, by }, { id:2, st:"ok", by:"ki" }]] : null });
+check(namen(slf("write"), slf("review", "ok")) === "zeit,zeile1,zeile2,zeile3,zeile4,zeile5", "Stadt-Land-Fluss: Gong, dann Kategorie für Kategorie");
+check(namen(slf("review", "ok", "ki"), slf("review", "bad", "host")) === "strich" && namen(slf("review", "bad", "host"), slf("review", "ok", "host")) === "gilt" && namen(slf("review", "pend"), slf("review", "ok", "ki")) === "" && namen(slf("review", "bad", "host"), slf("review", "bad", "host")) === "", "Umgedrehte Urteile klingen, die KI nicht");
 const uhr = { game:"sch", phase:"guess", endAt:1, time:60 };
 check(klangTick(uhr, 11) === null && klangTick(uhr, 9) === "tick" && klangTick(uhr, 3) === "puls1" && klangTick(uhr, 1) === "puls3" && klangTick(uhr, 0) === null, "Countdown tickt ab 10, Puls ab 3");
 check(klangTick({ ...uhr, game:"wb", phase:"run" }, 3) === null && klangTick({ game:"leo", phase:"result", endAt:1 }, 2) === null, "Wortbombe verrät nichts, Leopardy-Pause tickt nicht");
@@ -39,7 +80,7 @@ const srv = spawn(process.execPath, [path.join(__dirname, "../server.js")], { en
 const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=" + PORT, "--user-data-dir=" + S + "/chrome-klang",
   "--no-first-run", "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--window-size=1280,720", "about:blank"], { stdio:"ignore" });
 const done = () => { try { chrome.kill(); srv.kill(); } catch(e){} console.log(`\n${ok}/${ok + bad} bestanden`); process.exit(bad ? 1 : 0); };
-setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 90000);
+setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 120000);
 (async () => {
   let pages; for (let i = 0; i < 40 && !pages; i++){ await sleep(250); try { pages = await (await fetch(`http://localhost:${PORT}/json/list`)).json(); } catch(e){} }
   const ws = new WebSocket(pages.find(p => p.type === "page").webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
@@ -74,6 +115,24 @@ setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 90000);
   await ev(`host("reveal")`); await sleep(120);
   check(await ev(`V.phase`) === "guess", "Kurze Stille vor der Auflösung");
   await bis(`V.phase === "reveal"`); check(await ev(`__k.some(x => /^(aufloesung|volltreffer)$/.test(x))`), "Auflösung klingt: " + await ev(`__k.join()`));   // danach kommt manchmal noch die Posaune
+  // Punkte zählen sichtbar hoch und landen auf dem echten Stand
+  const pkt = `[...document.querySelectorAll("#scores .p[data-p]")].map(e => e.dataset.p + ":" + e.textContent).sort().join()`, echt = `V.guesses.map(p => p.id + ":" + (V.scores[p.id] || 0)).sort().join()`;
+  check(await ev(`!!zaehlung && zaehlung.j === 0 && ${pkt} !== ${echt}`), "Vor dem Zählen steht der alte Stand");
+  check(await bis(`!!document.querySelector("#scores .p.zaehlt")`, 3000), "Die Zahlen zählen sichtbar");
+  check(await bis(`!zaehlung`, 4000) && await ev(`${pkt} === ${echt}`) && await ev(`/zaehl8/.test(__k.join()) && !/stumm|fuehrung/.test(__k.join())`), "Fertig gezählt, in Runde 1 kein Führungsakzent: " + await ev(`__k.join()`));
+  // Runde 2 mit Führungswechsel (Stand nachgestellt), mitten im Zählen neu zeichnen, dann abbrechen
+  await ev(`__k.length = 0; window.__v = V; { const [x, y] = V.guesses.map(p => p.id), s = (a, b, phase) => ({ ...__v, round:1, phase, guesses:__v.guesses, scores:{ [x]:a, [y]:b } });
+    V = s(5, 2, "guess"); render(); __k.length = 0; V = s(5, 9, "reveal"); render(); window.__y = y; } 0`);
+  check(await bis(`zaehlung && zaehlung.j >= 2`, 3000) && await ev(`(render(), !!document.querySelector("#scores .p.zaehlt"))`), "Neuzeichnen stört das Zählen nicht");
+  check(await bis(`document.querySelector("#scores .p.vorn")?.dataset.p === __y`, 3000) && await ev(`/zaehl2.*zaehl8,fuehrung/.test(__k.join())`), "Führungswechsel mit Akzent: " + await ev(`__k.join()`));
+  // Urteil mitten im Zählen umgedreht: endet auf dem neuen Stand, ohne Akzent
+  await ev(`__k.length = 0; { const [x, y] = V.guesses.map(p => p.id); V = { ...V, phase:"guess", round:2, scores:{ [x]:5, [y]:2 } }; render(); V = { ...V, phase:"reveal", scores:{ [x]:5, [y]:9 } }; render(); } 0`);
+  await bis(`zaehlung && zaehlung.j >= 1`, 3000); await ev(`V = { ...V, scores:{ ...V.scores, [__y]:4 } }; render(); window.__vorn = false; 0`);
+  check(await bis(`(__vorn ||= !!document.querySelector("#scores .p.vorn"), !zaehlung)`, 4000) && await ev(`!__vorn && document.querySelector('#scores .p[data-p="' + __y + '"]').textContent === "4"`), "Umgedrehtes Urteil: Zählen endet auf dem neuen Stand");
+  await ev(`V = { ...V, scores:{ ...V.scores, [__y]:9 } }; render(); 0`);
+  await ev(`V = { ...V, phase:"guess", round:2, guesses:V.guesses.map(p => ({ ...p, submitted:false })) }; render(); 0`);
+  check(await ev(`!zaehlung && document.querySelector("#scores .p[data-p]").dataset.p === __y && document.querySelector("#scores .p[data-p]").textContent === "9"`), "Weiter vor dem Ende: sofort echter Stand, sortiert");
+  await ev(`V = __v; render(); 0`);
   await ev(`__k.length = 0; host("finish")`); await bis(`V.phase === "end"`);
   const gleich = await ev(`V.ranking.at(-1).rank === 1`);
   if (!gleich){
@@ -94,6 +153,18 @@ setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 90000);
   check(/^(wbtick[1-4],){3}wbtick[1-4]/.test(await ev(`__k.join()`)) && new Set((await ev(`__k.join()`)).split(",").slice(0, 4)).size === 4, "Wortbombe tickt mit vier Schlägen: " + await ev(`__k.join()`));
   await ev(`__k.length = 0; V.runAt -= 31000; 0`); await bis(`__k.length >= 2`); check(/wbheiss[1-4]$/.test(await ev(`__k.join()`)), "Nach 30 s hektischer: " + await ev(`__k.join()`));
   await ev(`__k.length = 0; V = { ...V, phase:"boom", boom:{} }; wbSync(); 0`); check(await ev(`__k.join()`) === "wbknall" && await ev(`!wbTickT`), "Knall klingt, Ticken aus");
+  // Weitergeben klingt, während es tickt
+  await ev(`host("lobby")`); await bis(`!V.game`); await ev(`host("start", { game:"wb", opts:{ goal:3, fuse:"lang", art:"teile" } })`); await bis(`V.game === "wb" && V.phase === "ready" && KLANG_EXTRA.wb.every(x => klangBufs[x])`);
+  await sleep(1200); await ev(`host("next")`); await bis(`V.phase === "run"`); await sleep(1500); await ev(`__k.length = 0; host("wbPass")`);
+  check(await bis(`__k.some(x => /^wbgeb[1-4]$/.test(x))`) && await bis(`__k.some(x => /^wbtick/.test(x))`), "Weitergeben klingt, das Ticken läuft weiter: " + await ev(`__k.join()`));
+  // Stadt-Land-Fluss: Zeilen erscheinen mit ihrem Ton, der Host darf vorher weiter
+  await ev(`host("lobby")`); await bis(`!V.game`); await ev(`host("start", { game:"slf", opts:{ rounds:3 } })`); await bis(`V.game === "slf" && KLANG_EXTRA.slf.every(x => klangBufs[x])`);
+  await ev(`__k.length = 0; host("slfStop")`); await bis(`V.phase === "review"`); await sleep(300); const sicht = `[...document.querySelectorAll(".slf-row")].map(x => getComputedStyle(x).opacity > 0.9 ? 1 : 0).join("")`;
+  check(await ev(`__k.join()`) === "zeit,zeile1,zeile2,zeile3,zeile4,zeile5" && await ev(sicht) === "00000", "Durchgehen: erst Gong, Zeilen noch verdeckt: " + await ev(`__k.join()`));
+  await sleep(2150); check(/^1+0+$/.test(await ev(sicht)), "Mittendrin sind die ersten Zeilen da: " + await ev(sicht));
+  await sleep(1900); check(await ev(sicht) === "11111", "Danach steht die ganze Tabelle");
+  await ev(`host("next")`); await bis(`V.phase === "write"`); check(await ev(`zeilen.length === 0`), "Nächste Runde: keine Töne mehr offen");
+  await ev(`klangAn = false; host("slfStop")`); await bis(`V.phase === "review"`); await sleep(200); check(await ev(sicht) === "11111", "Ohne Ton steht die Tabelle sofort da"); await ev(`klangAn = true; 0`);
   // Mafia: das Motiv spielt der Erzähler vor dem ersten Satz, nicht doppelt
   await ev(`host("lobby")`); await bis(`!V.game`); for (const name of ["Dea", "Eli"]) await post("join", { room, name });
   await ev(`klangAn = true; klangLaden("mafia"); sfxLoad(); window.__fx = []; { const f = sfx; sfx = (k, a) => { const w = f(k, a); __fx.push(k + ":" + w); return w; }; } 0`); await bis(`sfxBufs["start-mafia"]`);

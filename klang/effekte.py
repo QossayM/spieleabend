@@ -7,7 +7,7 @@ from scipy.signal import butter, fftconvolve, sosfilt, resample_poly
 
 SR = 44100
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "public", "sfx")
+OUT = os.environ.get("ZIEL") or os.path.join(HERE, "..", "public", "sfx")   # ZIEL=Ordner für Hörproben
 CACHE = os.path.expanduser("~/.cache/spieleabend-klang")
 VSCO = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/"
 APPLAUS = "https://cdn.freesound.org/previews/637/637159_612689-hq.mp3"
@@ -287,11 +287,6 @@ def start_leo():
     for at, v in ((0, .4), (.6, .4), (.9, .45), (1.2, .7)): pauke(m, v, at)
     m.n("tuba", 36, 1.2, .3, 0, .3, .8, .4)
     return m.add(hp(load("Percussion/cymbal-crash1_mf_rr1"), 250), 1.2, .28, .1, .2).out(1.4)
-def runde_leo():
-    m = Mix(1.7)
-    for at, akk, d in ((0, (55, 60, 64), .1), (.14, (60, 64, 67), .3)):
-        for q, p in enumerate(akk): m.n("trpk" if d < .2 else "trp", p, at, .35, -.3 + .3 * q, .35, d, .12)
-    pauke(m, .4, .14); return m.out(.7)
 def ab_leo(i):
     p = PENTA[i] - 12; return Mix(1.1).n("trpk", p, 0, .5, 0, .35, .11, .07).n("marimba", p, 0, .35, .15, .25).out(.4)
 
@@ -397,7 +392,7 @@ ALLE = {**{"ab%d" % (i + 1): (lambda i=i: ab(i), -24) for i in range(8)}, **{"tr
         "fertig":(fertig, -20), "richtig":(richtig, -18), "falsch":(falsch, -19), "aufloesung":(aufloesung, -16), "volltreffer":(volltreffer, -15),
         "posaune":(posaune, -18), "zeit":(zeit, -18), "wirbel":(wirbel, -17), "platz3":(platz3, -17), "platz2":(platz2, -16), "sieg":(sieg, -14),
         **{"start-" + g: (globals()["start_" + g], -17) for g in ("sch", "leo", "act", "slf", "bluff", "who", "spy", "stn", "wb", "mafia")},
-        **{"runde-" + g: (globals()["runde_" + g], -20) for g in ("sch", "leo", "act", "slf", "bluff", "who", "spy")},
+        **{"runde-" + g: (globals()["runde_" + g], -20) for g in ("sch", "act", "slf", "bluff", "who", "spy")},
         **{"ab%d-%s" % (i + 1, g): (lambda i=i, g=g: globals()["ab_" + g](i), -24) for g, n in (("sch", 8), ("leo", 5), ("bluff", 8), ("stn", 8)) for i in range(n)}}
 
 # ---------- Mehrere Fassungen für „Richtig“ und „Falsch“ (klang.js wechselt ab). Richtig geht immer nach oben, Falsch immer nach unten. ----------
@@ -463,6 +458,157 @@ def wbknall():
     x = m.out(1.6); return np.tanh(x / np.abs(x).max() * 2.2)      # etwas anzerren: gibt kleinen Boxen Obertöne statt nur Tiefbass
 ALLE.update({"richtig2":(richtig2, -18), "richtig3":(richtig3, -18), "richtig4":(richtig4, -18), "falsch2":(falsch2, -19), "falsch3":(falsch3, -19), "falsch4":(falsch4, -19),
              **{"wbtick%d" % (i + 1): (lambda i=i: wbtick(i), -19) for i in range(4)}, **{"wbheiss%d" % (i + 1): (lambda i=i: wbtick(i, True), -17) for i in range(4)}, "wbknall":(wbknall, -13)})
+
+# ---------- Stumme Momente: Weitergeben, neuer Hinweis, Feldwahl, Antworten durchgehen, „Du bist dran“ am Handy ----------
+def wbgeb(i):
+    """Bombe weitergeben: kurzer Wurf durch die Luft, dann fängt sie jemand. Tief, rund und mit Tonhöhe, das Ticken ist hell und trocken."""
+    m = Mix(.95); d = .15; n = int(d * SR); t = np.linspace(0, 1, n)[:, None]; r = np.random.default_rng(40 + i).standard_normal((n, 1)); s = 1 if i % 2 else -1
+    luft = lp(hp(r, 350), 1100) * (1 - t) + hp(lp(r, 3200), 900) * t; luft = luft / np.abs(luft).max() * np.sin(np.pi * t ** 1.4) ** 1.5
+    m.add(luft * np.hstack([1 - s * (2 * t - 1) * .6, 1 + s * (2 * t - 1) * .6]), 0, .5, 0, .15)
+    p = (60, 64, 67, 62)[i]
+    m.n("geige", p - 5, .02, .3, -.35 * s, .2, .1, .05)
+    m.n("cello", p - 12, .13, .85, .3 * s, .2).n("geige", p, .13, .6, .35 * s, .25).n("marimba", p, .13, .6, .3 * s, .2).n("marimba", p + 12, .13, .55, .2 * s, .25)
+    return m.out(.4)
+def hinweis(i):
+    """Wer bin ich, Hinweis 2 bis 5: Harfe zupft den Vorhang ein Stück weiter auf, die Flöte fragt nach. Jeder Hinweis liegt höher."""
+    m = Mix(1.9); a, b, c = ((60, 64, 74), (62, 67, 76), (64, 69, 79), (67, 72, 83))[i]
+    return m.n("harfe", a, 0, .6, -.25, .4).n("harfe", b, .09, .6, 0, .4).n("harfe", c, .2, .5, .25, .4).n("floetel", c, .2, .42, .1, .45, .3, .22).n("glock", c + 12, .21, .1, .3, .55).out(.8)
+def feld(i):
+    """Leopardy, Feld gewählt: Karte dreht sich um (Xylofon läuft hoch), Blech setzt den Punkt. Drei Größen, je nach Punktwert."""
+    m = Mix((1.5, 1.8, 2.2)[i]); lauf = ((67, 72, 76), (64, 67, 72, 76), (60, 64, 67, 72, 76, 79))[i]; T = .055
+    for k, p in enumerate(lauf): m.n("xylo", p + 12, k * T, .32, -.4 + .8 * k / len(lauf), .25).n("zupf", p, k * T, .4, .3 - .6 * k / len(lauf), .25)
+    e = len(lauf) * T + .02
+    for q, p in enumerate(((60, 64, 67), (60, 64, 67), (60, 64, 67, 72))[i]): m.n("trpk", p, e, (.26, .34, .38)[i], -.35 + .25 * q, .35, .16, .1)
+    m.n("cello", 48, e, .6, 0, .25)
+    if i: pauke(m, (0, .4, .7)[i], e)
+    if i == 2: m.add(hp(load("Percussion/cymbal-crash1_mf_rr1"), 250), e, .18, .1, .2)
+    return m.out(.7)
+def zeile(i):
+    """Stadt-Land-Fluss: Kategorie für Kategorie erscheint. Klavier wie im Startmotiv, bei der letzten ein Schlussakkord mit Triangel."""
+    m = Mix(1.6 if i == 4 else 1.1); p = (64, 67, 69, 71, 72)[i]
+    m.n("klavier", p, 0, .55, .1, .25, None if i == 4 else .35, .3).n("klavier", (48, 52, 53, 55, 48)[i], 0, .4, -.25, .2, None if i == 4 else .3, .3)
+    x = load("VSCO 1 Percussion/varWood/Camo's Shaker/shake1"); m.add(x, 0, .12, .35, .15)
+    if i == 4:
+        for q in (60, 64, 67): m.n("klavier", q, .012, .35, 0, .3)
+        klopf(m, "Percussion/Triangle3-Hit_v2_rr1_Sum", [(0,)], .13, .3, .3)
+    return m.out(.5)
+def strich():
+    """Antwort gestrichen: Stift ratscht, Klavier rutscht einen Halbton ab."""
+    m = Mix(.9); n = int(.13 * SR); t = np.linspace(0, 1, n)[:, None]; r = np.random.default_rng(5).standard_normal((n, 1))
+    m.add(np.repeat(hp(lp(r, 5200), 1800) * np.sin(np.pi * t) ** .7 * (.7 + .3 * np.sin(2 * np.pi * 9 * t)), 2, 1), 0, .09, .1, .1)
+    return m.n("klavier", 64, .06, .5, 0, .2, .1, .06).n("klavier", 63, .17, .55, 0, .2, .2, .2).out(.35)
+def gilt():
+    """Antwort gilt doch: dieselbe Geste nach oben."""
+    m = Mix(1); return m.n("klavier", 67, 0, .5, 0, .2, .1, .06).n("klavier", 72, .1, .55, 0, .25, .3, .2).n("glock", 84, .1, .08, .2, .4).out(.4)
+def dran():
+    """Handy, „Du bist dran“: zwei weiche Töne. Hoch genug für kleine Lautsprecher, ohne harte Spitze."""
+    m = Mix(1.1); return m.n("harfe", 79, 0, .5, 0, .2).n("marimba", 79, 0, .25, 0, .2).n("harfe", 84, .13, .6, 0, .25).n("marimba", 84, .13, .3, 0, .25).out(.5)
+ALLE.update({**{"wbgeb%d" % (i + 1): (lambda i=i: wbgeb(i), -17) for i in range(4)}, **{"hinweis%d" % (i + 1): (lambda i=i: hinweis(i), -21) for i in range(4)},
+             **{"feld%d" % (i + 1): (lambda i=i: feld(i), -20 + i) for i in range(3)}, **{"zeile%d" % (i + 1): (lambda i=i: zeile(i), -22 + (i == 4)) for i in range(5)},
+             "strich":(strich, -22), "gilt":(gilt, -22), "dran":(dran, -22)})
+
+# ---------- Mafia: Schluss je Sieger. Kommt nach dem Satz des Erzählers, vorher würde er den Sieger verraten ----------
+def ende_stadt():
+    """Die Stadt gewinnt: das Mafia-Motiv, nach Dur gedreht, Glocken läuten den Morgen ein."""
+    m = Mix(6)
+    for at, akk, d in ((0, (57, 60, 65), .4), (.45, (59, 62, 67), .4), (.9, (60, 64, 67, 72), 2.6)):
+        for q, p in enumerate(akk):
+            pan = -.4 + .8 * q / (len(akk) - 1); m.n("horn", p, at, .3, pan, .45, d, .5); m.n("trp" if p > 62 else "pos", p, at, .24, -pan, .45, d, .5); m.n("streich", p + 12, at, .13, pan, .5, d, .6)
+    pauke(m, .5, 0); pauke(m, .9, .9); m.add(hp(load("Percussion/cymbal-crash1_ff_rr1"), 250), .9, .3, .1, .2); m.n("tuba", 36, .9, .35, 0, .3, 2.4, .5)
+    for k, p in enumerate((84, 79, 76, 72, 84, 79)): m.n("roehre", p, .9 + k * .42, .34, -.5 + .2 * k, .6)
+    return m.out(2)
+def ende_mafia():
+    """Die Mafia gewinnt: das Motiv in tiefem Blech, breitbeinig, dann ein gestopftes Trompetenlächeln und der letzte Klavierton."""
+    m = Mix(6.5)
+    for at, p, d in ((0, 45, .34), (.42, 48, .34), (.84, 47, .34), (1.26, 45, 1.7)):
+        m.n("pos", p, at, .42, -.25, .35, d, .2); m.n("horn", p + 12, at, .3, .25, .4, d, .2); m.n("tuba", p - 12, at, .34, 0, .25, d, .2); pauke(m, .5 if d < 1 else .9, at, 3 if d < 1 else 4)
+    for p, pan in ((45, -.3), (52, .3)): m.n("celtrem", p, 1.26, .3, pan, .4, 1.7, .5)
+    m.add(load("Percussion/BDrumNewhit_v7_rr1_Sum"), 1.26, .4, 0, .2)
+    melodie(m, "trpd", [(2.75, 76), (3.0, 75, .8), (3.25, 74), (3.5, 72, 1.1)], .3, .35, .5, .22, .1)
+    for p in (33, 45, 57): m.n("klavier", p, 4, .5, 0, .4)
+    return m.out(1.6)
+def ende_allein():
+    """Narr, Henker, Serienmörder, Liebespaar: eine schiefe Spieluhr. Klingt für alle vier gleich, passt zu „keiner hat es kommen sehen“."""
+    m = Mix(6); T = .19
+    for k, p in enumerate((81, 84, 83, 81, 76, 77, 76, 72)): at = k * T + max(0, k - 4) ** 2 * .035; m.n("glock", p, at, .3, .25, .5); m.n("zupf", p, at, .3, -.25, .35)
+    melodie(m, "fagott", [(0, 45), (2 * T, 52), (4 * T, 45), (6 * T + .14, 52)], .4, -.1, .3)
+    e = 8 * T + .8
+    for p, pan in ((45, -.3), (51, .3)): m.n("celtrem", p, e, .32, pan, .45, 1.3, .5)
+    m.n("roehre", 69, e, .4, .1, .7); pauke(m, .6, e, 3); m.n("glock", 93, e + 1.5, .16, .4, .8)
+    return m.out(1.8)
+ALLE.update({"ende-stadt":(ende_stadt, -15), "ende-mafia":(ende_mafia, -15), "ende-allein":(ende_allein, -17)})
+
+# ---------- Punkte und Auflösungen ----------
+ZAEHL = [67, 69, 72, 74, 76, 79, 81, 84]
+def zaehl(i):
+    """Zählton: kurz, trocken, steigt. Wer n Schritte zählt, nimmt die letzten n, damit es immer auf dem Grundton C ankommt."""
+    m = Mix(.8); p = ZAEHL[i]; m.n("xylo", p, 0, .3, .1, .18, .16, .1).n("marimba", p, 0, .6, -.1, .18, .3, .15)
+    if i == 7: m.n("glock", 84, 0, .22, .2, .4).n("harfe", 72, 0, .3, -.2, .3)
+    return m.out(.35)
+def fuehrung():
+    """Führungswechsel: Trompeten springen nach oben, Becken blitzt auf. Kürzer und heller als jede Auflösung."""
+    m = Mix(2.2)
+    for at, p, d in ((0, 67, .08), (.125, 72, .08), (.25, 79, .42)):
+        m.n("trpk" if d < .1 else "trp", p, at, .4, .2, .35, d, .06 if d < .1 else .25); m.n("trpk" if d < .1 else "trp", p - 5 if p < 79 else 76, at, .28, -.25, .35, d, .06 if d < .1 else .25)
+        m.n("marimba", p, at, .35, -.1, .25)
+    for k, p in enumerate((48, 60, 64, 67)): m.n("geige" if k else "cello", p, .25, .4, -.3 + .2 * k, .3)
+    m.add(hp(load("VSCO 1 Percussion/varMetal/Cymbals/susp/susp_hit_softmall_mp"), 400), .25, .2, .2, .3); pauke(m, .35, .25, 3)
+    return m.n("glock", 84, .27, .16, .3, .45).n("glock", 91, .33, .13, .4, .45).out(.9)
+def erwischt():
+    """Spion geschnappt: zwei Schritte auf Zehenspitzen, die Falle schnappt zu, dann Dur."""
+    m = Mix(3.2)
+    melodie(m, "bass", [(0, 45), (.17, 48)], .9, -.1, .15); melodie(m, "klar", [(0, 57), (.17, 60)], .4, -.3, .3, .1)
+    klopf(m, WOOD + "wood_click_f", [(.38,), (.45, .8)], .45, .1, .25); m.add(load("Percussion/Snare2-HitSN_v5_rr1_Sum"), .38, .25, .1, .2)
+    schlag(m, .62, (55, 60, 64, 67), 1); pauke(m, .8, .62)
+    for p, pan in ((60, -.3), (64, .1), (67, .35)): m.n("trp", p, .62, .26, pan, .4, .6, .4)
+    for k, p in enumerate((72, 76, 79, 84)): m.n("harfe", p, .66 + k * .04, .35, -.3 + k * .2, .4)
+    return m.out(1.2)
+def entkommen():
+    """Spion entwischt: der Bass rennt auf Zehenspitzen davon (wandert zur Seite, wird leiser), die Klarinette dreht eine Nase."""
+    m = Mix(3.6); T = .125; lauf = (45, 47, 48, 50, 52, 50, 52, 55, 57)
+    m.n("celtrem", 45, 0, .28, -.2, .35, .3, .3); pauke(m, .5, 0, 3)
+    for k, p in enumerate(lauf): v = 1 - .06 * k; m.n("bass", p, k * T, .85 * v, -.6 + .15 * k, .15 + .03 * k); m.n("fagott", p, k * T, .28 * v, -.5 + .13 * k, .2 + .03 * k, .08, .05)
+    klopf(m, BONGO + "HighBongo1", [(k * T, .9 - .06 * k) for k in range(1, 9, 2)], .2, .4)
+    melodie(m, "klar", [(10 * T, 69), (11 * T, 72, .9), (12 * T, 71), (13 * T, 68, .9), (14 * T, 69, 1.2)], .5, .35, .45, .11, .06)
+    return klopf(m, VM + "various/Fing_Cymb", [(14 * T + .25,)], .12, .5, .6).out(1.3)
+def reingefallen():
+    """Bluff, niemand lag richtig: die gestopfte Trompete lacht die Runde aus, unten plumpst das Fagott."""
+    m = Mix(3)
+    for k, (p, v) in enumerate(((76, 1), (76, .85), (74, .95), (72, .85), (69, .95), (67, .85))):
+        m.n("trpd", p, k * .125, .62 * v, .2, .28, .07, .05); m.n("xylo", p, k * .125, .16 * v, -.2, .25)
+    for p, pan in ((60, -.3), (63, 0), (66, .3)): m.n("geige", p, .87, .35, pan, .3)
+    m.n("trpd", 63, .87, .6, .2, .35, .3, .2)
+    m.n("fagott", 48, .87, .6, -.2, .25).n("fagott", 43, 1.12, .6, -.2, .25).n("fagott", 36, 1.37, .8, -.1, .3)
+    m.n("bass", 36, 1.37, .8, 0, .2); pauke(m, .45, 1.37, 3)
+    return m.out(1)
+def durchschaut():
+    """Bluff, viele lagen richtig: der Kopf des Bluff-Motivs, diesmal ohne Dämpfer und nach Dur aufgelöst."""
+    m = Mix(3); melodie(m, "trpd", [(0, 69), (.125, 72, .9)], .5, .2, .25, .08, .05); melodie(m, "bass", [(0, 45), (.125, 43)], .7, -.1, .15)
+    schlag(m, .25, (55, 60, 64, 67), .85); pauke(m, .65, .25)
+    for at, p, d in ((.25, 76, .1), (.5, 74, .08), (.625, 76, .08), (.75, 79, .6)): m.n("trp" if d > .5 else "trpk", p, at, .42, .25, .35, d, .3 if d > .5 else .06); m.n("marimba", p, at, .4, -.25, .25)
+    for k, p in enumerate((60, 64, 67)): m.n("geige", p, .75, .4, -.3 + .3 * k, .3)
+    for k, p in enumerate((72, 76, 79, 84, 88)): m.n("harfe", p, .75 + k * .035, .35, -.4 + k * .2, .4)
+    return m.n("cello", 48, .75, .6, 0, .3).n("glock", 84, .77, .2, .3, .45).out(1.1)
+ALLE.update({**{"zaehl%d" % (i + 1): (lambda i=i: zaehl(i), -25) for i in range(8)}, "fuehrung":(fuehrung, -18), "erwischt":(erwischt, -16), "entkommen":(entkommen, -17), "reingefallen":(reingefallen, -17), "durchschaut":(durchschaut, -16)})
+
+# ---------- Letzte Runde: ein Motiv für alle Spiele, ersetzt dort den Rundenton ----------
+def finale():
+    """Letzte Runde: der Rundenton G–G–C, groß im Blech, steigt in drei Anläufen bis zum hohen G. Trommelwirbel schiebt, Röhrenglocke obendrauf."""
+    m = Mix(4.2); T = .125
+    for at, akk, bass in ((0, (55, 59, 62), 43), (2 * T, (55, 60, 64), 48), (6 * T, (57, 60, 65), 41), (8 * T, (57, 64, 69), 45), (12 * T, (59, 65, 71), 43), (14 * T, (60, 64, 67, 72, 79), 36)):
+        ziel = at == 14 * T; auf = at in (0, 6 * T, 12 * T); d = 1.3 if ziel else .1 if auf else .36
+        for q, p in enumerate(akk):
+            pan = -.4 + .8 * q / (len(akk) - 1)
+            for k in ((0, 1) if auf else (0,)):                      # zwei kurze Auftakte, dann der lange Ton
+                m.n("trpk" if auf else "trp", p, at + k * T, .3, pan, .35, d, .06 if auf else .3)
+                if p < 73: m.n("horn", p - 12 if p > 64 else p, at + k * T, .24, -pan, .4, d, .1 if auf else .3)
+            if ziel: m.n("streich", p + 12 if p < 73 else p, at, .14, pan, .5, d, .6)
+        m.n("cello", bass if bass > 40 else 48, at, .5, .1, .25); m.n("tuba", bass, at, .3, 0, .3, d, .2)
+        pauke(m, .8 if ziel else .5, at, 4 if ziel else 3)
+    x = load("Percussion/Snare2-rollSN_v1_rr1_Sum")[:int(14 * T * SR)].copy(); m.add(hp(x, 200) * np.linspace(.1, 1, len(x))[:, None] ** 2, 0, .3, 0, .15)
+    m.add(hp(load("Percussion/cymbal-crash1_ff_rr1"), 250), 14 * T, .3, .1, .2); m.add(load("Percussion/BDrumNewhit_v7_rr1_Sum"), 14 * T, .4, 0, .2)
+    return m.n("roehre", 72, 14 * T, .4, -.2, .6).n("glock", 91, 14 * T, .12, .3, .5).out(1.4)
+ALLE.update({"finale":(finale, -16)})
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or ALLE:

@@ -30,6 +30,7 @@ body.show{
   box-shadow:0 .32vw var(--ink), inset 0 0 0 .28vw #fff9;
 }
 .spielname svg{width:78%}
+.spielname .letzte{display:inline-block;margin-top:.7vh;padding:.35vh .9vw;border-radius:99px;background:var(--gold);color:var(--ink);font:900 min(1.3vw,2.4vh)/1.2 var(--body);text-shadow:none}
 .spielzeit{right:max(7vw,68px);top:5vh}
 .spielzeit .bar{width:min(4vw,7.2vh);height:auto;aspect-ratio:1;background:conic-gradient(var(--gold) calc(var(--p,1)*1turn),#fff3 0);mask:radial-gradient(closest-side,transparent 69%,black 72%)}
 .spielzeit .bar::after{display:none}
@@ -138,7 +139,9 @@ body.show{
 .rang .sc .n{color:var(--creme);font-size:clamp(16px,1.7vw,32px);line-height:1.14}
 .rang .sc .n small{display:block;color:#edcfea;font-size:.81em;overflow:hidden;text-overflow:ellipsis}
 .rang .sc .n .treffer{color:var(--ok)}
-.rang .sc .p{font-size:clamp(16px,1.6vw,32px);color:var(--gold)}
+.rang .sc .p{font-size:clamp(16px,1.6vw,32px);color:var(--gold);transition:transform .12s,color .12s}
+.rang .sc .p.zaehlt{transform:scale(1.18);color:var(--creme)}   /* nur transform: verschiebt nichts */
+.rang .sc .p.vorn{transform:scale(1.35);text-shadow:0 0 .5em var(--gold)}
 .rang .avatar.sc-av{width:min(4.35vw,7.7vh);height:auto;aspect-ratio:1;box-shadow:0 0 0 .19vw var(--creme),0 .25vw 0 .25vw var(--ink)}
 .rang:has(> .sc:nth-child(5)){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5vh 1vw}
 .rang:has(> .sc:nth-child(9)){grid-template-columns:repeat(5,minmax(0,1fr))}

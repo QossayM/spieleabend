@@ -231,6 +231,7 @@ function actTurn(r){
   g.suggest = list.length ? list[g.expIdx[g.turn] % list.length].id : null;   // Vorschlag, das Team entscheidet selbst
   g.explainer = null;
   g.mode = actNextMode(g, g.turn); g.all = g.allTeams && Math.random() < 0.15;   // vom Host abschaltbar
+  g.finale = g.teamScores.some(s => s >= g.goal);   // die übrigen Teams ziehen nur noch nach
   g.phase = "who"; g.level = null; g.base = null; g.word = null; g.words = []; g.feed = []; g.endAt = null; actClearDrawing(g); clearTimer(r);
 }
 // Faire Verteilung: Jedes Team zieht aus seinem eigenen gemischten Stapel aller Modi.
@@ -266,12 +267,13 @@ function actEnd(r){
   g.words.push({ w:g.word, team:null, pts:0, lv:g.level, open:true });
   g.phase = "result"; g.endAt = null;
 }
+const actNextT = r => { const at = activeTeams(r); return at[(at.indexOf(r.g.turn) + 1) % at.length] ?? at[0]; };
+const actRoundDone = r => { const at = activeTeams(r), t = actNextT(r); return at.includes(r.g.first) ? t === r.g.first : at.indexOf(t) === 0; };   // als Nächstes wäre wieder das Startteam dran
 function actNext(r){
   const g = r.g; if (g.phase !== "result") return;
   // Gleich viele Züge für alle: Erreicht ein Team das Ziel, dürfen die anderen die Runde noch zu Ende spielen
-  const at = activeTeams(r), nextT = at[(at.indexOf(g.turn) + 1) % at.length] ?? at[0];
-  const roundDone = at.includes(g.first) ? nextT === g.first : at.indexOf(nextT) === 0;   // als Nächstes wäre wieder das Startteam dran
-  if (g.teamScores.some(s => s >= g.goal) && roundDone){ finish(r); return; }
+  const nextT = actNextT(r);
+  if (g.teamScores.some(s => s >= g.goal) && actRoundDone(r)){ finish(r); return; }
   g.expIdx[g.turn]++;
   g.turn = nextT;
   actTurn(r);
@@ -1677,7 +1679,7 @@ function view(r, me, host){
     const isExp = me && me.id === g.explainer;
     // Begriff sehen: wer dran ist, und zum Mitfiebern alle aus Teams, die gerade nicht raten
     const watch = !!me && !isExp && !g.all && me.team !== g.turn && (g.phase === "ready" || g.phase === "run");
-    Object.assign(v, { finalRound:g.teamScores.some(s => s >= g.goal), turn:g.turn, explainer:g.explainer, explainerName:g.explainer ? nameOf(g.explainer) : null,
+    Object.assign(v, { finalRound:g.teamScores.some(s => s >= g.goal) && !(g.phase === "result" && actRoundDone(r)), finale:!!g.finale, runde1:g.expIdx.reduce((s, n) => s + n, 0) < activeTeams(r).length, turn:g.turn, explainer:g.explainer, explainerName:g.explainer ? nameOf(g.explainer) : null,
       suggest:g.suggest, suggestName:g.suggest ? nameOf(g.suggest) : null,
       mode:g.mode, modes:g.modes, all:g.all, level:g.level, pts:g.level ? actPts(g) : null, goal:g.goal, time:g.time, drawN:g.drawN,
       word: g.word != null && g.phase !== "result" && (isExp || watch) ? g.word : null, isExplainer:!!isExp, watching:watch,
@@ -1817,7 +1819,7 @@ function body(req){
     req.on("end", () => { try { res(JSON.parse(s || "{}")); } catch { res({}); } }); });
 }
 function json(res, code, obj){ res.writeHead(code, { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store" }); res.end(JSON.stringify(obj)); }
-const FILES = { "/":"player.html", "/host":"host.html", "/style.css":"style.css", "/sterne.css":"sterne.css", "/common.js":"common.js", "/qrcode.js":"qrcode.js", "/avatars.js":"avatars.js", "/klang.js":"klang.js", "/musik.js":"musik.js" };
+const FILES = { "/":"player.html", "/host":"host.html", "/style.css":"style.css", "/sterne.css":"sterne.css", "/common.js":"common.js", "/qrcode.js":"qrcode.js", "/avatars.js":"avatars.js", "/klang.js":"klang.js", "/musik.js":"musik.js", "/dran.js":"dran.js" };
 const TYPES = { ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"text/javascript; charset=utf-8" };
 const Figuren = require("./public/avatars.js");
 const AVATAR_COUNT = Figuren.count;

@@ -12,12 +12,22 @@ Geschnitten, gemischt und in der Lautstärke angeglichen mit ffmpeg.
 
 ## Gemeinsame Spielgeräusche
 
-`ab1–8`, `dazu1–5`, `runde`, `start`, `treffer1–5`, `puls1–3`, `fertig`, `richtig`, `richtig2–4`, `falsch`, `falsch2–4`, `aufloesung`, `volltreffer`, `posaune`, `zeit`, `wirbel`, `platz2`, `platz3`, `sieg`,
+`ab1–8`, `dazu1–5`, `runde`, `finale`, `start`, `treffer1–5`, `puls1–3`, `fertig`, `richtig`, `richtig2–4`, `falsch`, `falsch2–4`, `aufloesung`, `volltreffer`, `posaune`, `zeit`, `wirbel`, `platz2`, `platz3`, `sieg`,
+`zaehl1–8`, `fuehrung`, `erwischt`, `entkommen`, `reingefallen`, `durchschaut`,
 dazu pro Spiel `start-*`, `runde-*`, `ab*-*` (eigene Klangfarbe):
 arrangiert mit `klang/effekte.py` aus VS Chamber Orchestra Community Edition, CC0: https://github.com/sgossner/VSCO-2-CE
 
-- `musik-lobby`, `musik-denken`, `musik-druck`: eigene Stücke, gebaut mit `klang/musik.py` aus derselben Bibliothek (CC0).
+- `musik-lobby`, `musik-lobby2`, `musik-lobby3`, `musik-denken`, `musik-denken2`, `musik-denken3`, `musik-druck`, `musik-finale`: eigene Stücke, gebaut mit `klang/musik.py` aus derselben Bibliothek (CC0).
 - Applaus in `sieg.mp3`: „applause cheer medium int theater“ (kyles), CC0: https://freesound.org/people/kyles/sounds/637159/
+
+## Mafia
+
+- `musik-nacht`, `musik-urteil` (`klang/musik.py`), `ende-stadt`, `ende-mafia`, `ende-allein` (`klang/effekte.py`): eigene Stücke aus VSCO 2 CE (CC0). In `musik-nacht` dazu, alle CC0:
+  Grillen (felix.blume) https://freesound.org/people/felix.blume/sounds/479041/ , Wind (Sadiquecat) https://freesound.org/people/Sadiquecat/sounds/864385/ ,
+  Eule (Breviceps) https://freesound.org/people/Breviceps/sounds/465697/
+
+- Stumme Momente (`wbgeb1–4` Weitergeben, `hinweis1–4` Wer bin ich, `feld1–3` Leopardy, `zeile1–5`/`strich`/`gilt` Stadt-Land-Fluss, `dran` am Handy):
+  ebenfalls `klang/effekte.py` und VSCO 2 CE; das Rauschen in `wbgeb` und `strich` ist selbst erzeugt.
 
 ## Wortbombe
 

@@ -267,6 +267,9 @@ header.top{flex-wrap:wrap;row-gap:10px}
 .slf-cat{font:800 clamp(20px,2.2vw,32px) var(--display);letter-spacing:-.02em;background:var(--ink);padding:8px 18px;border-radius:14px}
 .slf-table{display:flex;flex-direction:column;gap:10px;width:100%;max-width:1200px;text-align:left}
 .slf-row{display:grid;grid-template-columns:220px 1fr;gap:12px;align-items:start;background:var(--ink);border-radius:var(--r-ctl);padding:10px 12px}
+.slf-row.kommt{animation:slfKommt .25s ease-out var(--ab) backwards}
+@keyframes slfKommt{from{opacity:0;visibility:hidden}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.slf-row.kommt{animation:none}}
 .slf-rowcat{font:800 17px var(--display);letter-spacing:-.02em;padding-top:6px}
 .slf-cells{display:flex;flex-wrap:wrap;gap:8px}
 .slf-ans{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:2px 4px;font:600 16px var(--body);border-radius:12px;padding:6px 12px;border:2px solid var(--c,var(--line));background:color-mix(in srgb,var(--c,var(--line)) 14%,transparent);color:var(--fg);text-align:left}
@@ -592,6 +595,7 @@ function renderSlf(st){
     const t = el("div", "slf-table");
     V.cats.forEach((cat, ci) => {
       const row = el("div", "slf-row"); row.appendChild(el("div", "slf-rowcat", cat));
+      if (zeilen.length){ row.classList.add("kommt"); row.style.setProperty("--ab", ZEILE_AB + ci * ZEILE_TAKT + "s"); }   // erscheint mit ihrem Ton (klang.js)
       const cells = el("div", "slf-cells");
       V.table[ci].forEach((x, pi) => {
         if (x.st === "empty"){ const c = withAv(el("span", "slf-ans empty", x.name + ": –"), x); cells.appendChild(c); return; }
@@ -679,6 +683,7 @@ function sternenbuehne(st, aktionen){
     if (info.textContent === name) info.remove();
     else titel.append(info);
   }
+  if (letzteRunde(V) && !(key === "act" && V.phase !== "run")) titel.append(el("span","letzte",key === "leo" ? "Letzte Frage" : key === "mafia" ? "Letzte Partie" : "Letzte Runde"));   // Erklären sagt es vor dem Zug schon groß
   links.style.setProperty("--gc",GAME_MEDALS[key].color);
   links.append(gameMedal(key), titel);
   const uhr = inhalt.querySelector(":scope > .clock, .dh-clock .clock");
@@ -799,6 +804,7 @@ function spielstatus(p){
   return "";
 }
 
+function punkteFeld(id, echt){ const e = el("span", punkteKlasse(id), punkteZeigt(id, echt)); e.dataset.p = id; return e; }
 function renderScores(s){
   if (!V.game || V.phase === "end") return;
   if (V.game === "mafia" && V.phase === "roles"){
@@ -816,12 +822,13 @@ function renderScores(s){
   if (isSolo(V) || V.game === "stn"){
     const spieler = V.game === "sch" ? V.guesses : V.prog;
     const list = spieler.map(p => ({...p, score:(V.scores[p.id] || 0) + (V.game === "slf" ? V.roundPts?.[p.id] || 0 : 0)}));
-    list.sort((a,b) => b.score - a.score);
+    const vor = p => zaehlung ? zaehlung.von[p.id] || 0 : p.score;   // umsortiert wird erst, wenn fertig gezählt ist
+    list.sort((a,b) => vor(b) - vor(a));
     for (const p of list){
       const sc = el("div","sc"), name = el("span","n",p.name), status = spielstatus(p);
       if (status) name.append(el("small",p.solved || status.startsWith("✓") ? "treffer" : "",status));
       sc.title = [p.name,status,p.score + " Punkte"].filter(Boolean).join(" · ");
-      sc.append(...avs(p,"sc-av"),name,el("span","p",p.score));
+      sc.append(...avs(p,"sc-av"),name,punkteFeld(p.id,p.score));
       s.append(sc);
     }
     return;
@@ -829,7 +836,7 @@ function renderScores(s){
   V.teams.forEach((t, i) => {
     if (!t.members.length) return;
     const d = el("div", "sc" + (["leo","act","wb"].includes(V.game) && V.turn === i ? " turn" : "")); d.style.setProperty("--c", TC(i));
-    d.append(el("span", "n", t.name), el("span", "p", V.teamScores[i]));
+    d.append(el("span", "n", t.name), punkteFeld(i, V.teamScores[i]));
     const pm = el("div", "pm"); const step = V.game === "leo" ? 100 : 1;
     [["+", step], ["−", -step]].forEach(([l, dv]) => { const b = el("button", null, l + Math.abs(dv)); b.title = "Punkte korrigieren"; b.onclick = () => host("score", { team:i, delta:dv }); pm.appendChild(b); });
     d.appendChild(pm); s.appendChild(d);
@@ -1881,7 +1888,7 @@ function prepare(b){                                  // Stille abschneiden, auf
   a = Math.max(0, a - Math.round(sr * 0.03)); z = Math.min(n, z + Math.round(sr * 0.12));
   const len = Math.max(1, z - a); let sum = 0, peak = 0;
   for (let i = a; i < z; i++){ sum += d[i] * d[i]; peak = Math.max(peak, Math.abs(d[i])); }
-  const rms = Math.sqrt(sum / len), gain = Math.min(rms ? 0.1 / rms : 1, peak ? 0.95 / peak : 1, 4);
+  const rms = Math.sqrt(sum / len), gain = Math.min(rms ? 0.126 / rms : 1, peak ? 0.95 / peak : 1, 4);
   const out = actx.createBuffer(1, len, sr), o = out.getChannelData(0), f = Math.min(Math.round(sr * 0.012), len >> 2);
   for (let i = 0; i < len; i++){ let g = gain; if (i < f) g *= i / f; else if (i > len - f) g *= (len - i) / f; o[i] = d[a + i] * g; }
   return out;
@@ -1959,7 +1966,7 @@ function voiceTrouble(){
   flash("KI-Stimme hakt gerade, die Browserstimme springt ein."); setTimeout(() => ttsBroken = false, 30000);
 }
 function stopNarr(){
-  narrSeq++; narrSrcs.forEach(s => { try { s.stop(); } catch(e){} }); narrSrcs = [];
+  narrSeq++; musikRede(false); narrSrcs.forEach(s => { try { s.stop(); } catch(e){} }); narrSrcs = [];
   if (narrStop){ narrStop(); narrStop = null; }
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
@@ -1978,7 +1985,11 @@ function revealAt(part, start, dur, my, n){
   (part.rv || []).forEach(({ f, s:stage }) => {
     setTimeout(() => { if (my === narrSeq) narrShow(stage); }, Math.max(0, (start + dur * f - actx.currentTime) * 1000 - 150)); });
 }
-async function say(text, fx = {}){
+async function say(text, fx = {}){                    // solange er spricht, tritt die Musik zurück
+  const p = sagen(text, fx), my = narrSeq; musikRede(voiceOn && !!text);
+  try { return await p; } finally { if (my === narrSeq) musikRede(false); }
+}
+async function sagen(text, fx){
   if (!voiceOn || !text){ narrShow(); return true; }
   const local = localVoice(), get = local ? t => localFetch(t, true) : ttsFetch;   // ohne Mac: Aufnahmen und Browser-Erzähler
   stopNarr(); const my = narrSeq, parts = chunks(text, local);
@@ -2573,6 +2584,14 @@ function prefetchReacts(){
   const texts = [...set].filter(t => !packOf(t)); if (!texts.length) return;   // was im Paket liegt, braucht der Mac nicht
   fetch("/tts/prefetch", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ room:H.room, host:H.hostToken, texts, later:true }) }).catch(() => {});
 }
+// Schluss je Sieger: erst nach dem Satz des Erzählers, sonst verriete der Ton, wer gewonnen hat
+let mafEnde = null;
+function mafEndeAus(){ if (mafEnde){ try { mafEnde.stop(); } catch(e){} mafEnde = null; } }
+function mafSchluss(){
+  if (V.game !== "mafia" || V.phase !== "over" || !V.winner) return;
+  mafEnde = klang("ende-" + ({ town:"stadt", mafia:"mafia" }[V.winner] || "allein"), 0.15, 0.65);
+  if (mafEnde) musikLeise(0.1, 5);
+}
 function narrate(){
   if (V.voice !== voiceSeen){                    // Mac kam, ging oder spricht jetzt eine andere Stimme
     if (V.voice && V.voice !== true && V.voice !== voiceTag){ ttsBlobs.clear(); voiceTag = V.voice;
@@ -2582,16 +2601,16 @@ function narrate(){
   if (V.voice && voiceOn && prefetched !== V.code){ prefetched = V.code; prefetchPlan(); prefetchReacts(); }
   if (V.game === "mafia" && voiceOn) sfxLoad();      // Geräusche schon mal laden (nur beim ersten Mal)
   if (V.game !== "mafia" || V.phase === "end"){           // „Spiel beenden“ lässt game auf mafia, nur die Phase wird end
-    if (narrKey){ stopNarr(); if (window.PocketTTS) PocketTTS.drop(); planSent = ""; }   // Mafia beendet: Erzähler sofort still
+    if (narrKey){ stopNarr(); mafEndeAus(); if (window.PocketTTS) PocketTTS.drop(); planSent = ""; }   // Mafia beendet: Erzähler sofort still
     narrKey = ""; musikVol(V.game === "wb" && V.phase === "run" ? 0.15 : 0.35); if (V.game == null) prefetchPlan(); return; }
-  musikVol(V.phase === "verdict" || V.phase === "hunt" ? 0 : V.phase === "night" || V.phase === "morning" ? 0.12 : 0.25);   // beim Urteil ganz aus (Trommelwirbel)   // Musik leiser, damit man den Erzähler versteht
+  musikVol(V.phase === "verdict" || V.phase === "hunt" ? 0 : V.phase === "morning" ? 0.12 : V.phase === "vote" ? 0.17 : V.phase === "night" ? 0.22 : 0.25);   // beim Urteil ganz aus (Trommelwirbel)   // Musik leiser, damit man den Erzähler versteht
   const k = [V.code, V.round, V.phase, V.night, V.step].join("|");
   if (k !== narrKey){
     const first = !narrKey, sk = V.narrKey; narrKey = k;
     const done = () => { if (sk) host("narrDone", { key:sk }); };   // Server wartet mit der Zeit, bis der Erzähler fertig ist
-    mafDeathsTrack();
+    mafEndeAus(); mafDeathsTrack();
     if (!first || V.phase === "roles"){ pickLog = []; const t = mafNarration(); pickCommit(pickLog); pickLog = null;
-      say(t, narrFxOf(V)).then(ok => { if (ok) done(); }); }   // nach Neuladen mitten im Spiel nicht nachplappern
+      say(t, narrFxOf(V)).then(ok => { if (ok){ mafSchluss(); done(); } }); }   // nach Neuladen mitten im Spiel nicht nachplappern
     else { narrShow(); done(); }
     mafBilanzOut(); mafBilanzSave();               // erst nach dem Spruch zählen, der Spruch nutzt die alte Bilanz
   }

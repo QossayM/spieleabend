@@ -4,17 +4,61 @@
 // Phasen mit Zeitdruck: hier tickt es zum Schluss. Mafia und Wortbombe haben eigene Uhren.
 const KLANG_UHR = { sch:["guess"], leo:["all"], act:["run"], slf:["write"], bluff:["write", "vote"], who:["hints"], spy:["talk", "vote", "last"], stn:["play"] };
 const KLANG_AUFL = { sch:"reveal", leo:"result", bluff:"reveal", who:"reveal", spy:"reveal", stn:"reveal" };
-const KLANG_RUNDE = { sch:"guess", leo:"all", act:"run", slf:"write", bluff:"write", who:"hints", spy:"talk" };   // hier geht es los (Wortbombe tickt selbst)
+const KLANG_RUNDE = { sch:"guess", act:"run", slf:"write", bluff:"write", who:"hints", spy:"talk" };   // hier geht es los (Wortbombe tickt selbst, Leopardy klingt je nach Feld)
 const klangUhr = v => !!v && !!v.endAt && (KLANG_UHR[v.game] || []).includes(v.phase);
 // Eigene Klangfarbe pro Spiel: Datei „name-spiel“, sonst der gemeinsame Klang. Bei Spion und Mafia nur Auftakt (und Runde), nie Abgaben.
 const KLANG_EIGEN = { sch:8, leo:5, act:0, slf:0, bluff:8, who:0, spy:0, stn:8, wb:0, mafia:0 };   // Zahl = eigene Abgabetöne
 const klangEigene = g => !(g in KLANG_EIGEN) ? [] : ["start", ...(KLANG_RUNDE[g] ? ["runde"] : []), ...Array.from({ length:KLANG_EIGEN[g] }, (_, i) => "ab" + (i + 1))].map(n => n + "-" + g);
+// Klänge, die es nur in einem Spiel gibt
+const KLANG_EXTRA = { leo:["feld1", "feld2", "feld3"], who:[1, 2, 3, 4].map(i => "hinweis" + i), slf:[...[1, 2, 3, 4, 5].map(i => "zeile" + i), "strich", "gilt"], wb:[1, 2, 3, 4].map(i => "wbgeb" + i) };
+const ZEILE_AB = 1.6, ZEILE_TAKT = 0.5;   // Stadt-Land-Fluss: nach dem Gong erscheint alle 0,5 s eine Kategorie (host.html, renderSlf)
 // Kurze Uhren (20 s pro Hinweis) ticken kürzer, sonst nervt es
 const klangFenster = v => { const t = v.time || v.tempo || (v.cur && v.cur.secs) || 60; return Math.max(3, Math.min(10, Math.round(t / 4))); };
 const klangTick = (v, left) => !klangUhr(v) || left < 1 || left > klangFenster(v) ? null : left <= 3 ? "puls" + (4 - left) : left % 2 ? "tick" : "tack";
 // Kommt jetzt die Auflösung? Dann hält der Fernseher einen Moment die Luft an.
 const klangAufl = (a, b) => !!a && !!b && a.game === b.game && a.phase !== b.phase && a.phase !== "end" &&
   (b.phase === KLANG_AUFL[b.game] || (b.game === "spy" && b.phase === "last"));
+
+// Steht fest, dass danach Schluss ist? Dann gibt es Motiv, treibende Musik (musik.js) und den Hinweis am Fernseher.
+// Leopardy: das letzte Feld. Erklären: jemand ist am Ziel, die anderen ziehen nach. Wortbombe: egal, wer explodiert, ein Team gewinnt. Stirnraten hat keine Runden.
+function letzteRunde(v){
+  if (!v || !v.game || v.phase === "end") return false;
+  if (v.game === "leo"){ const b = v.board; return !!b && b.cats.length * b.rows.length - Object.keys(b.used).length === (v.phase === "result" ? 0 : 1); }
+  if (v.game === "act") return !!v.finale;
+  if (v.game === "wb") return v.phase !== "boom" && v.teams.filter((t, i) => t.members.length && v.teamScores[i] >= v.goal - 1).length > 1;
+  const n = v.game === "slf" ? v.rounds : v.total; return n > 1 && v.round + 1 >= n;
+}
+// ---------- Punkte: zählen am Fernseher hoch, wer die Führung übernimmt, bekommt einen Akzent ----------
+const KLANG_ZAEHL = 8, KLANG_SCHRITT = 0.125;   // höchstens 8 Schritte, alle 0,125 s (Sechzehntel zur Musik)
+// Punktestand, wie er unten am Fernseher steht: pro Person oder pro Team. Mafia zählt nie (der Erzähler führt, kein Ton verrät etwas).
+function klangStand(v){
+  if (!v || !v.game || v.game === "mafia" || v.phase === "end") return null;
+  if (v.teamScores && !(v.game === "sch" && v.mode === "solo")) return Object.fromEntries(v.teamScores.map((p, i) => [i, p]));
+  const s = { ...v.scores }; if (v.game === "slf") for (const id in v.roundPts || {}) s[id] = (s[id] || 0) + v.roundPts[id];
+  return s;
+}
+function klangFuehrer(stand){   // wer führt allein? Bei Gleichstand oder ohne Punkte niemand
+  const e = Object.entries(stand || {}).sort((x, y) => y[1] - x[1]);
+  return e.length && e[0][1] > 0 && (e.length < 2 || e[0][1] > e[1][1]) ? e[0][0] : null;
+}
+const klangRunde1 = v => v.game === "act" ? !!v.runde1 : v.game === "wb" ? v.round <= 1 :
+  v.game === "leo" ? Object.keys(v.board ? v.board.used : {}).length <= v.teams.filter(t => t.members.length).length : !v.round;
+// fuehrer = wer zuletzt allein vorn lag. Ergebnis: null oder { von, bis, einheit, n Schritte, ab Sekunden, vorn = neuer Führender }
+function klangPunkte(a, b, fuehrer){
+  const von = klangStand(a), bis = klangStand(b);
+  if (!von || !bis || a.code !== b.code || a.game !== b.game) return null;
+  const neu = a.phase !== b.phase; if (!neu && b.game !== "who" && b.game !== "stn") return null;   // Korrektur von Hand, Erklären (hat eigene Töne): sofort zeigen
+  const einheit = b.game === "leo" ? 100 : 1, mehr = Math.max(0, ...Object.keys(bis).map(k => bis[k] - (von[k] || 0)));
+  const n = Math.min(KLANG_ZAEHL, Math.ceil(mehr / einheit)), f = klangFuehrer(bis);
+  const vorn = f != null && fuehrer != null && f !== fuehrer && !klangRunde1(b) && (n > 0 || (b.game === "act" && b.phase === "result")) ? f : null;
+  return n || vorn != null ? { von, bis, einheit, n, vorn, ab: !neu ? 0.6 : b.game === "wb" ? 2 :
+    b.game === "slf" ? ZEILE_AB + ((b.cats || []).length - 1) * ZEILE_TAKT + 0.6 : 1.5 } : null;
+}
+// Stand nach j von n Schritten. Abzüge gelten sofort, gezählt wird nur nach oben.
+function klangZwischen(z, id, j){
+  const v = z.von[id] || 0, b = z.bis[id] || 0;
+  return b <= v || j >= z.n ? b : v + Math.floor((b - v) * j / z.n / z.einheit) * z.einheit;
+}
 
 function klangFertig(v){   // wie viele haben schon abgegeben? (steht auch am Fernseher)
   const n = (l, f) => (l || []).filter(f).length;
@@ -47,10 +91,17 @@ function klangDiff(a, b){
     }
     if (g === "leo") return [[b.cur.ok ? "richtig" : "falsch", 0]];
     if (g === "who") return [[b.prog.some(p => p.solved) ? "aufloesung" : "falsch", 0]];
-    if (g === "bluff") return [["aufloesung", 0], ...(b.opts.some(o => o.truth && !o.voters.length) && b.opts.some(o => o.voters.length) ? [["gag", 1.5]] : [])];
+    if (g === "bluff"){
+      const n = f => b.opts.filter(f).reduce((s, o) => s + o.voters.length, 0), alle = n(() => true), gut = n(o => o.truth);
+      return [[alle && !gut ? "reingefallen" : gut >= 2 && gut * 2 >= alle ? "durchschaut" : "aufloesung", 0]];
+    }
+    if (g === "spy" && b.phase === "reveal") return [[b.outcome === "caught" || b.outcome === "guessBad" ? "erwischt" : "entkommen", 0]];   // „Entlarvt, letzte Chance“ bleibt offen: aufloesung
     return [["aufloesung", 0]];
   }
+  if (neu && g !== "mafia" && letzteRunde(b) && !letzteRunde(a)) return [["finale", 0]];   // einmal einläuten; bei Mafia redet der Erzähler
   if (neu){
+    if (g === "leo" && b.phase === "all") return [["feld" + (b.cur.value <= 300 ? 1 : b.cur.value <= 600 ? 2 : 3), 0]];
+    if (g === "slf" && b.phase === "review") return [["zeit", 0], ...b.cats.map((_, i) => ["zeile" + (i === b.cats.length - 1 ? 5 : i % 4 + 1), ZEILE_AB + i * ZEILE_TAKT])];
     if ((g === "act" && a.phase === "run") || (g === "slf" && a.phase === "write") || (g === "spy" && b.phase === "vote")) return [["zeit", 0]];
     if ((g === "bluff" && b.phase === "vote") || (g === "stn" && a.phase === "write")) return [["fertig", 0]];
     if (KLANG_RUNDE[g] === b.phase) return [["runde", 0]];
@@ -60,7 +111,12 @@ function klangDiff(a, b){
   if (g === "act" && b.phase === "run" && b.guessed > a.guessed) return [["treffer" + Math.min(5, b.guessed), 0]];
   if (g === "who" && b.phase === "hints"){
     const n = (v, k) => v.prog.filter(p => p[k]).length;
-    return n(b, "solved") > n(a, "solved") ? [["richtig", 0]] : a.hint === b.hint && n(b, "locked") > n(a, "locked") ? [["falsch", 0, 0.6]] : [];
+    return n(b, "solved") > n(a, "solved") ? [["richtig", 0]] : b.hint > a.hint ? [["hinweis" + Math.min(4, b.hint), 0]] : a.hint === b.hint && n(b, "locked") > n(a, "locked") ? [["falsch", 0, 0.6]] : [];
+  }
+  if (g === "wb" && b.phase === "run" && b.passN > a.passN) return [["wbgeb" + ((b.passN - 1) % 4 + 1), 0]];
+  if (g === "slf" && b.phase === "review"){   // nur wenn der Host ein Urteil umdreht, nicht bei der KI
+    const vor = (ci, id) => ((a.table[ci] || []).find(x => x.id === id) || {}).st, neuSt = st => b.table.some((z, ci) => z.some(x => x.by === "host" && x.st === st && vor(ci, x.id) && vor(ci, x.id) !== st));
+    return neuSt("bad") ? [["strich", 0]] : neuSt("ok") ? [["gilt", 0]] : [];
   }
   if (g === "stn" && b.phase === "play" && b.turnN !== a.turnN) return b.lastGuess && b.lastGuess.fresh ? [[b.lastGuess.ok ? "richtig" : "falsch", 0]] : [];
   if (g === "leo" && b.phase === "all" && a.cur && a.cur.stage === "own" && b.cur.stage === "steal") return [["falsch", 0]];
@@ -81,18 +137,21 @@ function klangFassung(name){
   const vor = fassungVor[name] || [], frei = Array.from({ length:n }, (_, i) => i + 1).filter(i => !vor.includes(i)), i = frei[Math.floor(Math.random() * frei.length)];
   fassungVor[name] = [i, ...vor].slice(0, 2); return i > 1 ? name + i : name;
 }
-if (typeof module !== "undefined") module.exports = { klangFassung, KLANG_FASSUNGEN, klangDiff, klangTick, klangAufl, klangEhrung, klangEigene };
+if (typeof module !== "undefined") module.exports = { KLANG_EXTRA, letzteRunde, klangFassung, KLANG_FASSUNGEN, klangDiff, klangTick, klangAufl, klangEhrung, klangEigene, klangStand, klangFuehrer, klangPunkte, klangZwischen };
 
 /* ---------- Abspielen (nutzt audioCtx, actx, tonZiel, V, render, host aus host.html, musG und musikWeg aus musik.js) ---------- */
-const KLANG_NAMEN = ["tick", "tack", "start", "runde", ...[1, 2, 3, 4, 5].map(i => "dazu" + i), ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => "ab" + i), ...[1, 2, 3, 4, 5].map(i => "treffer" + i), "puls1", "puls2", "puls3",
-  "fertig", ...["richtig", "falsch"].flatMap(n => [n, n + 2, n + 3, n + 4]), "aufloesung", "volltreffer", "posaune", "zeit", "wirbel", "platz3", "platz2", "sieg"];
+const KLANG_NAMEN = ["tick", "tack", "start", "runde", "finale", ...[1, 2, 3, 4, 5].map(i => "dazu" + i), ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => "ab" + i), ...[1, 2, 3, 4, 5].map(i => "treffer" + i), "puls1", "puls2", "puls3",
+  "fertig", ...["richtig", "falsch"].flatMap(n => [n, n + 2, n + 3, n + 4]), "aufloesung", "volltreffer", "posaune", "zeit", "wirbel", "platz3", "platz2", "sieg", ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => "zaehl" + i), "fuehrung"];
+const KLANG_AUSGANG = { spy:["erwischt", "entkommen"], bluff:["reingefallen", "durchschaut"] };   // Auflösung je nach Ausgang
 const KLANG_WB = [...[1, 2, 3, 4].flatMap(i => ["wbtick" + i, "wbheiss" + i]), "wbknall"];   // echter Wecker und Explosion, nur bei der Wortbombe geladen
+const KLANG_MAF = ["ende-stadt", "ende-mafia", "ende-allein"];   // Schluss je Sieger, spielt mafSchluss in host.html nach dem Erzähler
 let klangAn = true, klangBufs = {}, klangVor = null, klangFx = null, gagAt = 0, falschAt = 0, uhrLast = "";
+let zeilen = [];     // laufende Töne der Kategorien (Stadt-Land-Fluss); leer = Tabelle steht sofort da
 let ehrung = null;   // { ab: Plätze ab hier sichtbar, srcs, timer }
 const klangHoerbar = () => klangAn && !!actx && actx.state === "running" && !!klangBufs.aufloesung && !!klangBufs.sieg;
 function klangLaden(spiel){   // die eigenen Klänge erst, wenn das Spiel dran ist
   if (!klangAn || !audioCtx()) return;
-  [...klangEigene(spiel), ...(spiel === "wb" ? KLANG_WB : []), ...KLANG_NAMEN].forEach(n => { if (klangBufs[n] !== undefined) return; klangBufs[n] = null;
+  [...klangEigene(spiel), ...(KLANG_AUSGANG[spiel] || []), ...(KLANG_EXTRA[spiel] || []), ...(spiel === "wb" ? KLANG_WB : spiel === "mafia" ? KLANG_MAF : []), ...KLANG_NAMEN].forEach(n => { if (klangBufs[n] !== undefined) return; klangBufs[n] = null;
     fetch("/sfx/" + n + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(a => actx.decodeAudioData(a))
       .then(b => { klangBufs[n] = b; klangMelden(); }).catch(() => { delete klangBufs[n]; }); });
 }
@@ -118,19 +177,60 @@ function ehrungAn(ranking){
     e.timer = setTimeout(() => { if (ehrung !== e) return; e.ab = p.rank; render(); weiter(); }, Math.max(0, p.at * 1000 - (performance.now() - t0)));
   }; weiter();
 }
+// Punkte hochzählen (auch ohne Ton). Neu gezeichnet werden nur die Zahlen, sortiert wird erst am Schluss.
+let zaehlung = null, fuehrer = null;   // zaehlung = { von, bis, …, j: Schritt, glanz, srcs, timer }
+function zaehlAus(){ if (!zaehlung) return; clearTimeout(zaehlung.timer); zaehlung.srcs.forEach(s => { try { s && s.stop(); } catch(e){} }); zaehlung = null; }
+const punkteZeigt = (id, echt) => zaehlung && id in zaehlung.bis ? klangZwischen(zaehlung, id, zaehlung.j) : echt;
+const punkteKlasse = id => !zaehlung ? "p" : zaehlung.glanz && zaehlung.vorn === String(id) ? "p vorn" :
+  zaehlung.j && !zaehlung.glanz && zaehlung.bis[id] > (zaehlung.von[id] || 0) ? "p zaehlt" : "p";
+function punkteMalen(){ document.querySelectorAll("#scores .p[data-p]").forEach(e => { const id = e.dataset.p; e.textContent = punkteZeigt(id, e.textContent); e.className = punkteKlasse(id); }); }
+function zaehlAn(z){
+  const e = zaehlung = { ...z, j:0, glanz:false, srcs:[], timer:null }, t0 = performance.now(), ende = z.ab + Math.max(0, z.n - 1) * KLANG_SCHRITT + (z.n ? 0.25 : 0);
+  const um = (sek, f) => { e.timer = setTimeout(() => { if (zaehlung === e) f(); }, Math.max(0, sek * 1000 - (performance.now() - t0))); };
+  if (klangHoerbar()){
+    for (let j = 0; j < z.n; j++) e.srcs.push(klang("zaehl" + (KLANG_ZAEHL - z.n + j + 1), z.ab + j * KLANG_SCHRITT));   // die letzten n Töne: endet immer auf dem Grundton
+    if (z.vorn != null) e.srcs.push(e.akzent = klang("fuehrung", ende));
+    musikLeise(0.25, ende + (z.vorn != null ? 1 : 0.2));
+  }
+  const fertig = () => { zaehlung = null; render(); };
+  const schritt = () => {
+    if (e.j < z.n) return um(z.ab + e.j * KLANG_SCHRITT, () => { e.j++; punkteMalen(); schritt(); });
+    um(ende, () => { if (e.vorn == null) return fertig(); e.glanz = true; punkteMalen(); um(ende + 1.2, fertig); });
+  };
+  schritt();
+}
+function zaehlSync(a, b){   // liefert die neue Zählung; gestartet wird sie nach dem Auflösungsklang
+  const alt = klangStand(a), neu = klangStand(b);
+  if (!neu || !alt || a.game !== b.game || a.code !== b.code){ zaehlAus(); fuehrer = klangFuehrer(neu); return null; }
+  const z = klangPunkte(a, b, fuehrer), gleich = Object.keys(neu).every(k => neu[k] === (alt[k] || 0));
+  if (z && zaehlung) for (const id in z.von) z.von[id] = punkteZeigt(id, z.von[id]);   // mitten im Zählen kommt mehr dazu: von der gezeigten Zahl weiter
+  if (z || a.phase !== b.phase) zaehlAus();
+  else if (zaehlung && !gleich){   // ein Urteil wurde umgedreht (KI, Host): dasselbe Zählen endet auf dem neuen Stand
+    zaehlung.bis = neu;
+    if (zaehlung.vorn != null && klangFuehrer(neu) !== zaehlung.vorn){ zaehlung.vorn = null; const s = zaehlung.akzent; try { s && s.stop(); } catch(e){} }
+  }
+  if (!(b.game === "act" && b.phase === "run")) fuehrer = klangFuehrer(neu) ?? fuehrer;   // beim Erklären zählt der Stand am Ende des Zugs
+  return z;
+}
 const ehrungZeigt = rank => !ehrung || rank >= ehrung.ab;
 // Vor jedem Zeichnen: was hat sich geändert?
 function klangSync(){
   const a = klangVor, b = V; if (a === b) return; klangVor = b;
   if (b.game || (actx && actx.state === "running")){ klangLaden(b.game); musikWeg(); klangMelden(); }
   if (ehrung && b.phase !== "end") ehrungAus();
-  if (!klangHoerbar()) return;
+  if (zeilen.length && (b.game !== "slf" || b.phase !== "review")){ zeilen.forEach(s => { try { s.stop(); } catch(e){} }); zeilen = []; }   // Host war schneller
+  const z = zaehlSync(a, b);
+  if (klangHoerbar()) klangSpielen(a, b, z);
+  if (z) zaehlAn(z);
+}
+function klangSpielen(a, b, z){
   for (let [n, at, vol] of klangDiff(a, b)){
     if (n === "start" && b.game === "mafia" && voiceOn) continue;   // spielt der Erzähler selbst vor seinem ersten Satz (narrFxOf)
     if (n === "ENDE"){ ehrungAn(b.ranking); continue; }
-    if (n === "gag"){ if (Date.now() - gagAt < 240000 || Math.random() < 0.4) continue; gagAt = Date.now(); n = "posaune"; }   // selten, sonst ist er nicht mehr lustig
+    if (n === "gag"){ if ((z && z.vorn != null) || Date.now() - gagAt < 240000 || Math.random() < 0.4) continue; gagAt = Date.now(); n = "posaune"; }   // selten, sonst ist er nicht mehr lustig
     if (n === "falsch"){ if (Date.now() - falschAt < 1200) continue; falschAt = Date.now(); }
-    if (klang(n, at, vol) && !/^ab/.test(n)) musikLeise(/^(treffer|dazu)/.test(n) ? 0.55 : 0.25, at + (/^(treffer|dazu)/.test(n) ? 0.5 : n === "start" ? 2.2 : 1.4));
+    const src = klang(n, at, vol); if (src && /^zeile/.test(n)) zeilen.push(src);
+    if (src && !/^ab/.test(n)) musikLeise(/^(treffer|dazu|wbgeb|hinweis|strich|gilt)/.test(n) ? 0.55 : 0.25, at + (/^(treffer|dazu|wbgeb|hinweis|strich|gilt)/.test(n) ? 0.5 : n === "start" ? 2.2 : n === "finale" ? 2.4 : 1.4));
   }
 }
 // Neuer Stand vom Server: vor einer Auflösung 0,45 s Stille, dann erst zeigen
