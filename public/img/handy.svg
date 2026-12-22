@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<symbol id="sch" viewBox="0 0 32 32"><path d="M16 3v25M5 9l22-3M11 28h10M6.5 9 2 20h9L6.5 9M25.5 6.5 21 17h9L25.5 6.5M2 20c1 5 8 5 9 0m10-3c1 5 8 5 9 0"/><circle cx="16" cy="7.5" r="2" fill="currentColor"/></symbol>
+<symbol id="uhr" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 8v4l2 1m4-8 2-2"/></symbol>
+<symbol id="weg" viewBox="0 0 24 24"><path d="M9 4h13v16H9l-7-8zM12 9l6 6m-6 0 6-6"/></symbol>
+<symbol id="pfeil" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+<symbol id="haken" viewBox="0 0 24 24"><path stroke-width="3" d="m4 13 5 5L21 6"/></symbol>
+<symbol id="stift" viewBox="0 0 24 24"><path d="M3 21l5-1 13-13-4-4L4 16zM14 6l4 4"/></symbol>
+<symbol id="tv" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/></symbol>
+<symbol id="stern" viewBox="0 0 24 24"><path d="M12 2l3 7 7 .8-5.3 5 1.5 7-6.2-3.6L5.8 22l1.5-7L2 9.8 9 9z"/></symbol>
+</svg>

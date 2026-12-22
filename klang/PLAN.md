@@ -29,7 +29,7 @@ Pro Paket ein eigener Chat. Startsatz: „Mach Sound-Paket N aus klang/PLAN.md�
 ## 5 Musikvarianten – eingebaut (21.12.)
 - `lobby2`, `lobby3`, `denken2`, `denken3` in `musik.py`; Auswahl reihum in `musik.js` (`MUSIK_FASSUNGEN`, `musikFassung`), Start zufällig, Wechsel nur bei neuer Musikart. Weitere Fassung: 64 s, vier Teile zu 16 s, in die Liste eintragen. Offen: an der Box anhören.
 
-## 6 Probe an der echten Box (Nutzer)
+## 6 Probe an der echten Box (Nutzer) – ERLEDIGT (22.12.): passt soweit, nichts nachzuregeln
 - Nach jedem Paket, spätestens am Ende: Lautstärke, Balance zum Erzähler, kurze Töne über Bluetooth. Notieren, was zu laut, zu leise oder nervig ist, dann ein Chat zum Nachregeln. Auch A–D der ersten Staffel sind noch nicht angehört.
 
 ## Dritte Staffel (22.12.)
@@ -70,3 +70,23 @@ Pro Paket ein eigener Chat. Startsatz: „Mach Sound-Paket N aus klang/PLAN.md�
 - Das Handy auf der Stirn spielt selbst leise Richtig/Weiter, auf Android dazu `navigator.vibrate`. Der TV bleibt wie bisher.
 - An die Glocke aus `dran.js` koppeln (aus = stumm, keine Vibration). iPhone braucht vorher eine Geste zum Freischalten.
 - Dateien: player.html, dran.js (oder eigenes kleines Modul). Tests: `tests/stirn`, `tests/dran.js`.
+
+## Vierte Staffel (22.12.), noch offen
+
+Pakete 13–15 berühren alle klang.js; nacheinander bearbeiten, nicht parallel. Ablauf wie oben; Hörprobe nur bei neuen Klängen (13, 15), 14 braucht keine.
+
+## 13 Nachtmodus
+- Schalter am TV im Laut-Dialog (`lautDialog`), in localStorage gespeichert. Wirkt über die vorhandenen Pult-Gains (`pult` in `tonZiel`), nicht pro Klang einzeln.
+- Alles etwa −8 dB, Musik zusätzlich leiser, laute Spitzen (Knall `wbknall`, Schüsse, Tusch, `posaune`) gedämpft oder per Tiefpass entschärft, Reaktionen vom Handy nur jede zweite / leiser. Erzähler bleibt verständlich (nur −4 dB).
+- Dateien: host.html (Schalter), klang.js, musik.js. Tests: `tests/klang.js` (Nachtmodus senkt Gains, bleibt nach Neuladen), `tests/musik.js`; measure.js, falls der Dialog wächst.
+
+## 14 Schneller laden (erster Ton kommt sicher)
+- Heute: 184 mp3 (15 MB), Spielklänge lädt `klangLaden(spiel)` erst beim Spielstart, Musik `musik.js` bei Bedarf; Cache 1 Tag für mp3 (server.js ~Z. 1861).
+- Erst messen: kleiner Zähler in klang.js/musik.js, wie oft ein Klang abgespielt werden soll, bevor sein Puffer fertig ist (Test mit gedrosseltem Netz über CDP). Nur wenn das vorkommt, umbauen.
+- Mögliche Schritte: gemeinsame Effekte früh in der Lobby laden, beim Hovern/Wählen eines Spiels dessen Klänge vorladen, kurze Effekte zu einem Sprite bündeln, Cache für sfx länger (mit Versionsparameter gegen alte Stände).
+- Dateien: klang.js, musik.js, ggf. server.js, effekte.py (Sprite). Tests: `tests/klang.js`, `tests/musik.js`; bei server.js volle Reihe.
+
+## 15 Kurze Stille vor Auflösungen
+- Musik setzt etwa 0,5 s vor der Auflösung aus (schnell runterblenden), der Auflösungston steht frei, danach Musik wieder rein. Wie der Trommelwirbel bei Mafia, aber für Schätz-Duell, Leopardy, Bluff, Stadt-Land-Fluss, Spion, Wer bin ich.
+- Problem: die Auflösung kommt per SSE ohne Vorlauf. Entweder Musik genau beim Wechsel kurz auf null und `aufloesung`-Klang 0,4 s verzögern, oder server.js schickt einen Vorlauf. Erst klären, was ohne Server geht.
+- Dateien: musik.js (`musikSync`/Pause), klang.js (`klangDiff`-Verzögerung), ggf. server.js. Tests: `tests/musik.js`, `tests/klang.js`.

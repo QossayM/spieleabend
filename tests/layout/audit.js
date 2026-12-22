@@ -1,4 +1,4 @@
-// Screenshots der neuen Lobby: Host mit Bots, Mafia-Seite, Handy-Beitritt und Handy-Lobby
+// Screenshots aller Spiele: Lobby, Spielseiten, je Spiel mehrere Phasen auf TV und Handy
 const ROOT = require("path").resolve(__dirname, __dirname.endsWith("layout") ? "../.." : ".."), S = require("path").join(require("os").tmpdir(), "spieleabend-tests"); require("fs").mkdirSync(S, { recursive:true });
 const { spawn } = require("child_process"), fs = require("fs");
 const PORT = 9345, SP = 3025, B = "http://localhost:" + SP, OUT = S + "/audit/";
@@ -23,8 +23,10 @@ async function tab(url, w, h, mobile){
   return { ev, shot, errs };
 }
 (async () => {
-  await sleep(1500);
-  const SIZES = [[1920,1080,"tv"],[1366,768,"lap"],[1280,720,"720"]];
+  for (let i = 0; i < 40; i++){ try { await fetch(`http://localhost:${PORT}/json/version`); await fetch(B + "/host"); break; } catch(e){ await sleep(250); } }
+  // AUDIT_KURZ=1: nur TV 1920×1080 und Handy 390 (Bestandsaufnahme)
+  const KURZ = !!process.env.AUDIT_KURZ;
+  const SIZES = KURZ ? [[1920,1080,"tv"]] : [[1920,1080,"tv"],[1366,768,"lap"],[1280,720,"720"]];
   const hs = [];
   for (const [w,h,n] of SIZES) hs.push([await tab(B + "/host", w, h), n]);
   // alle drei Hosts sind eigene Räume: nur der erste bekommt Spieler, die anderen spiegeln den Zustand per Raumcode? -> stattdessen gleiche Seite neu laden mit Host-Token
@@ -36,7 +38,7 @@ async function tab(url, w, h, mobile){
   await all("01-lobby-leer");
   const names = ["Maximilian-Alexander","Bot Ali","Bot Bea","Bot Cem","Bot Lena","Bot Murat","Bot Jonas","Bot Elif","Bot Tim"];
   for (let i = 0; i < names.length; i++) await fetch(B + "/api/join", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ room:code, name:names[i] }) });
-  const phones = [[390,844,"390"],[360,640,"360"]];
+  const phones = KURZ ? [[390,844,"390"]] : [[390,844,"390"],[360,640,"360"]];
   const ps = [];
   for (const [w,hh,n] of phones){ const p = await tab(B + "/?r=" + code, w, hh, true); ps.push([p, n]); }
   for (const [p, n] of ps) await p.shot("02-handy-beitritt-" + n + ".png", true);
@@ -45,7 +47,7 @@ async function tab(url, w, h, mobile){
   await sleep(1500);
   for (const [p, n] of ps) await p.shot("03-handy-lobby-" + n + ".png", true);
   await all("04-lobby-voll");
-  const games = ["sch","leo","act","slf","bluff","who","spy","mafia"];
+  const games = ["sch","leo","act","slf","bluff","who","spy","mafia","stn","wb"];
   for (const g of games){
     await h.ev(`openGame = "${g}"; render(); 1`);
     for (const [x] of hs.slice(1)) await x.ev(`openGame = "${g}"; render(); 1`);
@@ -56,9 +58,15 @@ async function tab(url, w, h, mobile){
   const start = async (g, opts) => { await h.ev(`host("start", { game:"${g}", opts:${JSON.stringify(opts || {})} }); 1`); };
   const next = async () => { await h.ev(`host("next"); 1`); };
   const lobby = async () => { await h.ev(`host("lobby"); 1`); await sleep(800); };
-  for (const g of ["sch","leo","act","slf","bluff","who","spy","mafia"]){
-    await start(g); await shotAll("10-" + g + "-a");
-    if (g === "leo"){ await h.ev(`(document.querySelector(".board button:not(:disabled)")||{click(){}}).click(); 1`); await shotAll("10-leo-b"); }
+  for (const g of ["sch","leo","act","slf","bluff","who","spy","mafia","stn","wb"]){
+    await start(g, g === "wb" ? { fuse:"kurz" } : undefined); await shotAll("10-" + g + "-a");
+    if (g === "stn"){ await h.ev(`host("reveal"); 1`); await shotAll("10-stn-b"); await h.ev(`host("reveal"); 1`); await shotAll("10-stn-c"); }
+    else if (g === "bluff"){ await h.ev('host("reveal"); 1'); await shotAll("10-bluff-b"); await h.ev('host("reveal"); 1'); await shotAll("10-bluff-c"); await h.ev('host("finish"); 1'); await shotAll("10-bluff-d"); }
+    else if (g === "wb"){ await next(); for (let i = 0; i < 9; i++){ await h.ev('host("wbPass"); 1'); await sleep(120); } await shotAll("10-wb-b");
+      for (let i = 0; i < 450 && await h.ev("V.phase") !== "boom"; i++) await sleep(100); await shotAll("10-wb-c"); }
+    else if (["sch","spy","who","slf"].includes(g)){ await h.ev(g === "slf" ? 'host("slfStop"); 1' : 'host("reveal"); 1'); await shotAll("10-" + g + "-b");
+      if (g === "spy") await h.ev('host("reveal"); 1'); else await next(); await shotAll("10-" + g + "-c"); }
+    else if (g === "leo"){ await h.ev(`(document.querySelector(".board button:not(:disabled)")||{click(){}}).click(); 1`); await shotAll("10-leo-b"); }
     else if (g !== "mafia"){ await next(); await shotAll("10-" + g + "-b"); await next(); await shotAll("10-" + g + "-c"); }
     await lobby();
   }

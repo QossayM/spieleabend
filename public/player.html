@@ -245,8 +245,8 @@ function start(){
     const key = [v.game, v.phase, v.cur && v.cur.q, v.cur && v.cur.stage, v.isExplainer, v.round, v.hint].join("|");
     if (key !== lastKey && V){ if ((v.game === "leo" && v.phase === "all" && v.you && v.cur.stage === "steal" && v.you.team !== v.cur.turn0) || (v.game === "act" && v.isExplainer && v.phase === "choose") || (v.game === "leo" && v.phase === "board" && v.you && v.turn === v.you.team)) buzzFeel(); }
     const fresh = key !== lastKey; lastKey = key; dranSync(V, v); V = v; render();
-    if (fresh){ const cd = $("card"); cd.classList.add("enter"); setTimeout(() => cd.classList.remove("enter"), 700); }
-  }, ok => { connOk = ok; const c = document.querySelector(".head .conn"); if (c) c.textContent = ok ? "" : "offline"; },
+    if (fresh && !document.body.classList.contains("handy-aktiv")){ const cd = $("card"); cd.classList.add("enter"); setTimeout(() => cd.classList.remove("enter"), 700); }
+  }, ok => { connOk = ok; const c = document.querySelector(".head .conn, .handy-kopf .conn"); if (c) c.textContent = ok ? "" : "offline"; },
   (t, d) => { if (t === "drawsync" && V && V.isExplainer && !pad.B.strokes.length) pad.B.sync(d); },
   roomGone);
 }
@@ -266,10 +266,15 @@ function renderCode(msg){
 
 // Nur Unterschiede übernehmen: Eingabefelder, Buzzer und Zeichenfläche bleiben beim Update dieselben Elemente
 function render(){
+  const handy = V.you && V.game === "sch" && V.phase !== "end";
+  document.body.classList.toggle("handy-aktiv", !!handy);
+  if (!handy || V.phase !== "guess") schTipp = null;
   let h0 = null;
   patchInto($("card"), c => {
     c.style.removeProperty("--c"); c.style.removeProperty("--mc");
-    h0 = _render(c);
+    c.style.removeProperty("--spiel");
+    if (handy) renderSch(c);
+    else { c.className = "card"; h0 = _render(c); }
   });
   patchInto($("head"), h => { if (h0) h0(h); });
   mountCanvas("padwrap", pad.B);
@@ -282,7 +287,8 @@ function reaktLeiste(){
   let bar = $("reakt");
   if (!bar){ bar = el("div"); bar.id = "reakt"; REAKT.forEach(([e, s]) => { const b = el("button", "", s); b.type = "button"; b.dataset.e = e; b.setAttribute("aria-label", "Reaktion " + s);
     b.onclick = () => { if (Date.now() < reaktBis) return; reaktBis = Date.now() + 3000; bar.classList.add("sperre"); setTimeout(() => bar.classList.remove("sperre"), 3000);
-      if (navigator.vibrate) try { navigator.vibrate(15); } catch(x){}
+      if (document.body.classList.contains("handy-aktiv")) dranVibe(15);
+      else if (navigator.vibrate) try { navigator.vibrate(15); } catch(x){}
       post("react", { room, token, e }).catch(() => {}); }; bar.appendChild(b); }); document.body.appendChild(bar); }
   const an = !!(V && V.you && V.reactOk);
   bar.hidden = !an; document.body.classList.toggle("reakt-an", an);
@@ -296,7 +302,6 @@ function _render(c){
   c.style.setProperty("--c", TC(me.team));
   if (!V.game) renderLobby(c);
   else if (V.phase === "end") renderEnd(c);
-  else if (V.game === "sch") renderSch(c);
   else if (V.game === "leo") renderLeo(c);
   else if (V.game === "act") renderAct(c);
   else if (V.game === "slf") renderSlf(c);
@@ -422,35 +427,138 @@ function renderLobby(c){
 }
 
 /* ---------- Schätz-Duell ---------- */
-function renderSch(c){
-  const Q = V.q, mine = V.guesses.find(p => p.id === V.you.id);
-  c.appendChild(el("p", "eyebrow", Q.cat + " · Frage " + (V.round+1) + " / " + V.total));
-  c.appendChild(el("p", "q", Q.text));
-  if (V.phase === "guess"){
-    if (V.endAt){ const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, V.time)); c.appendChild(l); }
-    const f = el("form"); f.style.cssText = "display:flex;flex-direction:column;gap:10px";
-    const fl = el("div", "field"); const i = el("input"); i.id = "guess-" + V.round; i.inputMode = "decimal"; i.autocomplete = "off";
-    i.placeholder = Q.year ? "Jahr" : "Deine Schätzung"; fl.append(i, el("span", "unit", Q.unit));
-    const b = el("button", "big full", mine.submitted ? "Ändern" : "Abschicken"); const err = el("p", "err"); err.id = "guesserr";
-    f.append(fl, b, err);
-    const gid = i.id;
-    f.onsubmit = e => { e.preventDefault(); const inp = $(gid), er = $("guesserr"); const n = parseNum(inp.value);
-      if (isNaN(n)){ er.textContent = "Bitte eine Zahl eingeben, z. B. 2850, 3,05 oder 1,8 Mio."; return; }
-      er.textContent = ""; act("guess", { value:n }); inp.blur(); };
-    c.appendChild(f);
-    if (mine.submitted) c.appendChild(el("p", "wait", "Abgeschickt: " + (Q.year ? mine.value : fmt(mine.value) + " " + Q.unit) + ". Du kannst bis zur Auflösung ändern."));
-    const left = V.guesses.filter(p => !p.submitted).length;
-    c.appendChild(el("p", "secret", left ? "Noch " + left + " am Schätzen …" : "Alle haben geschätzt!"));
-    return;
+const SCH_BILDER = {
+  "Allgemeinwissen":"wissen", "Tiere & Natur":"natur", "Islam & Sahaba":"islam",
+  "Geschichte":"geschichte", "Geografie":"geografie", "Sport":"sport", "Wissenschaft":"wissenschaft"
+};
+// Entwurf auch bei Zwischenständen anderer Spieler und beim Umschalten der Glocke behalten.
+let schTipp = null;
+function schEingabe(tipp, taste){
+  if (tipp.sendet) return;
+  let z = tipp.zahl;
+  if (taste === "weg") z = z.slice(0, -1);
+  else if (taste === "±") z = z.startsWith("-") ? z.slice(1) : "-" + z;
+  else if (taste === ","){
+    if (!z.includes(",")) z += (!z || z === "-" ? "0" : "") + ",";
+  } else {
+    if (tipp.frisch) z = z.startsWith("-") ? "-" : "";
+    if (z.replace(/\D/g, "").length < 15) z = z.replace(/^(-?)0$/, "$1") + taste;
   }
-  const a = V.answer.value;
-  c.appendChild(el("p", "eyebrow", "Richtige Antwort"));
-  c.appendChild(el("p", "ans", Q.year ? String(a) : fmt(a) + " " + Q.unit));
-  if (mine.value != null){
-    c.appendChild(el("p", "result", mine.pts ? "+" + mine.pts + (mine.hit ? " · Volltreffer!" : " · Am nächsten dran!") : "Kein Punkt"));
-    c.appendChild(el("p", "wait", "Deine Schätzung: " + (Q.year ? mine.value : fmt(mine.value)) + " · " + pct(mine.value, a) + " daneben"));
-  } else c.appendChild(el("p", "wait", "Du hast nicht geschätzt."));
-  c.appendChild(el("p", "secret", "Die Auflösung siehst du am Host-Bildschirm."));
+  tipp.frisch = false;
+  tipp.zahl = z;
+  const ausgabe = document.querySelector(".handy output");
+  patchNode(ausgabe, handyWert(z || "0", V.q.unit, "output"));
+  document.querySelector(".handy .haupttaste").disabled = !/\d/.test(z);
+}
+async function schAbgeben(tipp){
+  if (tipp.sendet || !/\d/.test(tipp.zahl)) return;
+  tipp.sendet = true;
+  tipp.angenommen = false;
+  render();
+  const ok = await act("guess", { value:Number(tipp.zahl.replace(",", ".")) });
+  if (schTipp !== tipp) return;
+  // Nur der zurückgemeldete eigene Wert bestätigt die Abgabe, auch beim Ändern.
+  if (!ok) tipp.sendet = false;
+  else tipp.angenommen = true;
+  render();
+}
+function schZahlenfeld(tipp){
+  const feld = el("div", "sch-tasten");
+  const namen = { "±":"Vorzeichen wechseln", ",":"Komma", weg:"Letzte Stelle löschen" };
+  for (const z of [..."123456789±,0", "weg"]){
+    const b = handyTaste(z === "weg" ? "" : z, () => schEingabe(tipp, z), namen[z] ? "extra" : "ziffer");
+    if (namen[z]) b.setAttribute("aria-label", namen[z]);
+    if (z === "weg") b.append(handySymbol("weg"));
+    else if (namen[z]) b.classList.add("halb");
+    b.disabled = tipp.sendet;
+    feld.append(b);
+  }
+  return feld;
+}
+// Auch mit einer angeschlossenen Tastatur spielbar, ohne ein Eingabefeld zu fokussieren.
+document.addEventListener("keydown", e => {
+  if (!schTipp || e.altKey || e.ctrlKey || e.metaKey || !document.querySelector(".sch-tasten")) return;
+  const z = { Backspace:"weg", "-":"±", ".":"," }[e.key] || e.key;
+  if (/^[0-9±,]$/.test(z) || z === "weg"){ e.preventDefault(); schEingabe(schTipp, z); }
+  else if (z === "Enter" && e.target.tagName !== "BUTTON") document.querySelector(".handy .haupttaste").click();
+});
+
+function renderSch(c){
+  const Q = V.q, mine = V.guesses.find(p => p.id === V.you.id), offen = V.phase === "guess";
+  const { mitte, fuss } = handyRahmen(c, { id:"sch", name:"Schätz-Duell" }, V.you, connOk);
+  const frage = el("div", "sch-frage"), info = el("div", "sch-info");
+  info.append(el("span", null, Q.cat + " · Frage " + (V.round + 1) + " von " + V.total));
+  if (!offen) info.append(el("span", "sch-zeit", "Auflösung"));
+  else if (V.endAt){
+    const zeit = el("span", "sch-zeit");
+    zeit.append(handySymbol("uhr"), countdown(V.endAt));
+    info.append(zeit);
+  }
+  frage.append(info, handyAufgabe(Q.text));
+  const bild = SCH_BILDER[Q.cat];
+  if (bild){
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "sch-bild");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("viewBox", "0 0 390 120");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = '<use href="/img/sch-kategorien.svg#himmel"/><use href="/img/sch-kategorien.svg#' + bild + '"/><use href="/img/sch-kategorien.svg#grund"/>';
+    frage.append(svg);
+  }
+  const antwort = el("div", "sch-antwort"), wert = el("div", "sch-wert"), stand = el("div", "sch-stand");
+  antwort.append(wert);
+  mitte.append(frage, antwort);
+  const zahl = n => n.toLocaleString("de-AT", { useGrouping:!Q.year, maximumSignificantDigits:15 });
+  wert.append(el("span", "sch-etikett", offen ? "Dein Tipp" : "Richtige Antwort"));
+  if (offen){
+    if (!schTipp || schTipp.runde !== V.round || schTipp.frage !== Q.text)
+      schTipp = { runde:V.round, frage:Q.text, zahl:"" };
+    const tipp = schTipp;
+    const bestaetigt = mine.submitted && (!tipp.sendet || (tipp.angenommen && mine.value === Number(tipp.zahl.replace(",", "."))));
+    if (!bestaetigt || (tipp.aendern && !tipp.sendet)){
+      wert.append(handyWert(tipp.zahl || "0", Q.unit, "output"));
+      antwort.append(schZahlenfeld(tipp));
+      const b = handyTaste(tipp.sendet ? "Wird gesendet …" : "Tipp abgeben", () => schAbgeben(tipp));
+      b.disabled = !!tipp.sendet || !/\d/.test(tipp.zahl);
+      fuss.append(b);
+      return;
+    }
+    tipp.sendet = false;
+    tipp.aendern = false;
+    const aendern = handyTaste("Tipp ändern", () => {
+      tipp.zahl = mine.value.toLocaleString("de-AT", { useGrouping:false, maximumSignificantDigits:15 });
+      tipp.aendern = tipp.frisch = true;
+      render();
+    }, "sch-aendern");
+    aendern.prepend(handySymbol("stift"));
+    wert.append(handyWert(zahl(mine.value), Q.unit), aendern);
+    const n = V.guesses.length, fertig = V.guesses.filter(p => p.submitted).length, fehlt = n - fertig;
+    const schritte = el("div", "sch-schritte");
+    schritte.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < n; i++) schritte.append(el("span", i < fertig ? "fertig" : ""));
+    stand.append(el("strong", null, fertig + " von " + n + (fertig === 1 ? " hat" : " haben") + " getippt"), schritte,
+      el("p", null, fehlt === 1 ? "Ein Tipp fehlt noch." : fehlt + " Tipps fehlen noch."));
+    fuss.append(handyBestaetigt("Gleich kommt die Auflösung am TV."));
+  } else {
+    const a = V.answer.value, richtig = handyWert(zahl(a), Q.unit);
+    richtig.classList.add("sch-loesung");
+    wert.append(richtig);
+    if (V.answer.note) wert.append(el("p", null, V.answer.note));
+    if (mine.value != null){
+      const erfolg = el("strong", "sch-erfolg", mine.pts ?
+        (mine.hit ? "Volltreffer!" : "Am nächsten dran!") + " +" + mine.pts + (mine.pts === 1 ? " Punkt" : " Punkte") : "Kein Punkt");
+      if (mine.pts) erfolg.prepend(handySymbol("stern"));
+      wert.append(erfolg);
+      for (const [titel, n] of [["Dein Tipp", mine.value], ["Abweichung", Math.abs(mine.value - a)]]){
+        const zeile = el("div", "sch-vergleich", titel);
+        zeile.append(handyWert(zahl(n), Q.unit));
+        stand.append(zeile);
+      }
+    } else stand.append(el("strong", null, "Du hast nicht geschätzt."));
+    fuss.append(handyBestaetigt("Dort siehst du alle Tipps.", "Blick zum TV", "tv"));
+  }
+  antwort.classList.add("sch-auswertung");
+  antwort.append(stand);
 }
 
 /* ---------- Leopardy ---------- */

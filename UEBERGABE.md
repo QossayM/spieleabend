@@ -5,13 +5,21 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 ## In Arbeit
 
 ## Stand und offene Punkte
-- **Remote/live:** `origin/main` und `fork/main` mit Sound-Paketen A–D und zweiter Staffel 1–5 (f675236, 22.12.).
-- **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo; Auswahl teils offen (u. a. `Designideen/TV-Spiel/`).
+- **Remote/live:** `origin/main` und `fork/main` mit Sound bis dritte Staffel 7–12 (ce80f87, 22.12., live auf Render geprüft).
+- **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo.
+- **TV-Spiel-Linie (Visuell-Paket 2, 22.12.):** Nutzer wählt Entwurf **A „Sternenbühne“** aus `Designideen/TV-Spiel/Vergleich.html` (dunkle Nachtbühne, Sterne, Gold, wie Live-Lobby); B „Spielkarten“ verworfen.
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 481 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
 
-- **Sounddesign:** zweite Staffel 1–5 live; dritte Staffel 7–12 lokal fertig, Reihe 18/18 grün, noch nicht committet. Offen: 6 Probe an der Box und an Handys (Nutzer), Details `klang/PLAN.md`.
+- **Idee für später (vom Nutzer gewählt, 22.12.):** Turnier über den ganzen Abend: Gesamtwertung über alle Spiele, Titel am Ende (z. B. „Bester Lügner“), Rückblick mit Highlights + teilbares Bild. Noch nicht geplant, erst ausarbeiten.
+- **Visuelle Linie:** Plan in `visuell/PLAN.md` (Pakete 1–21, je eigener Thread). Gestaltung führt immer ein Codex-Agent.
+- **Sounddesign:** Staffeln 1–3 live, vom Nutzer an Box/Handys angehört (22.12.): passt. Vierte Staffel 13 Nachtmodus, 14 schneller laden, 15 Stille vor Auflösungen in `klang/PLAN.md`, offen, nacheinander.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 22.12. Claude+Codex – Visuell-Paket 4 Handy-Grundgerüst (Codex): Schätz-Duell mit eigenem Zahlenfeld, Kategoriebild, Haupttaste; style.css, common.js, player.html, img/handy.svg, img/sch-kategorien.svg. measure grün, Reihe 15/18 (rollen alt; mafia+randfaelle einzeln grün). Offen: echte Handys. Lokal.
+- 22.12. Claude+Codex – Visuell-Paket 3 Regelblatt: `visuell/REGELN.md`, Probeseite `Designideen/Visuell/Regeln.html` (Codex), vom Nutzer ok; Variablen (Spielfarben, `--dur-*`, `--ease-soft`) in style.css, noch unbenutzt. Keine Tests (Reihe vor Commit). Lokal.
+- 22.12. Claude+Codex – Visuell-Paket 1: audit.js fotografiert alle 10 Spiele (`AUDIT_KURZ=1`), 70 Bilder in `Designideen/Visuell/Bestand-Bilder/`, Mängelliste (Codex) `Bestand.md`. Nur Audit-Lauf. Offen: Mafia nur Startphase. Lokal.
+- 22.12. Claude – Visuell-Paket 2: TV-Spiel-Entwurf A „Sternenbühne“ vom Nutzer gewählt, in Stand + visuell/PLAN.md vermerkt. Nur Doku, keine Tests. Lokal.
+- 22.12. Claude – Plan visuelle Linie `visuell/PLAN.md`, Turnier-Idee notiert, Verweis in CLAUDE.md. Nur Doku, keine Tests. Lokal.
 - 22.12. Claude – Sound-Paket 9: Reaktionen 👏😂😱🥁 vom Handy (nur Lobby/Auflösung/Ende, nie Spion/Mafia; 3 s Sperre, max. 3), TV Ton + Emoji. server.js, player/host.html, klang.js, effekte.py, sfx, tests/klang.js. measure + Reihe 18/18 grün. Offen: Box/Handy. Lokal.
 - 22.12. Claude – Gesamtprüfung Pakete 7, 8, 10–12: volle Reihe 18/18 grün, Syntax ok. Paket 9 danach fertig (siehe oben). Lokal, nicht committet.
 - 22.12. Claude – Sound-Paket 11: Motiv pro Figur `sig1–30` bei Beitritt, Führungswechsel, Sieg (nie Spion/Mafia/Teams). effekte.py, klang.js, sfx, QUELLEN, tests/klang.js. klang 81/81 grün. Offen: Box. Lokal.

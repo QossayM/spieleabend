@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 120">
+  <!-- Alle Motive stehen zwischen demselben Sternenhimmel und Bühnenrand. -->
+  <g id="himmel">
+    <g fill="var(--licht)">
+      <circle cx="297" cy="56" r="30"/>
+      <path d="M34 14l1.5 4 3 1-3 1-1.5 4-1.5-4-3-1 3-1zM154 8l1 4 3 1-3 1-1 4-1-4-3-1 3-1zM245 28l1 4 3 1-3 1-1 4-1-4-3-1 3-1zM350 9l1.5 4 3 1-3 1-1.5 4-1.5-4-3-1 3-1z"/>
+      <path d="M14 31h2v2h-2zm51-8h2v2h-2zm49-14h2v2h-2zm86 5h2v2h-2zm25 27h2v2h-2zm51-27h2v2h-2zm47 6h2v2h-2zm44 14h2v2h-2z"/>
+    </g>
+    <path fill="var(--spiel)" d="M83 11l1 4 4 1-4 1-1 4-1-4-4-1 4-1zm181 5 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>
+    <path fill="var(--line)" d="M0 49q44-15 93 9t108 3q42-13 82 5t107-20v74H0z"/>
+    <path fill="var(--panel)" d="M0 66q47-24 109 1t99 5q25-13 57-1t125-14v63H0z"/>
+  </g>
+  <g id="wissen">
+    <!-- Aufgeschlagenes Buch -->
+    <path fill="var(--nacht)" d="M91 46l75 16 75-16 9 37-84 16-84-16z"/>
+    <path fill="var(--gold)" d="M88 51l78 13 78-13 4 26-82 18-82-18z"/>
+    <path fill="var(--paper)" d="M91 43q46-1 75 17 29-18 75-17l2 31q-42-2-77 18-35-20-77-18z"/>
+    <path fill="var(--muted)" d="M166 60q29-18 75-17l2 31q-42-2-77 18z"/>
+    <path fill="none" stroke="var(--dunst)" stroke-width="2" d="M102 54q32 1 53 13m-53-5q32 1 48 10m80-18q-32 1-53 13m53-5q-32 1-48 10"/>
+    <path fill="var(--gold)" d="M166 19l4 11 12 1-9 8 3 11-10-6-10 6 3-11-9-8 12-1z"/>
+  </g>
+  <g id="natur">
+    <!-- Nadelwald und Vögel vor dem Mond -->
+    <path fill="var(--raise)" d="M0 69l24-27 21 21 46-36 45 45 46-28 22 17 16-6 34 28 87-42 49 32v47H0z"/>
+    <path fill="var(--muted)" d="M72 42l19-15 23 23-19-11-3 5-6-6zM161 57l21-13 16 14-14-6-5 5-4-3z"/>
+    <path fill="var(--nacht)" d="M12 88l21-28H22l18-26 16 26H46l20 28zm41 7 28-37H67l22-33 22 33H98l28 37zm60-4 16-22h-8l13-21 14 21h-7l15 22zm202 2 22-27h-12l18-28 19 28h-11l22 27z"/>
+    <path fill="none" stroke="var(--nacht)" stroke-width="3" stroke-linecap="round" d="M259 43q8-1 12 6 3-9 14-10m4 16q6-1 9 4 2-6 9-7m-92-21q7-1 10 5 4-8 11-8"/>
+  </g>
+  <g id="islam">
+    <!-- Moschee mit Halbmond -->
+    <path fill="var(--nacht)" d="M58 90V65h18V36h-3v-4h3v-5l4-11 4 11v5h3v4h-3v29h13q-4-11 14-18 15 7 13 18h6q-8-22 32-37 40 15 32 37h6q-2-11 13-18 18 7 14 18h13V36h-3v-4h3v-5l4-11 4 11v5h3v4h-3v29h18v30H58z"/>
+    <path fill="var(--gold)" d="M163 12a6 6 0 1 0 6 9 7 7 0 1 1-6-9zm-2 12h2v7h-2zM77 36h6v3h-6zm164 0h6v3h-6zM104 84V73q5-10 10 0v11zm106 0V73q5-10 10 0v11z"/>
+    <path fill="var(--licht)" d="M152 95V75q0-6 10-12 10 6 10 12v20zm-19-15V69q4-8 8 0v11zm50 0V69q4-8 8 0v11z"/>
+  </g>
+  <g id="geschichte">
+    <!-- Säulentempel -->
+    <path fill="var(--nacht)" d="M67 93v-7h9v-6h10V50h-6v-8l73-26 73 26v8h-6v30h10v6h9v7z"/>
+    <path fill="var(--gold)" d="M73 44l80-30 80 30zM80 47h146v3H80zm-5 34h156v4H75z"/>
+    <path fill="var(--panel)" d="M96 40l57-20 57 20zM97 53h18v25H97zm30 0h18v25h-18zm32 0h18v25h-18zm31 0h18v25h-18z"/>
+    <path fill="var(--muted)" d="M87 52h4v27h-4zm30 0h4v27h-4zm31 0h4v27h-4zm31 0h4v27h-4zm31 0h4v27h-4z"/>
+    <circle cx="153" cy="32" r="5" fill="var(--licht)"/>
+  </g>
+  <g id="geografie">
+    <!-- Gebirge, Pass und Wegweiser -->
+    <path fill="var(--line)" d="M0 76l50-42 40 31 68-48 50 42 21-15 30 19 25-11 14 12 64-37 28 26v60H0z"/>
+    <path fill="var(--muted)" d="M22 58l28-24 30 24-28-15-5 9-5-7zm82-3 54-38 50 42-38-22-9 12-10-17-12 14-7-2zm222-7 36-21 23 21-24-11-9 11 1-9z"/>
+    <path fill="var(--raise)" d="M0 58l80 21 33-17 64 26 40-20 36 11 71-23 23 6 43-18v76H0z"/>
+    <path fill="var(--licht)" d="M193 76q32 3-9 9t15 16h-36q-35-13 12-18t18-7z"/>
+    <path fill="var(--nacht)" d="M91 95V40h6v55z"/>
+    <path fill="var(--gold)" d="M73 44h43l8 6-8 6H73zM66 59h44v11H66l-8-5z"/>
+  </g>
+  <g id="sport">
+    <!-- Pokal -->
+    <path fill="var(--nacht)" d="M106 96v-9h9v-7h63v7h9v9z"/>
+    <path fill="none" stroke="var(--gold)" stroke-width="6" d="M122 30H98q0 26 33 26m41-26h23q0 26-32 26"/>
+    <path fill="var(--gold)" d="M116 22h61q-1 36-26 43v6l14 9h-37l14-9v-6q-25-7-26-43z"/>
+    <path fill="var(--licht)" d="M114 20h65v6h-65zm9 10h5q1 14 9 24-11-7-14-24z"/>
+    <path fill="var(--panel)" d="M147 32l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z"/>
+    <path fill="var(--muted)" d="M62 36l14 10-3 4-14-10zm151 11 17-11 3 5-17 10zM92 13l9 8-3 3-9-8zm106 6 11-8 3 4-11 8z"/>
+  </g>
+  <g id="wissenschaft">
+    <!-- Fernrohr und Ringplanet -->
+    <path fill="none" stroke="var(--gold)" stroke-width="4" d="M260 74q0-7 31-20t43-16q9 5-28 21t-46 15z"/>
+    <path fill="var(--nacht)" d="M136 57l5-3 29 39h-8l-24-31-22 31h-8zm0 0h6v36h-6z"/>
+    <g transform="rotate(-23 139 48)">
+      <path fill="var(--nacht)" d="M77 43h29v-4h30v-6h62v30h-62v-6h-30v-4H77z"/>
+      <path fill="var(--gold)" d="M74 41h7v14h-7zm32-2h6v18h-6zm29-6h7v30h-7zm54-3h10v36h-10z"/>
+      <path fill="var(--muted)" d="M147 37h38v3h-38z"/>
+    </g>
+    <circle cx="139" cy="57" r="7" fill="var(--gold)"/>
+  </g>
+  <g id="grund">
+    <path fill="var(--dunst)" d="M0 84q109 6 212 1t178-10v45H0z"/>
+    <path fill="var(--panel)" d="M0 68l94 22 97 5 107-8 92-26v59H0z"/>
+    <path fill="var(--muted)" d="M0 77l106 16-46-3 26 6L0 83zm270 15 69-12-21 6 27-1z"/>
+    <path fill="var(--bg)" d="M0 86l89 13-31 1 132 6 117-10-19-1 102-17v42H0z"/>
+  </g>
+</svg>

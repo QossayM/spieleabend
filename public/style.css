@@ -10,6 +10,11 @@
   --body:"Figtree","Segoe UI",system-ui,sans-serif;
   --r-panel:18px; --r-ctl:14px;
   --press:cubic-bezier(.2,.9,.3,1.3);
+  /* Regelblatt (visuell/REGELN.md): Akzent pro Spiel, Bewegungsstufen */
+  --sch:#65e6fa; --leo:#8db7ff; --act:#ff9ddd; --slf:#74d1ff; --blf:#d398ff;
+  --who:#fbd0ef; --spy:#90becd; --stn:#ffbda2; --wb:#ff78d2; --maf:#a9a4ff;
+  --dur-tap:100ms; --dur-move:300ms; --dur-big:800ms;
+  --ease-soft:cubic-bezier(.22,1,.36,1);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -123,3 +128,98 @@ button:disabled{opacity:.4;cursor:default}
 }
 .stage :is([data-pose="staunen"],[data-pose="lob"],[data-pose="traurig"]){--bogen:url("/img/fanus-ergebnis.png")}
 .stage :is([data-pose="schlaf"],[data-pose="nervoes"],[data-pose="lachen"]){--bogen:url("/img/fanus-spannung.png")}
+
+/* Handy-Grundgerüst. Die normale Karte der anderen Spiele bleibt unverändert. */
+body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}
+.handy-aktiv .head{display:none}
+.handy-aktiv .wrap>.err{position:fixed;z-index:5;inset:calc(58px + env(safe-area-inset-top)) 12px auto;text-align:center}
+.handy{
+  --nacht:color-mix(in srgb,var(--ink) 66%,var(--bg));
+  --himmel:color-mix(in srgb,var(--bg-hi) 64%,var(--panel));
+  --dunst:color-mix(in srgb,var(--line) 78%,var(--muted));
+  --rand:color-mix(in srgb,var(--muted) 24%,transparent);
+  --kante:color-mix(in srgb,var(--gold) 48%,var(--ink));
+  --licht:color-mix(in srgb,var(--gold) 18%,var(--paper));
+  --hub:3px;--weg:8px;--start:.92;--r-rund:999px;
+  --abstand:max(5cqw,env(safe-area-inset-left),env(safe-area-inset-right));
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
+  container-type:size;height:100dvh;overflow:hidden;isolation:isolate;
+  background:linear-gradient(var(--nacht),var(--panel) 40%,var(--bg) 62%,var(--nacht))
+}
+.handy-aktiv.reakt-an .handy{height:calc(100dvh - 68px - env(safe-area-inset-bottom))}
+.handy-aktiv.reakt-an .handy-fuss{padding-bottom:10px}
+.handy p,.handy h1{margin:0}
+.handy-symbol{width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.handy-kopf,.handy .spiel,.handy .ich,.handy .meldung{display:flex;align-items:center;gap:8px}
+.handy-kopf{padding:calc(10px + env(safe-area-inset-top)) var(--abstand) 10px;border-bottom:1px solid var(--rand);background:var(--bg)}
+.handy .spiel{flex:none;color:var(--spiel);font:800 4.25cqw/1.2 var(--display);letter-spacing:-.02em}
+.handy .spiel .handy-symbol{width:7.7cqw;height:7.7cqw;stroke-width:2.2}
+.handy .ich{min-width:0;font-weight:800}
+.handy .ich .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.handy .ich .avatar{width:38px;height:38px;box-shadow:0 0 0 2px var(--licht)}
+.handy .conn{color:var(--bad);font-size:12px;font-weight:800}
+.handy .conn:empty{display:none}
+.handy .dranknopf{width:44px;height:44px;margin:0 0 0 auto}
+.handy-mitte{overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;scrollbar-width:thin}
+.handy-mitte>*{flex:none}
+.handy .aufgabe{margin-inline:var(--abstand);font:800 clamp(21px,6.1cqw,26px)/1.19 var(--body);letter-spacing:-.018em;text-wrap:pretty;overflow-wrap:anywhere}
+.handy .wert{display:flex;align-items:baseline;justify-content:center;gap:.15em;max-width:100%;min-width:0;
+  font:800 clamp(15px,var(--ziffern),12.8cqw)/1.15 var(--display);letter-spacing:-.03em}
+.handy .wert small{font:800 max(.62em,14px)/1 var(--body);color:var(--muted);letter-spacing:-.02em;overflow-wrap:anywhere}
+.handy .zahl{min-width:0;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.handy output .zahl{border-right:2px solid var(--gold);padding-right:4px}
+.handy-fuss{padding:19px var(--abstand) max(25px,calc(10px + env(safe-area-inset-bottom)));background:var(--nacht)}
+.handy button{transition:transform var(--dur-tap) var(--press),box-shadow var(--dur-tap) var(--press)}
+.handy button:active:enabled{transform:translateY(var(--hub));box-shadow:inset 0 2px var(--rand)}
+.handy button:not(.dranknopf){display:flex;align-items:center;justify-content:center;gap:10px;border-radius:var(--r-ctl);padding:0;border:0}
+.handy .haupttaste,.handy .bestaetigt{width:100%;min-height:62px;font:800 21px/1.2 var(--body)}
+.handy .haupttaste{color:var(--ink);background:var(--gold);box-shadow:inset 0 3px color-mix(in srgb,var(--paper) 50%,transparent),0 5px var(--kante),0 8px var(--ink)}
+.handy .haupttaste:active:enabled{box-shadow:inset 0 3px var(--licht),0 calc(5px - var(--hub)) var(--kante),0 calc(8px - var(--hub)) var(--ink)}
+.handy .bestaetigt{display:grid;gap:4px;justify-items:center;align-content:center;text-align:center}
+.handy .meldung{color:var(--gold)}
+.handy .bestaetigt p,.sch-antwort p{font:600 16px/1.4 var(--body);color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.handy button:active:enabled{transform:none}}
+
+/* Schätz-Duell */
+.sch-frage{background:linear-gradient(var(--nacht),var(--himmel) 53%)}
+.sch-info,.sch-zeit,.sch-vergleich,.sch-erfolg{display:flex;align-items:center;gap:6px}
+.sch-info{justify-content:space-between;margin:19px var(--abstand) 12px;color:var(--muted);font:700 15px/1.3 var(--body)}
+.sch-zeit{flex:none;font:800 16px/1 var(--display);color:var(--licht)}
+.sch-zeit .clock.low{animation:none}
+.sch-bild{display:block;width:100%;height:min(14cqh,31cqw);margin:6px 0 -2px;
+  background:radial-gradient(circle at 76% 46%,color-mix(in srgb,var(--gold) 50%,transparent),transparent 15cqw),
+    linear-gradient(var(--himmel),var(--dunst) 74%,var(--muted))}
+.sch-antwort{position:relative;flex:1 0 auto;display:flex;flex-direction:column;padding:0 var(--abstand) 5px;background:linear-gradient(var(--bg),transparent)}
+.sch-wert{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;gap:6px;flex:1 0 auto;padding:15px 0}
+.sch-etikett{font:800 14px/1.35 var(--body);letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.sch-tasten{display:grid;grid-template-columns:repeat(6,1fr);gap:12px 10px}
+.sch-tasten button,.sch-aendern{background:var(--raise);box-shadow:inset 0 2px var(--rand),0 var(--hub) var(--ink);
+  height:clamp(46px,6.65cqh,60px);grid-column:span 2;font:800 23px var(--display)}
+.handy .sch-tasten .extra,.handy button.sch-aendern{background:var(--panel);border:1px solid var(--line);font:800 17px var(--body)}
+.handy .sch-tasten .halb{grid-column:span 1;font-size:23px}
+.handy button.sch-aendern{grid-column:auto;padding:0 18px;height:46px;margin:14px auto 0;font-size:16px}
+.sch-auswertung{text-align:center;animation:handy-wechsel var(--dur-move) var(--ease-soft)}
+.sch-auswertung .sch-wert{gap:12px}
+.sch-stand{margin-bottom:14px;text-align:center;background:var(--panel);padding:22px 18px;border-radius:var(--r-panel)}
+.sch-stand strong,.sch-erfolg{font:800 20px/1.3 var(--body)}
+.sch-schritte{display:flex;gap:clamp(2px,1cqw,6px);margin:15px 0}
+.sch-schritte span{height:8px;flex:1;border-radius:var(--r-rund);background:var(--line)}
+.sch-schritte .fertig{background:var(--muted)}
+.sch-erfolg{color:var(--gold)}
+.sch-vergleich{justify-content:space-between;flex-wrap:wrap;font-weight:700;color:var(--muted);font-size:17px}
+.sch-vergleich+.sch-vergleich{border-top:1px solid var(--rand);margin-top:14px;padding-top:14px}
+.sch-vergleich .wert{color:var(--fg);font-size:18px;margin-left:auto}
+.sch-loesung{animation:handy-loesung var(--dur-big) var(--ease-soft)}
+@keyframes handy-wechsel{from{opacity:0;transform:translateY(var(--weg))}}
+@keyframes handy-loesung{from{transform:scale(var(--start))}}
+@container (width < 365px){
+  .handy .ich .name{display:none}.sch-info{font-size:13px}.sch-tasten{column-gap:6px}.sch-zeit{font-size:14px}
+}
+@container (height < 745px){
+  .sch-bild{height:74px}.sch-info{margin-block:12px 8px}.handy .aufgabe{font-size:21px}
+  .handy-fuss{padding-top:12px}.handy .haupttaste{min-height:52px}.handy .sch-wert .wert{font-size:clamp(15px,var(--ziffern),10cqw)}.sch-tasten{row-gap:9px}
+}
+@container (height < 650px){
+  .sch-bild{display:none}.sch-frage{padding-bottom:12px;background:var(--bg)}.sch-wert{padding:10px 0}
+  .handy-kopf{padding-block:env(safe-area-inset-top) 0}.handy-fuss{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+}

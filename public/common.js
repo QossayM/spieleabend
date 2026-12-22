@@ -324,3 +324,57 @@ function fanusFigur(pose, uhr){
   figur.setAttribute("aria-hidden","true");
   return figur;
 }
+
+// Handy: Die Mitte darf scrollen, Kopf und Hauptaktion bleiben sichtbar.
+function handySymbol(id){
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg"), use = document.createElementNS(ns, "use");
+  svg.setAttribute("class", "handy-symbol");
+  svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", "/img/handy.svg#" + id);
+  svg.append(use);
+  return svg;
+}
+function handyKopf(spiel, ich, online){
+  const kopf = el("header", "handy-kopf"), titel = el("h1", "spiel"), person = el("div", "ich");
+  titel.append(handySymbol(spiel.id), spiel.name);
+  person.append(el("span", "name", ich.name), avatarEl(ich.av));
+  kopf.append(titel, el("span", "conn", online ? "" : "offline"), dranKnopf(), person);
+  return kopf;
+}
+function handyRahmen(c, spiel, ich, online = true){
+  c.className = "handy";
+  c.style.setProperty("--spiel", "var(--" + spiel.id + ")");
+  const mitte = el("div", "handy-mitte"), fuss = el("footer", "handy-fuss");
+  fuss.setAttribute("aria-live", "polite");
+  c.append(handyKopf(spiel, ich, online), mitte, fuss);
+  return { mitte, fuss };
+}
+function handyAufgabe(text){ return el("p", "aufgabe", text); }
+function handyWert(zahl, einheit, tag = "div"){
+  const wert = el(tag, "wert"), text = String(zahl).replace("-", "−");
+  wert.append(el("span", "zahl", text));
+  if (einheit) wert.append(el("small", null, einheit));
+  // Lange Einheiten wie „Mio. Lichtjahre“ brauchen Platz neben der Zahl.
+  wert.style.setProperty("--ziffern", 96 / (text.length + 1 + (einheit || "").length * .45) + "cqw");
+  return wert;
+}
+function handyTaste(text, aktion, klasse = "haupttaste"){
+  const b = el("button", klasse, text);
+  b.type = "button";
+  if (klasse === "haupttaste") b.append(handySymbol("pfeil"));
+  b.onclick = e => {
+    const taste = e.currentTarget;
+    if (taste.disabled) return;
+    if (klasse === "haupttaste") taste.disabled = true;
+    dranVibe(10);
+    aktion();
+  };
+  return b;
+}
+function handyBestaetigt(weiter, titel = "Abgegeben", zeichen = "haken"){
+  const info = el("div", "bestaetigt"), meldung = el("div", "meldung");
+  meldung.append(handySymbol(zeichen), titel);
+  info.append(meldung, el("p", null, weiter));
+  return info;
+}
