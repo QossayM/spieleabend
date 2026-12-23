@@ -8,7 +8,7 @@
   - Große Dateien (`host.html`, `server.js`, `player.html`) nie ganz lesen, nur gezielt mit `rg` oder Zeilenbereichen.
   - Screenshots und Bilder nur nach Layoutänderungen ansehen: eine Fernseher- und eine Handygröße. Den Rest prüft `measure.js` als Text.
   - Entwürfe nur auf Wunsch, höchstens zwei Varianten. Bei Unklarheit kurz fragen, statt mehrere Varianten zu bauen.
-  - Tests: pro Aufgabe nur die betroffenen Gruppen (`tests/run.sh stirn klang`). Die volle Reihe (>10 Min.) nur vor Commit/Push oder wenn `server.js` bzw. gemeinsame Dateien (`common.js`, `style.css`, `avatars.js`) geändert wurden.
+  - Tests: pro Aufgabe nur die betroffenen Gruppen (`tests/run.sh stirn klang`). Die volle Reihe (>10 Min.) nur, wenn `server.js` bzw. gemeinsame Dateien (`common.js`, `style.css`, `avatars.js`) geändert wurden, und vor Commit/Push nur, wenn sich der Code seit dem letzten Lauf geändert hat. Nur testen, wenn es Sinn macht: Ist der Stand schon getestet (siehe Übergabe), auf diesen Lauf verweisen statt neu zu testen.
   - Bei reinen Änderungen in `Designideen/` (kein Spielcode) keine Tests und kein `measure.js`, nur die Entwurfsdatei selbst prüfen.
   - Lange Testläufe einmal starten und erst am Ende lesen, nicht zwischendurch nachsehen (jede Abfrage schickt den ganzen Verlauf erneut mit). Ein roter Test ohne Bezug zur Aufgabe kommt in die Übergabe, wird nicht untersucht.
   - Übergabe-Einträge höchstens drei Zeilen, im Verlauf eine Zeile pro Aufgabe. Die Datei unter etwa 50 Zeilen halten, Altes nach `UEBERGABE-ARCHIV.md` verschieben.
@@ -58,4 +58,4 @@ Bots für einen echten Raum: `BOTS=6 node tests/bots.js RAUMCODE` (Standard: Ren
 
 ## Regeln beim Ändern
 - Der TV darf nie scrollen: nach Layout-Änderungen `measure.js` laufen lassen. Handy darf scrollen.
-- Nach Änderungen die betroffenen Testgruppen laufen lassen; `tests/run.sh` (volle Reihe) vor Commit/Push und nach Änderungen an `server.js` oder gemeinsamen Dateien.
+- Nach Änderungen die betroffenen Testgruppen laufen lassen; `tests/run.sh` (volle Reihe) nach Änderungen an `server.js` oder gemeinsamen Dateien; vor Commit/Push nur, wenn der Code seit dem letzten Lauf geändert ist.
