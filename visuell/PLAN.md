@@ -47,7 +47,7 @@ Pro Paket ein eigener Thread. Startsatz: „Mach Visuell-Paket N aus visuell/PLA
 ### 7 Übergänge ✓ (22.12., „Rundenlicht“)
 - Kurze gemeinsame Blende bei Phasenwechsel (Spielsymbol, Rundenzahl), auf TV und Handy zur gleichen Zeit. Kein harter Sprung mehr zwischen Phasen.
 
-### 8 Der Auflösungs-Moment
+### 8 Der Auflösungs-Moment ✓ (23.12., „Goldener Zeiger“; Baustein `auflEmpfang` + `.aufl-*` für 11–19)
 - Kurz Stille und Spannung, dann Enthüllung, dann springen die Punkte. Zusammen mit Sound-Paket 15 („Stille vor Auflösungen“, `klang/PLAN.md`) planen, damit Bild und Ton auf denselben Zeitpunkt fallen.
 
 ### 9 Avatare reagieren ✓ (22.12., A „Sternenbühne“)

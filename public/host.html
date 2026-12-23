@@ -478,6 +478,42 @@ i{border-radius:50%;font:900 25px/1 var(--disp);display:inline-grid;place-items:
 .v1 .crowd{position:absolute;inset:130px 160px auto;background:#33153f;border:3px solid #ffc753;border-radius:32px;padding:32px;z-index:4;max-height:730px;overflow:auto;box-shadow:0 0 0 1600px #160620ba}
 .v1 .crowd h1{font-size:32px}
 .v1 .crowd .close{position:absolute;right:26px;top:24px}
+
+/* Schätz-Duell · die Sternenbühne trägt jetzt Lösung und Maßband. */
+body.show:has(#stage.sch-aufloesung){
+  background:radial-gradient(ellipse 42% 33% at 50% 18%,var(--panel) 30%,transparent 80%),
+    url("/img/sternenbuehne.svg") center/100% 100% no-repeat,
+    radial-gradient(ellipse at 50% 42%,var(--bg-hi),var(--bg) 67%,var(--ink))
+}
+.stern.sch-aufloesung .tafel{background:none;box-shadow:none;border:0;width:90vw;padding:0;min-height:0;color:var(--fg)}
+.stern.sch-aufloesung .tafel::before,.stern.sch-aufloesung .tafel::after{display:none}
+.sch-aufloesung .spielname{color:var(--sch);font-size:min(2vw,3.6vh);gap:.8vw}
+.sch-aufloesung .spielname svg{width:1.35em;height:1.35em}
+.sch-aufloesung .sch-thema{position:absolute;text-shadow:0 2px var(--ink),0 0 .4em var(--ink);top:5vh;right:max(7vw,68px);margin:0;color:var(--muted);font:800 min(1.55vw,2.7vh) var(--body);max-width:34vw}
+.sch-thema b{color:var(--fg)}
+.sch-aufloesung .rundenkopf{--fanus:var(--platz)}
+.sch-aufloesung .inhalt{gap:1.2vh;text-shadow:0 .09em var(--ink)}
+.sch-aufloesung .inhalt .hq{width:64vw;font:800 min(2.65vw,4.7vh)/1.24 var(--display);letter-spacing:-.035em}
+.sch-aufloesung .sch-loesung{max-width:65vw;font-size:min(10.8vw,18vh,var(--groesse))}
+.sch-notiz{font:650 min(1.5vw,2.7vh)/1.2 var(--body)}
+.sch-band{width:80vw;margin-top:min(2.9vw,5.2vh)}
+.sch-skala{position:relative;height:min(3.4vw,6vh);border-top:.16vw solid var(--muted);
+  background:repeating-linear-gradient(90deg,var(--muted) 0 .11vw,transparent .11vw 10%) 0 0/100% 60% no-repeat,
+    repeating-linear-gradient(90deg,var(--muted) 0 .08vw,transparent .08vw 2%) 0 0/100% 27% no-repeat}
+.sch-skala svg{position:absolute;inset:0;width:100%;height:100%;stroke:var(--fg);stroke-width:.14vw}
+.sch-skala .sch-zeiger{inset:auto auto 100% 50%;width:min(2.4vw,4.3vh);height:auto;translate:-50% 0;fill:var(--gold);stroke:none;filter:drop-shadow(0 .19vw var(--ink))}
+.sch-marke{position:absolute;top:0;translate:-50% -50%;width:1vw;aspect-ratio:1;border-radius:50%;background:var(--fg);box-shadow:0 0 0 .22vw var(--bg)}
+.sch-tipps{display:grid;grid-template-columns:repeat(var(--spalten),minmax(0,1fr));gap:1vh 0;padding-top:1vh}
+.sch-tipp{min-width:0;padding:0 .5vw}
+.sch-person{display:flex;align-items:center;justify-content:center;gap:.7vw;font:800 min(1.8vw,3.2vh) var(--body)}
+.sch-person .avatar{width:min(3.8vw,6.6vh);height:auto;aspect-ratio:1;flex:none}
+.sch-tipp strong{display:block;font:800 min(2.15vw,3.8vh)/1.25 var(--display);letter-spacing:-.04em;margin-block:.6vh}
+.sch-abstand{font:700 min(1.35vw,2.4vh) var(--body);color:var(--muted)}
+.sch-abstand b{display:inline-block;margin-left:.4em;color:var(--gold)}
+.sch-fazit{font:800 min(1.8vw,3.2vh) var(--body)}
+.sch-tipps:has(> :nth-child(6)) .sch-person,.sch-tipps:has(> :nth-child(6)) strong{font-size:min(1.55vw,2.7vh)}
+.sch-tipps:has(> :nth-child(6)) .avatar{width:min(2.6vw,4.6vh)}
+html:not([data-aufl="enthuellung"]) .sch-treffer strong{color:var(--gold)}
 </style>
 </head>
 <body>
@@ -597,7 +633,7 @@ function renderSlf(st){
   }
   if (V.phase === "review"){
     st.classList.add("top");
-    const v = el("p", "verdict"); v.append("Buchstabe " + V.letter + ": ", V.stopBy ? V.stopBy + " hat gestoppt!" : "Zeit um!"); st.appendChild(v);
+    const v = el("p", "verdict aufl-wert"); v.append("Buchstabe " + V.letter + ": ", V.stopBy ? V.stopBy + " hat gestoppt!" : "Zeit um!"); st.appendChild(v);
     const t = el("div", "slf-table");
     V.cats.forEach((cat, ci) => {
       const row = el("div", "slf-row"); row.appendChild(el("div", "slf-rowcat", cat));
@@ -697,7 +733,12 @@ function sternenbuehne(st, aktionen){
   if (V.probe) titel.append(el("span","probe",PROBE_TEXT));
   else if (letzteRunde(V) && !(key === "act" && V.phase !== "run")) titel.append(el("span","letzte",key === "leo" ? "Letzte Frage" : key === "mafia" ? "Letzte Partie" : "Letzte Runde"));   // Erklären sagt es vor dem Zug schon groß
   links.style.setProperty("--gc",GAME_MEDALS[key].color);
-  links.append(gameMedal(key), titel);
+  if (V.game === "sch" && V.phase === "reveal"){
+    st.classList.add("sch-aufloesung");
+    links.append(handySymbol("sch"), titel);
+    info.className = "sch-thema";
+    st.append(info);
+  } else links.append(gameMedal(key), titel);
   const uhr = inhalt.querySelector(":scope > .clock, .dh-clock .clock");
   const balken = uhr?.nextElementSibling?.matches(".bar") ? uhr.nextElementSibling : null;
   const pose = V.phase === "end" ? "sieg" : fanusReaktion(V, setup ? key : null, key === "mafia" ? mafiaFreigabe() : 9);
@@ -759,7 +800,8 @@ function fitStage(){
     z = Math.max(.25, Math.floor(z * platz / Math.max(1,h) * 1000)/1000);
     inhalt.style.zoom = z;
   }
-  const hoehe = Math.min(frei - tafel.offsetHeight, innerWidth * .213, innerHeight * .38);
+  const hoehe = Math.min(frei - tafel.offsetHeight, innerWidth * .213,
+    innerHeight * (st.classList.contains("sch-aufloesung") ? .12 : .38));
   kopf.style.setProperty("--platz", Math.max(0,hoehe) + "px");
 }
 addEventListener("resize", () => V && fitStage());
@@ -829,7 +871,11 @@ function spielstatus(p){
   return "";
 }
 
-function punkteFeld(id, echt){ const e = el("span", punkteKlasse(id), punkteZeigt(id, echt)); e.dataset.p = id; return e; }
+function punkteFeld(id, echt){
+  // Bei reduzierter Bewegung schon bei Freigabe den Endstand zeigen.
+  if (document.documentElement.dataset.aufl && matchMedia("(prefers-reduced-motion: reduce)").matches) return el("span", "p", echt);
+  const e = el("span", punkteKlasse(id), punkteZeigt(id, echt)); e.dataset.p = id; return e;
+}
 function renderScores(s){
   if (!V.game || V.phase === "end") return;
   if (V.game === "mafia" && V.phase === "roles"){
@@ -1340,9 +1386,46 @@ function narratorSetup(){
 
 /* ---------- Schätz-Duell ---------- */
 function schColor(p){ return V.mode === "team" ? TC(p.team) : PC[V.guesses.findIndex(x => x.id === p.id) % PC.length]; }
+function schMassband(a, tipps, zahl){
+  // Die Lösung bleibt in der Mitte. Nur die Beschriftungen rücken bei engen Tipps auseinander.
+  const spanne = Math.max(...tipps.map(p => Math.abs(p.value - a))) || 1;
+  const band = el("div", "sch-band"), skala = el("div", "sch-skala"), liste = el("div", "sch-tipps");
+  const spalten = Math.min(5, tipps.length);
+  liste.style.setProperty("--spalten", spalten);
+  band.append(skala, liste);
+  skala.setAttribute("aria-hidden", "true");
+  skala.innerHTML = '<svg class="sch-zeiger" viewBox="0 0 36 42"><path d="M2 5Q2 1 6 1H30Q34 1 34 5V20L18 41L2 20Z"/><circle cx="18" cy="15" r="6" fill="var(--bg)"/></svg>';
+  const verbindungen = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  if (tipps.length <= spalten) skala.append(verbindungen);
+  tipps.forEach((p,i) => {
+    const x = 50 + 40 * (p.value - a) / spanne;
+    const punkt = el("span", "sch-marke");
+    punkt.style.left = x + "%";
+    skala.append(punkt);
+    if (verbindungen.parentNode){
+      const ziel = 100 * (i + .5) / spalten;
+      const linie = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      linie.setAttribute("x1", x + "%"); linie.setAttribute("x2", ziel + "%"); linie.setAttribute("y2", "100%");
+      verbindungen.append(linie);
+    }
+    const feld = el("div", "sch-tipp" + (p.pts ? " sch-treffer" : ""));
+    const name = el("div", "sch-person");
+    name.append(el("span", null, p.name), ...avs(p));
+    if (V.mode === "team") feld.append(el("div", "sch-abstand", V.teams[p.team].name));
+    const wert = el("strong", null, zahl(p.value) + (V.q.unit ? " " + V.q.unit : ""));
+    const abstand = Math.abs(p.value) >= 1e15 || !a ? "Abstand " + zahl(Math.abs(p.value - a)) : pct(p.value, a) + " daneben";
+    const zusatz = el("div", "sch-abstand", p.value === a ? "Genau getroffen" : abstand);
+    if (p.pts) zusatz.append(el("b", "aufl-punkte aufl-sprung", " +" + p.pts));
+    feld.append(name, wert, zusatz);
+    liste.append(feld);
+  });
+  return band;
+}
 function renderSch(st){
   const Q = V.q;
-  const ey = el("p", "eyebrow"); ey.append(Q.cat + " · Frage "); ey.appendChild(el("b", null, (V.round+1) + " / " + V.total)); st.appendChild(ey);
+  const ey = el("p", "eyebrow");
+  ey.append(Q.cat + " · ", el("b", null, "Frage " + (V.round + 1) + " von " + V.total));
+  st.append(ey);
   st.appendChild(el("p", "hq", Q.text));
   if (V.phase === "guess"){
     if (V.endAt) st.append(countdown(V.endAt), timebar(V.endAt, V.time));
@@ -1357,23 +1440,20 @@ function renderSch(st){
     return;
   }
   const a = V.answer.value;
-  const ans = el("p", "ans", Q.year ? String(a) : fmt(a) + " " + Q.unit); if (V.answer.note) ans.appendChild(el("small", null, V.answer.note));
-  st.appendChild(ans);
-  const done = V.guesses.filter(p => p.value != null);
-  if (done.length){ const tb = el("div", "tapebox"); tb.appendChild(tape(a, Q.year, done.map(p => ({ value:p.value, name:p.name, color:schColor(p) })))); st.appendChild(tb); }
-  const gl = el("div", "glist");
-  done.sort((x, y) => Math.abs(x.value - a) - Math.abs(y.value - a)).forEach(p => {
-    const g = el("div", "g" + (p.pts ? " win" : "")); g.style.setProperty("--c", schColor(p));
-    g.append(withAv(el("div", "w", p.name + (V.mode === "team" ? " · " + V.teams[p.team].name : "")), p), el("div", "v", Q.year ? String(p.value) : fmt(p.value)),
-             el("div", "o", pct(p.value, a) + " daneben" + (p.pts ? " · +" + p.pts + (p.hit ? " Volltreffer!" : "") : "")));
-    gl.appendChild(g);
-  });
-  st.appendChild(gl);
-  const best = V.closest.map(id => V.guesses.find(p => p.id === id)).filter(Boolean);
-  const vd = el("p", "verdict", !best.length ? "Keiner hat geschätzt" : best.map(p => p.name).join(" & ") + (best.length > 1 ? " sind gleich nah" : " holt den Punkt"));
-  if (best.length === 1) vd.style.color = schColor(best[0]);
-  st.appendChild(vd);
-  const nb = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächste Frage"); nb.onclick = () => host("next"); st.appendChild(nb);
+  const zahl = n => n.toLocaleString("de-AT", { useGrouping:!Q.year, maximumSignificantDigits:15,
+    notation:Math.abs(n) >= 1e15 ? "scientific" : "standard" });
+  const loesung = el("div", "sch-loesung aufl-wert", zahl(a));
+  if (Q.unit) loesung.append(el("small", null, " " + Q.unit));
+  loesung.style.setProperty("--groesse", 60 / (zahl(a).length + Q.unit.length * .55) + "vw");
+  st.append(loesung);
+  if (V.answer.note) st.append(el("p", "sch-notiz", V.answer.note));
+  const tipps = V.guesses.filter(p => p.value != null).sort((x,y) => x.value - y.value);
+  if (tipps.length) st.append(schMassband(a, tipps, zahl));
+  const best = tipps.filter(p => V.closest.includes(p.id));
+  const fazit = !best.length ? "Niemand hat geschätzt." : best.map(p => p.name).join(" & ") +
+    (best.length > 1 ? " sind gleich nah dran." : " ist am nächsten dran.") + (best[0].hit ? " Volltreffer!" : "");
+  st.append(el("p", "sch-fazit aufl-punkte", fazit));
+  const nb = el("button", "big aufl-punkte", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächste Frage"); nb.onclick = () => host("next"); st.appendChild(nb);
 }
 
 /* ---------- Leopardy ---------- */
@@ -1416,7 +1496,7 @@ function renderLeo(st){
     return;
   }
   if (V.phase === "result"){
-    const a = el("p", "ans", c.answer); if (c.note) a.appendChild(el("small", null, c.note)); st.appendChild(a);
+    const a = el("p", "ans aufl-wert", c.answer); if (c.note) a.appendChild(el("small", null, c.note)); st.appendChild(a);
     const list = el("div", "slf-cells"); list.style.justifyContent = "center";
     c.ans.filter(x => x.done || x.team === c.turn0).sort((x, y) => (y.team === c.turn0) - (x.team === c.turn0) || x.sec - y.sec).forEach(x => {
       if (!x.done){ list.appendChild(el("span", "slf-ans empty", V.teams[x.team].name + ": keine Antwort")); return; }
@@ -1521,7 +1601,7 @@ function renderBluff(st){
   // Auflösung: erst die Lügen mit ihren Opfern, die echte Antwort zum Schluss
   const g = el("div", "bopts");
   V.opts.slice().sort((a, b) => a.truth - b.truth || b.voters.length - a.voters.length).forEach(o => {
-    const d = el("div", "bopt" + (o.truth ? " truth" : "")); const tx = el("div", "txt");
+    const d = el("div", "bopt" + (o.truth ? " truth aufl-wert" : "")); const tx = el("div", "txt");
     if (o.truth) tx.appendChild(el("span", "tag", "Die echte Antwort"));
     tx.appendChild(el("span", "t", o.text));
     tx.appendChild(el("span", "who", o.truth ? (o.voters.length ? "Gefunden von " + o.voters.join(", ") + " (+2)" : "Keiner hat sie gefunden") :
@@ -1544,7 +1624,7 @@ function renderWho(st){
   const label = aktiv ? "Hinweis " + (V.hint + 1) + " von 5 · " + kategorie : "Die Lösung · " + kategorie;
   st.append(el("p","tafel-titel",label));
   const text = aktiv ? V.hints[V.hints.length-1] : V.answer;
-  st.append(el("p", "raetsel" + (text.length > 25 ? " lang" : ""), text));
+  st.append(el("p", "raetsel" + (aktiv ? "" : " aufl-wert") + (text.length > 25 ? " lang" : ""), text));
   const alt = aktiv ? V.hints.slice(0,-1) : V.hints;
   if (alt.length){
     const ol = el("ol", "hints");
@@ -1681,7 +1761,7 @@ function renderStirn(st){
     return;
   }
   if (V.phase === "reveal"){
-    st.appendChild(el("p", "huge", "Aufgelöst!"));
+    st.appendChild(el("p", "huge aufl-wert", "Aufgelöst!"));
     st.appendChild(grid(true));
     const n = el("button", "btn", "Zur Wertung"); n.onclick = () => host("next"); st.appendChild(n);
     return;
@@ -1723,7 +1803,7 @@ function renderSpy(st){
   }
   if (V.phase === "last"){
     st.appendChild(el("p", "eyebrow", "Entlarvt!"));
-    st.appendChild(el("p", "spyname", V.spyName));
+    st.appendChild(el("p", "spyname aufl-wert", V.spyName));
     st.appendChild(el("p", "verdict", "… ist der Spion! Letzte Chance: Errät " + V.spyName + " noch den Ort, gibt es 3 Punkte."));
     st.append(countdown(V.endAt), timebar(V.endAt, 30));
     st.appendChild(places());
@@ -1735,7 +1815,7 @@ function renderSpy(st){
                  caught:"Der Spion wurde geschnappt!", lastOk:"Geschnappt, aber den Ort erraten!" }[V.outcome];
   st.appendChild(el("p", "eyebrow", head));
   const sp = el("p", "hq"); sp.append("Der Spion war "); sp.appendChild(el("span", "spyname", V.spyName)); st.appendChild(sp);
-  const a = el("p", "ans", V.place); a.appendChild(el("small", null, "war der geheime Ort")); st.appendChild(a);
+  const a = el("p", "ans aufl-wert", V.place); a.appendChild(el("small", null, "war der geheime Ort")); st.appendChild(a);
   if (V.guess) st.appendChild(el("p", "verdict", V.spyName + " hat auf „" + V.guess + "“ getippt" + (V.guess === V.place ? ", richtig!" : ", falsch.")));
   if (V.outcome === "escaped") st.appendChild(el("p", "muted", V.accused ? "Verdächtigt wurde stattdessen " + V.accused + "." : "Die Abstimmung ging unentschieden aus."));
   const list = el("div", "slf-cells"); list.style.justifyContent = "center";

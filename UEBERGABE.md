@@ -12,9 +12,14 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 
 - **Idee für später (vom Nutzer gewählt, 22.12.):** Turnier über den ganzen Abend: Gesamtwertung über alle Spiele, Titel am Ende (z. B. „Bester Lügner“), Rückblick mit Highlights + teilbares Bild. Noch nicht geplant, erst ausarbeiten.
 - **Visuelle Linie:** Plan in `visuell/PLAN.md` (Pakete 1–21, je eigener Thread). Gestaltung führt immer ein Codex-Agent.
-- **Sounddesign:** Staffeln 1–3 live, vom Nutzer an Box/Handys angehört (22.12.): passt. Vierte Staffel 13 Nachtmodus, 14 schneller laden, 15 Stille vor Auflösungen in `klang/PLAN.md`, offen, nacheinander.
+- **Sounddesign:** Staffeln 1–3 live, vom Nutzer an Box/Handys angehört (22.12.): passt. Vierte Staffel 13 Nachtmodus, 14 schneller laden, 15 Stille vor Auflösungen eingebaut (lokal, 23.12.); 13, 14 offen.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 23.12. Claude – Commit (ohne Push): Visuell 8 + Sound 15, Handy einheitlich (altImRahmen), Doku. Volle Reihe auf Wunsch abgebrochen; letzter Lauf 17/18 (rollen, ohne Bezug), Syntax ok.
+- 23.12. Claude+Codex – Visuell 11–13 Entwürfe (Codex): `Designideen/Visuell/Paket-11-13/` A „Mitte frei“, B „Seitenbühne“, 36 PNG, Paket 8 als Platzhalter. Gewählt (Codex, README): sch A, leo B (Feldwahl mit Bestätigung), act A. Keine Tests. Offen: Einbau im Worktree.
+- 23.12. Claude+Codex – Visuell 8 „Goldener Zeiger“ + Sound 15: `auflEmpfang` (common.js) hält TV+Handy 450 ms (spannung→enthuellung→punkte), Ton frei; `.aufl-*` in style.css (Codex). measure grün, Reihe 17/18 (rollen Totenbeschwörer, ohne Bezug). Lokal.
+- 23.12. Claude – Handy einheitlich: alte Ansichten im neuen Rahmen (`altImRahmen`), Regeltafel am Handy folgt `V.schritt`, EINSPRUCH ohne Wortbruch, Platzhalter. player.html, style.css. measure + Reihe 18/18 grün. Lokal. Plan Wellen E/F1–F3 an Nutzer gegeben.
+- 23.12. Claude – Sichtprüfung Visuell 5/6/9/10 (TV 1920, Handy 390): measure, Audit kurz, eigenes Skript (Einstieg, Probe, Warten, Karte offen, Ende) ohne Überlauf/JS-Fehler. Offen: Rundenlicht nur per Test, echte Geräte.
 - 23.12. Claude – Commit + Push Visuell-Pakete 5, 6, 7, 9, 10 auf origin und fork (volle Reihe 18/18 vom 22.12. auf unverändertem Stand, Syntax ok).
 - 22.12. Claude+Codex – Visuell-Paket 10 Einstieg B „Auf einen Blick“ (Codex): 3×5 s Regeltafel, nur Host überspringt, Proberunde ohne Punkte. server.js, host/player.html, einstieg.js (neu), klang/musik.js, style/sterne.css, tests/klang+musik. measure + Reihe 18/18 grün. Lokal.
 - 22.12. Claude+Codex – Visuell-Paket 9 Avatare reagieren, A „Sternenbühne“ (Codex): `avatarPose` in avatars.js (Spion/Mafia gleich, offline schlaf, sch lupe/staunen, Ende lob/traurig). avatars.js, style.css, common.js, host/player. measure grün, Reihe 17/18 (rollen alt). Offen: traurig nur 800 ms, echte Geräte. Lokal.
@@ -32,9 +37,3 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 - 22.12. Claude – Sound-Paket 9: Reaktionen 👏😂😱🥁 vom Handy (nur Lobby/Auflösung/Ende, nie Spion/Mafia; 3 s Sperre, max. 3), TV Ton + Emoji. server.js, player/host.html, klang.js, effekte.py, sfx, tests/klang.js. measure + Reihe 18/18 grün. Offen: Box/Handy. Lokal.
 - 22.12. Claude – Gesamtprüfung Pakete 7, 8, 10–12: volle Reihe 18/18 grün, Syntax ok. Paket 9 danach fertig (siehe oben). Lokal, nicht committet.
 - 22.12. Claude – Sound-Paket 11: Motiv pro Figur `sig1–30` bei Beitritt, Führungswechsel, Sieg (nie Spion/Mafia/Teams). effekte.py, klang.js, sfx, QUELLEN, tests/klang.js. klang 81/81 grün. Offen: Box. Lokal.
-- 22.12. Claude – Sound-Paket 10: bei laufender Uhr 4 Spuren statt denken→druck (`musikSpuren`, `musik-w-*`, `druck` entfernt). musik.py/.js, pegel.py, sfx, tests/musik.js. musik+klang grün. Offen: Box. Lokal.
-- 22.12. Claude – Sound-Paket 8: drei Regler gab es schon (4a26fbe, kein alter Einzelwert zu übernehmen). Nur tests/klang.js: Erzähler-Regler geprüft, Wackler (Audio-Uhr) behoben; klang 8× grün, Reihe 17/18: rollen rot (5 Mafia-Sonderrollen, reiner Servertest, ohne Bezug, nicht untersucht). Lokal.
-- 22.12. Claude – Sound-Paket 7 Pegel: `klang/pegel.py` (misst sfx/pack), Schüsse +6/+2,8 dB per `SFX_DB` in host.html, Pegel-Test in tests/klang.js. Reihe 16/18, klang (Regler) und e2e einzeln grün. Offen: Box. Lokal.
-- 22.12. Claude – Sound-Paket 12: beim Stirnraten vibriert das Handy des Ratenden (dran/richtig/falsch, `stnVibe` in dran.js, Glocke aus = keine Vibration), kein Ton wegen Echo mit dem TV. dran.js, tests/dran.js. Reihe 17/18: klang rot „Lautstärke-Regler“ (TV, wohl paralleles Paket 7, nicht untersucht). Offen: an Android testen. Lokal.
-- 22.12. Claude – Dritte Staffel Sounddesign (Pakete 7–12) in klang/PLAN.md aufgeteilt. Nur Doku, keine Tests.
-- 22.12. Claude – Gesamtprüfung Sound-Pakete 1–5 vor Push: volle Reihe 18/18 grün (waketest auf freiem Port, 3016 alter Server; endtest/e2e nach Chrome-Startfehler einzeln grün). Commit f675236 auf origin und fork, live auf Render geprüft (host, klang/musik/dran.js bytegleich).

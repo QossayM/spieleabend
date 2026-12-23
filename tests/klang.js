@@ -142,8 +142,9 @@ setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 120000);
   check(await ev(`__eigen.join()`) === "start-sch,ab1-sch,ab2-sch", "In der Klangfarbe des Spiels: " + await ev(`__eigen.join()`));
   await guess(2, 3); check(await bis(`__k.at(-1) === "fertig"`), "Letzte Abgabe löst den Akkord auf");
   await ev(`host("reveal")`); await sleep(120);
-  check(await ev(`V.phase`) === "guess", "Kurze Stille vor der Auflösung");
-  await bis(`V.phase === "reveal"`); check(await ev(`__k.some(x => /^(aufloesung|volltreffer)$/.test(x))`), "Auflösung klingt: " + await ev(`__k.join()`));   // danach kommt manchmal noch die Posaune
+  check(await ev(`V.phase`) === "guess" && await ev(`document.documentElement.dataset.aufl`) === "spannung", "Kurze Stille vor der Auflösung (Spannung)");
+  await bis(`V.phase === "reveal"`); check(await ev(`document.documentElement.dataset.aufl`) === "enthuellung", "Dann Enthüllung");
+  check(await ev(`istAufl({ game:"slf", phase:"write" }, { game:"slf", phase:"review" }) && istAufl({ game:"spy", phase:"vote" }, { game:"spy", phase:"last" }) && !istAufl(null, { game:"sch", phase:"reveal" }) && !istAufl({ game:"sch", phase:"end" }, { game:"sch", phase:"reveal" }) && !istAufl({ game:"mafia", phase:"vote" }, { game:"mafia", phase:"over" })`), "Welche Wechsel Auflösungen sind (auch Stadt-Land-Fluss, nicht nach Neuladen)"); check(await ev(`__k.some(x => /^(aufloesung|volltreffer)$/.test(x))`), "Auflösung klingt: " + await ev(`__k.join()`));   // danach kommt manchmal noch die Posaune
   // Punkte zählen sichtbar hoch und landen auf dem echten Stand
   const pkt = `[...document.querySelectorAll("#scores .p[data-p]")].map(e => e.dataset.p + ":" + e.textContent).sort().join()`, echt = `V.guesses.map(p => p.id + ":" + (V.scores[p.id] || 0)).sort().join()`;
   check(await ev(`!!zaehlung && zaehlung.j === 0 && ${pkt} !== ${echt}`), "Vor dem Zählen steht der alte Stand");

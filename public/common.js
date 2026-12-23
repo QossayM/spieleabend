@@ -391,6 +391,7 @@ function rundenwechsel(v, tv){
   if (vorher && vorher.game === game && vorher.phase === phase && vorher.round === round) return nichts;
   lichtStand = { game, phase, round };
   if (lichtBlende){ lichtBlende(); return nichts; }
+  if (document.documentElement.dataset.aufl) return nichts;   // die Auflösung hat ihren eigenen Moment, keine zweite Blende
   if (!vorher || !game || phase === "einstieg" || phase === "probeEnde" || (!tv && !v.you) || matchMedia("(prefers-reduced-motion: reduce)").matches) return nichts;
 
   // Nur öffentliche Ansichten ausblenden. Keine Eingaben, Rollen oder verdeckten Karten kopieren.
@@ -440,4 +441,33 @@ function rundenwechsel(v, tv){
     if (animation) animation.finished.then(ende, ende);
     else ende();
   };
+}
+
+// Auflösungs-Moment (Visuell 8, Klang 15): kurze Stille, dann Enthüllung, dann springen die Punkte.
+// TV und Handy halten den neuen Stand ab Eingang gleich lang zurück, ohne Vorlauf vom Server. Bis dahin sehen alle Handys dasselbe (Spion).
+// Die Phase steht in <html data-aufl="spannung|enthuellung|punkte">, das Aussehen regelt style.css. Spiele 11–19 nutzen nur das.
+const AUFL = { sch:"reveal", leo:"result", bluff:"reveal", who:"reveal", spy:"reveal", stn:"reveal", slf:"review" };
+const AUFL_STILLE = 450, AUFL_PUNKTE = 1500, AUFL_AUS = 3200;   // ms: Stille ab Eingang; Punkte und Ende ab Enthüllung (TV zählt in klang.js mit)
+const istAufl = (a, b) => !!a && !!b && !!b.game && a.game === b.game && a.phase !== b.phase && a.phase !== "end" &&
+  (b.phase === AUFL[b.game] || (b.game === "spy" && b.phase === "last"));
+let auflWarte = null, auflNeu = null, auflUhr = [];
+function auflPhase(p){
+  if (typeof document === "undefined") return;
+  const h = document.documentElement; if (p) h.dataset.aufl = p; else delete h.dataset.aufl;
+}
+// vorher: läuft beim Beginn der Stille (TV: Musik runter). Folgestände während der Stille ersetzen nur den wartenden Stand.
+function auflEmpfang(alt, v, zeigen, vorher){
+  auflNeu = v; if (auflWarte) return;
+  if (!istAufl(alt, v)){
+    if (alt && v && (alt.game !== v.game || alt.phase !== v.phase) && auflUhr.length){ auflUhr.forEach(clearTimeout); auflUhr = []; auflPhase(null); }
+    return zeigen(v);
+  }
+  auflUhr.forEach(clearTimeout); auflUhr = [];
+  auflPhase("spannung"); if (vorher) vorher();
+  auflWarte = setTimeout(() => {
+    auflWarte = null; const n = auflNeu;
+    if (n.game !== v.game || n.phase !== v.phase){ auflPhase(null); return zeigen(n); }   // Host war schneller: einfach weiter
+    auflPhase("enthuellung"); zeigen(n);
+    auflUhr = [setTimeout(() => auflPhase("punkte"), AUFL_PUNKTE), setTimeout(() => { auflUhr = []; auflPhase(null); }, AUFL_AUS)];
+  }, AUFL_STILLE);
 }

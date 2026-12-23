@@ -86,7 +86,8 @@ Pakete 13–15 berühren alle klang.js; nacheinander bearbeiten, nicht parallel.
 - Mögliche Schritte: gemeinsame Effekte früh in der Lobby laden, beim Hovern/Wählen eines Spiels dessen Klänge vorladen, kurze Effekte zu einem Sprite bündeln, Cache für sfx länger (mit Versionsparameter gegen alte Stände).
 - Dateien: klang.js, musik.js, ggf. server.js, effekte.py (Sprite). Tests: `tests/klang.js`, `tests/musik.js`; bei server.js volle Reihe.
 
-## 15 Kurze Stille vor Auflösungen
+## 15 Kurze Stille vor Auflösungen – eingebaut (23.12.) mit Visuell 8
+- Umgesetzt ohne Server: `auflEmpfang` in common.js, TV und Handy halten 450 ms, Musik aus, Auflösungston frei (~1,2 s), dann zurück; jetzt auch Stadt-Land-Fluss.
 - Musik setzt etwa 0,5 s vor der Auflösung aus (schnell runterblenden), der Auflösungston steht frei, danach Musik wieder rein. Wie der Trommelwirbel bei Mafia, aber für Schätz-Duell, Leopardy, Bluff, Stadt-Land-Fluss, Spion, Wer bin ich.
 - Problem: die Auflösung kommt per SSE ohne Vorlauf. Entweder Musik genau beim Wechsel kurz auf null und `aufloesung`-Klang 0,4 s verzögern, oder server.js schickt einen Vorlauf. Erst klären, was ohne Server geht.
 - Dateien: musik.js (`musikSync`/Pause), klang.js (`klangDiff`-Verzögerung), ggf. server.js. Tests: `tests/musik.js`, `tests/klang.js`.

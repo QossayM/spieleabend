@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#2a0f2e">
 <title>Spieleabend</title>
 <link rel="icon" type="image/png" href="/img/favicon.png?v=3">
@@ -48,7 +48,8 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .wb-has.other{font-size:22px}
 .wb-btn{font-size:clamp(30px,10vw,46px);padding:clamp(34px,12vh,70px) 16px;border-radius:28px}
 .wb-pass{--c:#ff8a5c}
-.wb-obj{--c:var(--bad)}
+.wb-obj{--c:var(--bad);font-size:clamp(24px,8.4vw,46px)}
+.wb-btn{overflow-wrap:normal;word-break:keep-all}
 .wb-bang{font:900 64px/.9 var(--display);color:#ffcf3f;margin:0;text-shadow:4px 4px 0 #ff5a3c;transform:rotate(-5deg)}
 .wb-score{display:flex;flex-wrap:wrap;gap:6px}
 /* Stirnraten: alle Personen, die eigene als ??? */
@@ -189,6 +190,31 @@ form.row .big{flex-grow:1}
 #reakt button:active{transform:scale(.88)}
 #reakt.sperre button{opacity:.35}
 body.reakt-an{padding-bottom:76px}
+
+/* Schätz-Duell · persönliche Auflösung */
+.handy.sch-aufloesung{
+  background:url("/img/sternenbuehne.svg") center/390% 100% no-repeat,
+    radial-gradient(ellipse at 50% 42%,var(--bg-hi),var(--bg) 67%,var(--ink))
+}
+.sch-aufloesung .handy-kopf{background:transparent;border:0;padding-top:calc(18px + env(safe-area-inset-top))}
+.sch-aufloesung .handy-mitte{text-align:center;padding:clamp(12px,4cqh,38px) 0 16px;overflow-wrap:anywhere}
+.sch-thema{font:800 16px/1.3 var(--body);color:var(--muted)}
+.sch-aufloesung .aufgabe{margin-top:14px;font:800 clamp(19px,6.2cqw,29px)/1.32 var(--display);letter-spacing:-.035em;text-wrap:balance}
+.handy .sch-titel{margin:3.5cqh 0 2cqh;font:800 18px var(--body)}
+.handy .sch-loesung{max-width:76%;font-size:clamp(18px,var(--groesse),21cqw)}
+.handy .sch-loesung::before{right:104%}.handy .sch-loesung::after{left:104%}
+.sch-vergleich{margin:6cqh 7cqw 0;padding:20px 0;display:flex;justify-content:center;align-items:center;
+  border:1px solid var(--line);border-radius:var(--r-panel);background:var(--panel);box-shadow:0 4px var(--ink)}
+.sch-vergleich>div{flex:1;min-width:0;padding:0 2cqw}
+.sch-vergleich>div+div{border-left:1px solid var(--line)}
+.sch-vergleich .sch-etikett{font:750 16px var(--body);letter-spacing:0;text-transform:none}
+.sch-vergleich .wert{margin-top:5px;font-size:clamp(14px,calc(var(--ziffern)*.43),6.2cqw)}
+.sch-vergleich .wert small{font:inherit;color:inherit}
+.sch-bilanz{margin:3cqh var(--abstand) 0;text-shadow:0 2px var(--ink)}
+.sch-bilanz>p{font:800 19px var(--body);margin-bottom:8px}
+.sch-bilanz .aufl-sprung{color:var(--gold)}
+.handy .sch-notiz{margin:12px var(--abstand) 0;font:650 16px/1.4 var(--body)}
+.sch-aufloesung .handy-fuss{display:flex;align-items:center;justify-content:center;gap:10px;font:750 16px var(--body);border:0;background:var(--ink)}
 </style>
 </head>
 <body>
@@ -230,9 +256,11 @@ function start(){
   if (sse) sse.close();
   sse = connect({ room, token }, v => {
     if (token && !v.you){ store.del("spieleabend-token-" + room); token = ""; return start(); }
+    auflEmpfang(V, v, v => {   // vor einer Auflösung kurz Stille, gleich lang wie am TV
     const key = [v.game, v.phase, v.cur && v.cur.q, v.cur && v.cur.stage, v.isExplainer, v.round, v.hint].join("|");
     if (key !== lastKey && V){ if ((v.game === "leo" && v.phase === "all" && v.you && v.cur.stage === "steal" && v.you.team !== v.cur.turn0) || (v.game === "act" && v.isExplainer && v.phase === "choose") || (v.game === "leo" && v.phase === "board" && v.you && v.turn === v.you.team)) buzzFeel(); }
     lastKey = key; dranSync(V, v); V = v; render();
+    });
   }, ok => { connOk = ok; const c = document.querySelector(".head .conn, .handy-kopf .conn"); if (c) c.textContent = ok ? "" : "offline"; },
   (t, d) => { if (t === "drawsync" && V && V.isExplainer && !pad.B.strokes.length) pad.B.sync(d); },
   roomGone);
@@ -409,21 +437,39 @@ function dorfSeite(c, [titel, text, taste]){
   const { mitte, fuss } = handyRahmen(c, spiel, null);
   c.classList.add("dorfseite");
   mitte.append(warteBild("nacht", "dorf"), handyAufgabe(titel), el("p", "wait", text));
+  if (V.game === "spy" && V.phase === "last") mitte.querySelector(".aufgabe").classList.add("aufl-wert");
   if (V.hold === 2) mafNews(mitte);
   if (V.phase === "night") fuss.append(handyBestaetigt("", "Das Dorf schläft.", "schlaf"));
   if (V.endAt) fuss.append(countdown(V.endAt));
   if (taste) fuss.append(handyTaste(taste, () => { privat = true; render(); }, "kartenwechsel"));
+}
+// Ansichten, die noch nicht einzeln umgestellt sind, bekommen denselben Rahmen
+// (Kopfzeile mit Spielname, Name und Figur) wie die neuen, damit nichts hin und her springt.
+function altImRahmen(c){
+  const kinder = [...c.childNodes];
+  c.replaceChildren();
+  const spiel = V.game && EINSTIEG[V.game] ? EINSTIEG[V.game] : { id:"stern", name:"Spieleabend" };
+  const { mitte } = handyRahmen(c, spiel, geheim() ? null : V.you, connOk);
+  c.classList.add("altansicht");
+  if (!V.game) c.style.setProperty("--spiel", "var(--gold)");
+  const innen = el("div", "card alt-inhalt");
+  innen.append(...kinder);
+  mitte.append(innen);
 }
 function renderEinstieg(c){
   const spiel = EINSTIEG[V.game], ende = V.phase === "probeEnde";
   const { mitte } = handyRahmen(c, spiel, geheim() ? null : V.you, connOk);
   c.classList.add("einstieg");
   c.querySelector(".dranknopf")?.remove();
-  mitte.append(handyAufgabe(ende ? "Probe beendet. Runde 1 startet gleich am Fernseher." : spiel.satz),
-    ende ? handySymbol("haken") : einstiegsBild(V.game, 0));
+  // Das Handy folgt der Tafel am Fernseher: gleicher Schritt, gleiches Bild, gleicher Satz.
+  const schritt = Math.max(0, Math.min(2, V.schritt || 0));
+  mitte.append(el("p", "eyebrow einstieg-schritt", ende ? "Proberunde" : "Schritt " + (schritt + 1) + " von 3"),
+    handyAufgabe(ende ? "Probe beendet. Runde 1 startet gleich am Fernseher." : spiel.regeln[schritt]),
+    ende ? handySymbol("haken") : einstiegsBild(V.game, schritt));
 }
 
 function render(){
+  document.body.classList.toggle("aufl-privat", V.game === "spy" || V.game === "mafia");
   const posen = avatarWechsel(V);
   const licht = rundenwechsel(V, false);
   const neu = JSON.stringify([V.game, V.phase, V.night, V.step, V.hold, V.round]);
@@ -461,6 +507,7 @@ function render(){
         c.append(zu);
       }
       h0 = _render(c);
+      if (V.you && !c.classList.contains("handy")) altImRahmen(c);
     }
     if (V.you && V.probe && !tafel){
       const kopf = c.querySelector(".handy-kopf");
@@ -739,6 +786,7 @@ function warteSeite(c, info, aufgabe, titel, weiter, pose = "schall"){
     zeile.append(zeit);
   }
   frage.append(zeile, handyAufgabe(aufgabe));
+  if (V.game === "who" && V.phase === "reveal") frage.lastChild.classList.add("aufl-wert");
   const buehne = el("div", "warte-buehne"), kopf = el("div", "warte-kopf");
   buehne.setAttribute("aria-hidden", "true");
   const figur = spielerAvatar(V.you);
@@ -762,15 +810,27 @@ function renderSch(c){
     return feld;
   };
   if (!offen){
-    const erfolg = mine.pts ? (mine.hit ? "Volltreffer!" : "Am nächsten dran!") + " +" + mine.pts + (mine.pts === 1 ? " Punkt" : " Punkte")
-      : mine.submitted ? "Kein Punkt" : "Kein Tipp";
-    const unten = warteSeite(c, thema, Q.text, erfolg, "Alle Tipps siehst du am TV.");
-    const zeile = el("div", "warte-zeile");
-    if (mine.submitted) zeile.append(vergleich("Dein Tipp", mine.value));
-    zeile.append(vergleich("Lösung", V.answer.value));
-    unten.append(zeile);
-    if (mine.submitted && mine.value !== V.answer.value) unten.append(vergleich("Abweichung", Math.abs(mine.value - V.answer.value)));
-    if (V.answer.note) unten.append(el("p", "wait", V.answer.note));
+    const { mitte, fuss } = handyRahmen(c, { id:"sch", name:"Schätz-Duell" }, V.you, connOk);
+    c.classList.add("warteseite", "sch-aufloesung");
+    const antwort = zahl(V.answer.value);
+    const loesung = el("div", "sch-loesung aufl-wert", antwort);
+    if (Q.unit) loesung.append(el("small", null, " " + Q.unit));
+    loesung.style.setProperty("--groesse", 77 / (antwort.length + Q.unit.length * .55) + "cqw");
+    mitte.append(el("p", "sch-thema", thema), handyAufgabe(Q.text), el("p", "sch-titel", "Die Lösung"), loesung);
+    const zeile = el("div", "sch-vergleich");
+    if (mine.submitted){
+      const abstand = Math.abs(mine.value - V.answer.value);
+      zeile.append(vergleich("Dein Tipp", mine.value), vergleich("Abweichung", Number(abstand.toPrecision(12))));
+    } else zeile.append(el("p", null, "Kein Tipp abgegeben"));
+    const bilanz = el("div", "sch-bilanz aufl-punkte");
+    if (mine.submitted){
+      const erfolg = mine.pts ? (mine.hit ? "Volltreffer!" : "Am nächsten dran!") + " +" + mine.pts : "Kein Punkt";
+      bilanz.append(el("p", mine.pts ? "aufl-sprung" : "", erfolg));
+    }
+    bilanz.append(warteStand());
+    mitte.append(zeile, bilanz);
+    if (V.answer.note) mitte.append(el("p", "sch-notiz", V.answer.note));
+    fuss.append(handySymbol("tv"), "Alle Tipps siehst du am TV.");
     return;
   }
   if (!schTipp || schTipp.runde !== V.round || schTipp.frage !== Q.text)
@@ -876,7 +936,7 @@ function renderLeo(c){
     c = warteSeite(c, info, cur.q, "Nächstes Feld", cur.next === my ? "Gleich wählt ihr." : "Als Nächstes wählt " + tn(cur.next) + ".");
     const mine = cur.ans.find(x => x.team === my);
     c.appendChild(el("p", "result", cur.winner === my ? "Richtig! +" + cur.value + (my === cur.turn0 ? "" : ", geklaut!") : !mine || !mine.done ? (cur.ok ? tn(cur.winner) + " hatte recht" : "Keiner wusste es") : mine.ok ? "Richtig, aber " + tn(cur.winner) + " war schneller" : "Leider falsch („" + mine.text + "“)"));
-    c.appendChild(el("p", "ans", cur.answer));
+    c.appendChild(el("p", "ans aufl-wert", cur.answer));
   }
 }
 
@@ -1061,7 +1121,7 @@ function renderSlf(c){
   if (V.phase === "review"){
     c = warteSeite(c, "Buchstabe " + V.letter, V.stopBy ? "Stopp! " + V.stopBy + " war am schnellsten." : "Zeit um!", "Blick zum TV", "Dort könnt ihr die Antworten prüfen.");
     const myPts = V.roundPts ? V.roundPts[V.you.id] || 0 : 0;
-    c.appendChild(el("p", "bigteam", "+" + myPts + " Punkte"));
+    c.appendChild(el("p", "bigteam aufl-wert", "+" + myPts + " Punkte"));
     const mine = V.mine || [];
     const list = el("div", "rank");
     V.cats.forEach((cat, ci) => { const e = mine[ci]; const row = el("div"); row.style.setProperty("--c", e && e.st === "ok" ? "var(--ok)" : "var(--bad)");
@@ -1143,7 +1203,7 @@ function renderBluff(c){
   const mine = V.opts.find(o => o.voters.includes(V.you.name)), myLie = V.opts.find(o => o.mine);
   c.appendChild(el("p", "bigteam", "+" + pts + (pts === 1 ? " Punkt" : " Punkte")));
   c.appendChild(el("p", "eyebrow", "Die echte Antwort"));
-  c.appendChild(el("p", "ans", V.truth));
+  c.appendChild(el("p", "ans aufl-wert", V.truth));
   if (mine) c.appendChild(el("p", "wait", mine.truth ? "Du hast die echte Antwort gefunden (+2)." : "Du bist auf „" + mine.text + "“ von " + mine.by.join(" & ") + " hereingefallen."));
   if (myLie) c.appendChild(el("p", "wait", myLie.voters.length ? "Auf deine Lüge sind " + myLie.voters.join(", ") + " hereingefallen (+" + myLie.voters.filter(n => n !== V.you.name).length + ")." : "Auf deine Lüge ist keiner hereingefallen."));
 }
@@ -1176,7 +1236,7 @@ function renderWho(c){
   if (V.endAt){ const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, V.tempo)); c.appendChild(l); }
   if (me.last) c.appendChild(kartenKnopf("Letzten Tipp ansehen"));
   if (!V.probe) c.appendChild(el("p", "result", "Jetzt erraten: " + V.pts + (V.pts === 1 ? " Punkt" : " Punkte")));
-  const f = el("form", "row"); const i = el("input", "text"); i.id = "who-" + V.round + "-" + V.hint; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false; i.placeholder = "Wer oder was?"; i.style.flex = "1";
+  const f = el("form", "row"); const i = el("input", "text"); i.id = "who-" + V.round + "-" + V.hint; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false; i.placeholder = "Dein Tipp"; i.style.flex = "1";
   const b = el("button", "big", "Raten"); f.append(i, b);
   const wid = i.id;
   f.onsubmit = e => { e.preventDefault(); const x = $(wid); const t = x.value.trim(); if (!t) return; x.blur(); act("whoGuess", { text:t }); };
@@ -1269,7 +1329,7 @@ function renderStirn(c){
     c.appendChild(el("p", "result", "Denk dir eine Person für " + me.target + " aus"));
     if (me.wrote) c.appendChild(el("p", "notice", "Abgeschickt: „" + me.wrote + "“. Du kannst sie noch ändern, bis alle fertig sind."));
     const f = el("form", "row"), i = el("input", "text"); i.id = "stn-write"; i.maxLength = 60; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false;
-    i.placeholder = "z. B. Harry Potter"; i.style.flex = "1";
+    i.placeholder = "z. B. Shakira"; i.style.flex = "1";
     f.append(i, el("button", "big", me.wrote ? "Ändern" : "Abschicken"));
     f.lastElementChild.disabled = !!aenderung?.sendet;
     f.onsubmit = e => { e.preventDefault(); const x = $("stn-write"), text = x.value.trim(); if (!text) return; x.blur(); neuAbgeben("stnWrite", { text }); };
@@ -1285,7 +1345,7 @@ function renderStirn(c){
   }
   if (V.phase === "reveal"){
     c = warteSeite(c, "Fragerunde", "Alle Personen", "Blick zum TV", "Dort geht’s weiter.");
-    c.appendChild(el("p", "result", me.solved ? "Du warst " + me.ident + ". Erraten als " + me.solved.rank + ". (+" + me.solved.pts + ")" : me.ident ? "Du warst " + me.ident + "." : "Aufgelöst!"));
+    c.appendChild(el("p", "result aufl-wert", me.solved ? "Du warst " + me.ident + ". Erraten als " + me.solved.rank + ". (+" + me.solved.pts + ")" : me.ident ? "Du warst " + me.ident + "." : "Aufgelöst!"));
     stnList(c, true);
     return;
   }
@@ -1305,7 +1365,7 @@ function renderStirn(c){
   if (myTurn){
     c.appendChild(el("p", "result", "Du bist dran!"));
     c.appendChild(el("p", "wait", "Stell laut Ja/Nein-Fragen über dich. Bei einem „Nein“ ist die nächste Person dran."));
-    const f = el("form", "row"), i = el("input", "text"); i.id = "stn-guess-" + V.turnN; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false; i.placeholder = "Wer bin ich?"; i.style.flex = "1";
+    const f = el("form", "row"), i = el("input", "text"); i.id = "stn-guess-" + V.turnN; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false; i.placeholder = "Dein Tipp"; i.style.flex = "1";
     const gid = i.id; f.append(i, el("button", "big", "Raten"));
     f.onsubmit = e => { e.preventDefault(); const x = $(gid), t = x.value.trim(); if (!t) return; x.blur(); act("stnGuess", { text:t }); };
     c.appendChild(f);
@@ -1375,7 +1435,7 @@ function renderSpy(c){
   c.appendChild(el("p", "bigteam", "+" + pts + (pts === 1 ? " Punkt" : " Punkte")));
   c.appendChild(el("p", "result", head));
   c.appendChild(el("p", "wait", (V.spyId === V.you.id ? "Du warst der Spion." : "Der Spion war " + V.spyName + ".") + " Der Ort war:"));
-  c.appendChild(el("p", "ans", V.place));
+  c.appendChild(el("p", "ans aufl-wert", V.place));
   c.appendChild(el("p", "secret", "Die ganze Auflösung steht am Fernseher."));
 }
 

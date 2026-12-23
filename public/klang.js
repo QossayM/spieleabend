@@ -188,9 +188,10 @@ function klang(name, in_ = 0, vol = 1){
   const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = buf; g.gain.value = 0.9 * vol;
   s.connect(g).connect(tonZiel("effekte")); s.start(actx.currentTime + 0.01 + in_); return s;
 }
-function musikLeise(auf, sek){   // schnell runter, nach sek sanft zurück
+function musikLeise(auf, sek, dann, bis){   // schnell runter, nach sek sanft zurück (oder erst auf dann, nach bis ganz zurück)
   if (!musG) return; const p = musG.gain, t = actx.currentTime;
-  p.cancelScheduledValues(t); p.setTargetAtTime(auf, t, 0.05); p.setTargetAtTime(1, t + sek, 0.5);
+  p.cancelScheduledValues(t); p.setTargetAtTime(auf, t, 0.05);
+  if (dann != null && bis > sek){ p.setTargetAtTime(dann, t + sek, 0.3); p.setTargetAtTime(1, t + bis, 0.5); } else p.setTargetAtTime(1, t + sek, 0.5);
 }
 // Handys zeigen den Endstand erst nach der Siegerehrung, dafür muss der Server wissen, ob der Fernseher Ton macht
 function klangMelden(){ const on = klangHoerbar(); if (V && V.game && on !== klangFx){ klangFx = on; host("fx", { on }); } }
@@ -263,6 +264,8 @@ function reaktSpielen(a, b){
   }
 }
 function klangSpielen(a, b, z){
+  const aufl = typeof istAufl === "function" && istAufl(a, b);   // der erste Ton einer Auflösung steht frei, die Musik kommt danach zurück
+  let frei = null, dann = null, bis = 0;
   for (let [n, at, vol, ersatz] of klangDiff(a, b)){
     if (ersatz && !klangBufs[n]) n = ersatz;
     if (n === "start" && b.game === "mafia" && voiceOn && b.phase !== "einstieg") continue;   // spielt der Erzähler selbst vor seinem ersten Satz (narrFxOf)
@@ -270,18 +273,18 @@ function klangSpielen(a, b, z){
     if (n === "gag"){ if ((z && z.vorn != null) || Date.now() - gagAt < 240000 || Math.random() < 0.4) continue; gagAt = Date.now(); n = "posaune"; }   // selten, sonst ist er nicht mehr lustig
     if (n === "falsch"){ if (Date.now() - falschAt < 1200) continue; falschAt = Date.now(); }
     const src = klang(n, at, vol); if (src && /^zeile/.test(n)) zeilen.push(src);
-    if (src && !/^ab/.test(n)) musikLeise(/^(treffer|dazu|sig|wbgeb|hinweis|strich|gilt)/.test(n) ? 0.55 : 0.25, at + (/^(treffer|dazu|sig|wbgeb|hinweis|strich|gilt)/.test(n) ? 0.5 : n === "start" ? 2.2 : n === "finale" ? 2.4 : 1.4));
+    if (!src || /^ab/.test(n)) continue;
+    const leicht = /^(treffer|dazu|sig|wbgeb|hinweis|strich|gilt)/.test(n), auf = leicht ? 0.55 : 0.25, ende = at + (leicht ? 0.5 : n === "start" ? 2.2 : n === "finale" ? 2.4 : 1.4);
+    if (aufl && frei == null){ frei = at + 1.2; continue; }
+    if (frei != null){ dann = Math.min(dann ?? 1, auf); bis = Math.max(bis, ende); continue; }   // spätere Töne derselben Auflösung (Zeilen, Posaune)
+    musikLeise(auf, ende);
   }
+  if (frei != null) musikLeise(0, frei, dann, bis);
 }
-// Neuer Stand vom Server: vor einer Auflösung 0,45 s Stille, dann erst zeigen
-let klangWarte = null, klangNeu = null;
-function klangEmpfang(v, zeigen){
-  klangNeu = v; if (klangWarte) return;
-  if (!klangHoerbar() || !klangAufl(V, v)) return zeigen(v);
-  musikLeise(0, 0.6); klangWarte = setTimeout(() => { klangWarte = null; zeigen(klangNeu); }, 450);
-}
+// Neuer Stand vom Server: vor einer Auflösung kurz Stille, dann erst zeigen (auflEmpfang in common.js, das Handy wartet genauso lang)
+function klangEmpfang(v, zeigen){ auflEmpfang(V, v, zeigen, () => { if (klangHoerbar()) musikLeise(0, AUFL_STILLE / 1000 + 0.15); }); }
 if (typeof document !== "undefined") setInterval(() => {
-  if (!V) return; const an = klangHoerbar() && klangUhr(V) && !klangWarte, left = an ? secsLeft(V.endAt) : 0, n = an ? klangTick(V, left) : null;
+  if (!V) return; const an = klangHoerbar() && klangUhr(V) && !auflWarte, left = an ? secsLeft(V.endAt) : 0, n = an ? klangTick(V, left) : null;
   if (!n) return; const k = V.endAt + "|" + left; if (k === uhrLast) return; uhrLast = k;
   klang(n, 0, n[0] === "t" ? 0.25 + 0.3 * (1 - left / 10) : 0.9);
 }, 100);
