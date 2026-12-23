@@ -446,7 +446,7 @@ function rundenwechsel(v, tv){
 // Auflösungs-Moment (Visuell 8, Klang 15): kurze Stille, dann Enthüllung, dann springen die Punkte.
 // TV und Handy halten den neuen Stand ab Eingang gleich lang zurück, ohne Vorlauf vom Server. Bis dahin sehen alle Handys dasselbe (Spion).
 // Die Phase steht in <html data-aufl="spannung|enthuellung|punkte">, das Aussehen regelt style.css. Spiele 11–19 nutzen nur das.
-const AUFL = { sch:"reveal", leo:"result", bluff:"reveal", who:"reveal", spy:"reveal", stn:"reveal", slf:"review" };
+const AUFL = { sch:"reveal", leo:"result", act:"result", bluff:"reveal", who:"reveal", spy:"reveal", stn:"reveal", slf:"review" };
 const AUFL_STILLE = 450, AUFL_PUNKTE = 1500, AUFL_AUS = 3200;   // ms: Stille ab Eingang; Punkte und Ende ab Enthüllung (TV zählt in klang.js mit)
 const istAufl = (a, b) => !!a && !!b && !!b.game && a.game === b.game && a.phase !== b.phase && a.phase !== "end" &&
   (b.phase === AUFL[b.game] || (b.game === "spy" && b.phase === "last"));

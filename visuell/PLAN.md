@@ -9,7 +9,7 @@ Pro Paket ein eigener Thread. Startsatz: „Mach Visuell-Paket N aus visuell/PLA
 **Ablauf je Paket:**
 1. Codex baut den Entwurf nach `Designideen/Visuell/Paket-N/` (höchstens zwei Varianten, je ein Bild TV 1920×1080 und Handy 390×844). Noch nichts ins Spiel.
 2. Der Nutzer wählt aus oder gibt Rückmeldung.
-3. Einbau, betroffene Testgruppen laufen lassen, `node tests/layout/measure.js` (TV darf nie scrollen), danach je ein Bild TV und Handy ansehen. Volle Reihe bei Änderungen an `style.css`/`common.js`/`avatars.js` oder vor dem Push.
+3. Einbau, betroffene Testgruppen laufen lassen, `node tests/layout/measure.js` (TV darf nie scrollen), danach je ein Bild TV und Handy ansehen. Volle Reihe bei Änderungen an `style.css`/`common.js`/`avatars.js`; vor dem Push nur, wenn der Code seit dem letzten Lauf geändert ist.
 4. Hier und in `UEBERGABE.md` abhaken.
 
 **Gilt immer:** Farben, Schriften, Radien und Bewegung nur über Variablen in `public/style.css`, keine Einzelwerte in den Seiten. Bei Spion und Mafia verrät keine Farbe, Bewegung oder Pose etwas über Einzelne (gleiche Ansicht für alle, wo es geheim ist). Bewegung respektiert `prefers-reduced-motion`. Text bleibt Deutsch und kurz.
@@ -60,9 +60,9 @@ Pro Paket ein eigener Thread. Startsatz: „Mach Visuell-Paket N aus visuell/PLA
 
 Je Spiel ein Paket: Regelblatt und Bausteine aus 3–9 anwenden, TV und Handy zusammen. Tests der jeweiligen Gruppe + `measure.js`.
 
-- 11 Schätz-Duell (`sch`), falls nicht schon in 4 erledigt
-- 12 Leopardy (`leo`)
-- 13 Erklären/Pantomime/Zeichnen (`act`)
+- 11 Schätz-Duell (`sch`) ✓ (23.12., A „Mitte frei“: Einheit auf der Tafel, „3 von 6 Tipps“ darunter, Auflösen nachrangig)
+- 12 Leopardy (`leo`) ✓ (23.12., B „Seitenbühne“: Themen zeilenweise auf TV und Handy, Feldwahl erst mit der Taste unten)
+- 13 Erklären/Pantomime/Zeichnen (`act`) ✓ (23.12., A „Mitte frei“: große Karte in der Spielansicht, Halten deckt auf; Rundenende in `AUFL`)
 - 14 Stadt-Land-Fluss (`slf`)
 - 15 Bluff (`blf`)
 - 16 Wer bin ich (`who`)

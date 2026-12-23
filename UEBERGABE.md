@@ -5,7 +5,7 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 ## In Arbeit
 
 ## Stand und offene Punkte
-- **Remote/live:** `origin/main` und `fork/main` mit Visuell-Paketen 1–7, 9, 10 (23.12.).
+- **Remote/live:** `origin/main` und `fork/main` mit Visuell-Paketen 1–7, 9, 10 (23.12.); 8 und 11–13 lokal.
 - **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo.
 - **TV-Spiel-Linie (Visuell-Paket 2, 22.12.):** Nutzer wählt Entwurf **A „Sternenbühne“** aus `Designideen/TV-Spiel/Vergleich.html` (dunkle Nachtbühne, Sterne, Gold, wie Live-Lobby); B „Spielkarten“ verworfen.
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 481 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
@@ -15,6 +15,8 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 - **Sounddesign:** Staffeln 1–3 live, vom Nutzer an Box/Handys angehört (22.12.): passt. Vierte Staffel 13 Nachtmodus, 14 schneller laden, 15 Stille vor Auflösungen eingebaut (lokal, 23.12.); 13, 14 offen.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 23.12. Claude – Einbau Visuell 11–13 (sch A, leo B, act A): Spielzeichen im TV-Kopf, „x von n Tipps“, Leopardy-Zeilenbrett + Seitenbühne, Feldwahl mit Bestätigung am Handy, act-Karte in der Spielansicht (Halten), act in `AUFL`. host/player.html, style.css, common.js, tests/layout/measure.js (Seitenbühne, neuer Zustand Pantomime). Gruppen + measure + Reihe 18/18 grün. Lokal, nicht committet. Offen: echte Geräte.
+- 23.12. Claude+Codex – Visuell 14–16 Entwürfe (Codex): `Designideen/Visuell/Paket-14-16/` slf A Fahrkarte/B Fahrplan, blf A Doppelreihe/B Leseliste, who A Rampenlicht/B Notizbuch, 58 PNG. Gewählt: slf A, blf A (Tipp mit Taste bestätigen), who A, keine Figurenrunde. Keine Tests. Offen: Einbau im Worktree (Paket 8 fertig; nach oder abgestimmt mit Einbau 11–13).
 - 23.12. Claude – Commit (ohne Push): Visuell 8 + Sound 15, Handy einheitlich (altImRahmen), Doku. Volle Reihe auf Wunsch abgebrochen; letzter Lauf 17/18 (rollen, ohne Bezug), Syntax ok.
 - 23.12. Claude+Codex – Visuell 11–13 Entwürfe (Codex): `Designideen/Visuell/Paket-11-13/` A „Mitte frei“, B „Seitenbühne“, 36 PNG, Paket 8 als Platzhalter. Gewählt (Codex, README): sch A, leo B (Feldwahl mit Bestätigung), act A. Keine Tests. Offen: Einbau im Worktree.
 - 23.12. Claude+Codex – Visuell 8 „Goldener Zeiger“ + Sound 15: `auflEmpfang` (common.js) hält TV+Handy 450 ms (spannung→enthuellung→punkte), Ton frei; `.aufl-*` in style.css (Codex). measure grün, Reihe 17/18 (rollen Totenbeschwörer, ohne Bezug). Lokal.

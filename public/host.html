@@ -514,6 +514,63 @@ body.show:has(#stage.sch-aufloesung){
 .sch-tipps:has(> :nth-child(6)) .sch-person,.sch-tipps:has(> :nth-child(6)) strong{font-size:min(1.55vw,2.7vh)}
 .sch-tipps:has(> :nth-child(6)) .avatar{width:min(2.6vw,4.6vh)}
 html:not([data-aufl="enthuellung"]) .sch-treffer strong{color:var(--gold)}
+/* Visuell 11–13 · Kopf mit Spielzeichen, Fortschritt unter der Tafel, Leopardy-Seitenbühne, Erklären mit Figur */
+.spielname.neu strong{color:var(--spiel)}
+.spielname .zeichen{display:grid;place-items:center;flex:none;width:min(5.2vw,9.2vh);aspect-ratio:1;border-radius:50%;
+  background:var(--spiel);color:var(--ink);border:.27vw solid var(--ink);box-shadow:0 .3vw var(--ink)}
+.spielname .zeichen svg{width:62%;height:62%;stroke-width:2.2}
+.stand-pille{position:relative;z-index:1;display:flex;align-items:center;gap:1.4vw;margin-top:min(2.2vw,4vh);padding:min(.9vw,1.6vh) 2vw;
+  border-radius:var(--r-rund);background:color-mix(in srgb,var(--ink) 78%,transparent);color:var(--fg);font:800 min(1.75vw,3.1vh)/1.2 var(--body)}
+.stand-pille:not(:has(.striche)) b{color:var(--gold)}
+.stand-pille .striche{display:flex;gap:.45vw;max-width:28vw}
+.stand-pille .striche span{flex:none;width:min(3.7vw,26vw / var(--n));height:min(.95vw,1.7vh);border-radius:var(--r-rund);background:var(--line)}
+.stand-pille .striche .fertig{background:var(--paper)}
+.aktionen .btn.neben{background:var(--raise);color:var(--fg);box-shadow:inset 0 .18vw color-mix(in srgb,var(--fg) 20%,transparent),0 .38vw var(--ink)}
+.aktionen .btn.link{background:none;border-color:transparent;box-shadow:none;color:var(--muted)}
+.aktionen .leo-frei{color:var(--muted);font:700 clamp(16px,1.55vw,30px) var(--body)}
+.team-avs{display:flex;flex:none}
+.rang .sc:has(.team-avs){max-width:31vw;flex:0 1 auto}
+.rang .sc:has(.team-avs) .n{flex:0 1 auto;min-width:4em}
+.seite .slf-ans{font-size:min(1.5vw,2.7vh)}
+.team-avs .avatar+.avatar{margin-left:-1.2vw}
+/* Leopardy · Feldwahl: Themen zeilenweise wie am Handy */
+.stern.leo-brett .tafel{background:none;box-shadow:none;border:0;padding:0;width:90vw;min-height:0;color:var(--fg)}
+.leo-brett .rundenkopf{visibility:hidden}   /* Platz bleibt: das Brett beginnt unter dem Spielnamen */
+.leo-brett .inhalt{gap:min(1.4vw,2.5vh)}
+.inhalt .leo-auftrag{font:800 min(2.3vw,4.1vh)/1.2 var(--body);color:var(--fg);text-shadow:0 .15vw var(--ink)}
+.leo-auftrag b{color:var(--gold)}
+.inhalt .board.leo-zeilen{display:grid;grid-template-columns:minmax(0,1.75fr) repeat(var(--stufen),minmax(0,1fr));gap:min(.65vw,1.15vh);
+  width:100%;max-width:none;padding:min(.7vw,1.25vh);background:color-mix(in srgb,var(--ink) 72%,transparent);border:.16vw solid var(--line);border-radius:var(--r-panel)}
+.inhalt .leo-zeilen .cat{display:flex;align-items:center;min-height:min(4.6vw,8.2vh);padding:0 1.2vw;border:0;border-radius:var(--r-ctl);
+  background:var(--paper);color:var(--ink);font:800 min(1.75vw,3.1vh)/1.15 var(--body);text-align:left;overflow:hidden}
+.inhalt .leo-zeilen .tile{padding:0 .3vw;border-radius:var(--r-ctl);background:var(--raise);color:var(--fg);font:800 min(1.95vw,3.5vh)/1 var(--display);
+  box-shadow:inset 0 .14vw color-mix(in srgb,var(--fg) 18%,transparent),0 .3vh var(--ink)}
+.inhalt .leo-zeilen .tile:hover:not(:disabled){box-shadow:inset 0 0 0 .18vw var(--gold),0 .3vh var(--ink)}
+.inhalt .leo-zeilen .tile.weg{opacity:1;background:color-mix(in srgb,var(--ink) 62%,var(--panel));color:var(--muted);box-shadow:none;
+  font:700 min(1.15vw,2.1vh)/1.1 var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Seitenbühne: Figur und Ansage links neben der Tafel */
+.show .stage.stern.seite{flex-direction:row;align-items:center;gap:3vw;padding-top:7vh}
+.seite .rundenkopf{height:auto;width:25vw;display:flex;flex-direction:column;align-items:center;gap:1.5vh}
+.seite .tafel{width:58vw}
+.seite-text{margin:0;max-width:100%;text-align:center;color:var(--gold);font:900 min(2.6vw,4.6vh)/1.15 var(--display);letter-spacing:-.04em;
+  text-shadow:0 .2vw var(--ink);text-wrap:balance;overflow-wrap:anywhere}
+.inhalt .leo-stand,.inhalt .act-ruf{font:800 min(1.9vw,3.4vh)/1.25 var(--body);color:var(--beere)}
+/* Erklären, Pantomime, Zeichnen: die Person über der Tafel */
+.rundenkopf .kopf-figur{height:100%;display:grid;place-items:end center}
+.rundenkopf .kopf-av{width:auto;height:calc(var(--platz) * .92);aspect-ratio:1;border:.3vw solid var(--ink);
+  box-shadow:0 0 0 .4vw var(--paper),0 .6vw 0 .3vw var(--ink)}
+.stern.act-zeichnen .tafel{background:none;box-shadow:none;border:0;padding:0;width:92vw;min-height:0;color:var(--fg)}
+.act-zeichnen .rundenkopf{display:none}
+.act-zeichnen .inhalt{grid-template-columns:minmax(0,1fr) min(42vw,72vh) minmax(0,1fr)}
+.act-zeichnen .dh-who,.act-zeichnen .dh-score{grid-row:1/3;align-self:center;display:flex;flex-direction:column;align-items:center;gap:1.4vh;text-align:center;text-shadow:0 .15vw var(--ink)}
+.act-zeichnen .dh-who .avatar{width:min(9vw,16vh);height:auto;aspect-ratio:1;border:.25vw solid var(--ink);box-shadow:0 0 0 .35vw var(--paper)}
+.act-zeichnen .dh-who p{font:900 min(2.5vw,4.4vh)/1.1 var(--display);letter-spacing:-.04em;color:var(--fg)}
+.act-zeichnen .dh-who b{color:inherit}
+.act-zeichnen .dh-ruf{color:var(--gold);font:800 min(1.75vw,3.1vh)/1.2 var(--body)}
+.act-zeichnen .dh-score .fanus-figur{--fanus:min(12vw,21vh)}
+.act-zeichnen .dh-erraten{color:var(--muted);font:800 min(1.7vw,3vh)/1.2 var(--body)}
+.act-zeichnen .dh-score .lvl{background:none;padding:0;color:var(--fg);font:700 min(1.3vw,2.3vh)/1.2 var(--body)}
+.act-zeichnen .board-canvas{box-shadow:0 0 0 .3vw var(--gold),0 0 0 .55vw var(--ink),0 .9vw 0 .4vw var(--ink)}
 </style>
 </head>
 <body>
@@ -722,7 +779,8 @@ function sternenbuehne(st, aktionen){
   tafel.append(inhalt);
   const links = el("div","spielname"), titel = el("div");
   const namen = {sch:"Schätz-Duell",leo:"Leopardy",act:"Teamduell",slf:"Stadt-Land-Fluss",bluff:"Bluff-Runde",who:"Wer bin ich?",spy:"Der Spion",mafia:"Mafia",stn:"Stirnraten",wb:"Wortbombe"};
-  const name = namen[key];
+  const neu = ["sch","leo","act"].includes(key) && !!V.game;   // Visuell 11–13: Zeichen statt Medaille
+  const name = key === "act" && V.game && MODE_N[V.mode] || namen[key];
   titel.append(el("strong",null,setup && key !== "mafia" ? "Spieleabend" : name));
   const info = inhalt.querySelector(":scope > .eyebrow, .gd-who");
   if (info){
@@ -738,13 +796,23 @@ function sternenbuehne(st, aktionen){
     links.append(handySymbol("sch"), titel);
     info.className = "sch-thema";
     st.append(info);
+  } else if (neu){
+    const zeichen = el("span","zeichen");
+    zeichen.append(handySymbol(key));
+    links.classList.add("neu");
+    links.style.setProperty("--spiel","var(--" + key + ")");
+    links.append(zeichen, titel);
   } else links.append(gameMedal(key), titel);
   const uhr = inhalt.querySelector(":scope > .clock, .dh-clock .clock");
   const balken = uhr?.nextElementSibling?.matches(".bar") ? uhr.nextElementSibling : null;
   const pose = V.phase === "end" ? "sieg" : fanusReaktion(V, setup ? key : null, key === "mafia" ? mafiaFreigabe() : 9);
   const kopf = el("div","rundenkopf");
-  kopf.append(fanusFigur(pose, balken ? uhr : null));
+  const figur = inhalt.querySelector(":scope > .kopf-figur"), seite = inhalt.querySelector(":scope > .seite-text");
+  kopf.append(figur || fanusFigur(pose, balken ? uhr : null));
+  if (seite){ st.classList.add("seite"); kopf.append(seite); }
   st.append(links, kopf, tafel);
+  const unter = inhalt.querySelector(":scope > .unter-tafel");
+  if (unter) st.append(unter);
   if (uhr){
     const zeit = el("div","spielzeit");
     if (balken) zeit.append(balken);
@@ -755,6 +823,8 @@ function sternenbuehne(st, aktionen){
   if (punkte) tafel.append(punkte);
   // Knöpfe mit ihren bestehenden Aktionen verschieben. Interaktive Felder bleiben in der Tafel.
   for (const e of inhalt.querySelectorAll(":scope > button,:scope > .ctrl,:scope > .row,.gd-go")) aktionen.append(e);
+  if (inhalt.querySelector(".leo-zeilen")) st.classList.add("leo-brett");
+  if (inhalt.querySelector(".board-wrap")) st.classList.add("act-zeichnen");
   if (inhalt.querySelector(".board,.board-wrap,.slf-table,.bopts,.stn-grid,.places,.glist,.podium,.dense,.slf-top,.maf-rollen")) st.classList.add("breit");
 }
 
@@ -792,15 +862,18 @@ function fitStage(){
   const rand = Math.max(12, innerWidth * .013);
   const frei = st.clientHeight - rand * 2;
   const min = Math.max(links.offsetTop + links.offsetHeight, innerHeight * .18);
-  if (tafel.offsetHeight + min > frei) st.classList.add("kompakt");
+  // Was unter der Tafel steht (Fortschritt, Stufe), zählt zur Tafel. Die Seitenbühne stellt die Figur daneben.
+  const unter = st.querySelector(":scope > .unter-tafel"), seite = st.classList.contains("seite");
+  const th = () => tafel.offsetHeight + (unter ? unter.offsetHeight + innerHeight * .02 : 0);
+  if (th() + min > frei) st.classList.add("kompakt");
   // Nur bei sehr vollen Tafeln nach den Abständen den Inhalt einpassen.
-  for (let i=0, z=1; i<5 && tafel.offsetHeight + min > frei; i++){
+  for (let i=0, z=1; i<5 && th() + min > frei; i++){
     const h = inhalt.getBoundingClientRect().height;
-    const platz = frei - min - (tafel.offsetHeight - h);
+    const platz = frei - min - (th() - h);
     z = Math.max(.25, Math.floor(z * platz / Math.max(1,h) * 1000)/1000);
     inhalt.style.zoom = z;
   }
-  const hoehe = Math.min(frei - tafel.offsetHeight, innerWidth * .213,
+  const hoehe = seite ? Math.min(innerHeight * .36, innerWidth * .19) : Math.min(frei - th(), innerWidth * .213,
     innerHeight * (st.classList.contains("sch-aufloesung") ? .12 : .38));
   kopf.style.setProperty("--platz", Math.max(0,hoehe) + "px");
 }
@@ -862,7 +935,7 @@ function spielstatus(p){
     if (phase !== "hints") return p.guesses.length ? "Nicht erraten" : "Kein Tipp";
     return !p.online ? "Offline" : p.locked ? "Daneben" : "Überlegt …";
   }
-  if (game === "sch" && phase === "guess") return p.submitted ? "✓ Abgegeben" : "Schätzt …";
+  if (game === "sch" && phase === "guess") return p.submitted ? "✓ Getippt" : "Überlegt";
   if (game === "slf" && phase === "write") return p.ok + "/" + V.cats.length + (p.online ? "" : " · offline");
   if (game === "stn" && phase === "write") return p.wrote ? "✓ Person bereit" : "Person fehlt";
   if (game === "bluff" && phase === "write") return p.wrote ? "✓ Fertig" : "Schreibt …";
@@ -908,6 +981,7 @@ function renderScores(s){
   V.teams.forEach((t, i) => {
     if (!t.members.length) return;
     const d = el("div", "sc" + (["leo","act","wb"].includes(V.game) && V.turn === i ? " turn" : "")); d.style.setProperty("--c", TC(i));
+    if (["leo","act"].includes(V.game)){ const leute = el("span","team-avs"); leute.append(...t.members.slice(0,3).flatMap(m => avs(m,"sc-av"))); d.append(leute); }
     d.append(el("span", "n", t.name));
     if (V.probe){ s.append(d); return; }
     d.append(punkteFeld(i, V.teamScores[i]));
@@ -1426,6 +1500,7 @@ function renderSch(st){
   const ey = el("p", "eyebrow");
   ey.append(Q.cat + " · ", el("b", null, "Frage " + (V.round + 1) + " von " + V.total));
   st.append(ey);
+  if (V.phase === "guess") st.append(el("p", "tafel-titel", Q.year ? "Gesucht ist ein Jahr" : "Einheit: " + Q.unit));
   st.appendChild(el("p", "hq", Q.text));
   if (V.phase === "guess"){
     if (V.endAt) st.append(countdown(V.endAt), timebar(V.endAt, V.time));
@@ -1434,8 +1509,11 @@ function renderSch(st){
       V.guesses.forEach(p => { const c = withAv(el("span", "chip " + (p.submitted ? "done" : ""), p.name + (p.submitted ? " ✓" : " …")), p); c.style.setProperty("--c", schColor(p)); chips.appendChild(c); });
       st.appendChild(chips);
     }
-    const n = V.guesses.filter(p => !p.submitted).length;
-    const b = el("button", "btn", n ? "Jetzt auflösen (" + n + (n===1 ? " fehlt)" : " fehlen)") : "Auflösen"); b.onclick = () => host("reveal");
+    const n = V.guesses.filter(p => !p.submitted).length, alle = V.guesses.length;
+    st.append(fortschritt(alle - n, alle, "Tipps"));
+    // Solange Tipps fehlen, bleibt vorzeitiges Auflösen nachrangig (Regelblatt).
+    const b = el("button", n ? "btn neben" : "big", n ? "Jetzt auflösen" : "Auflösen"); b.onclick = () => host("reveal");
+    if (n) b.title = n === 1 ? "1 Tipp fehlt" : n + " Tipps fehlen";
     st.appendChild(b);
     return;
   }
@@ -1456,57 +1534,77 @@ function renderSch(st){
   const nb = el("button", "big aufl-punkte", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächste Frage"); nb.onclick = () => host("next"); st.appendChild(nb);
 }
 
+// Gemeinsamer Fortschritt unter der Tafel: Striche plus Zahl, z. B. „3 von 6 Tipps“.
+function fortschritt(k, n, art){
+  const d = el("div", "unter-tafel stand-pille"), striche = el("span", "striche");
+  striche.setAttribute("aria-hidden", "true");
+  striche.style.setProperty("--n", Math.max(1, n));
+  for (let i = 0; i < n; i++) striche.append(el("span", i < k ? "fertig" : ""));
+  d.append(striche, el("b", null, k + " von " + n + " " + art));
+  return d;
+}
+
 /* ---------- Leopardy ---------- */
 function renderLeo(st){
   const c = V.cur, tn = i => V.teams[i].name;
   if (V.phase === "board"){
-    const t = el("p", "eyebrow"); t.append("Am Zug: "); const b = el("b", null, tn(V.turn)); b.style.color = TC(V.turn); t.appendChild(b); t.append(" wählt am Handy ein Feld");
+    // Seitenbühne: Themen als Zeilen, in derselben Reihenfolge wie am Handy.
+    st.append(el("p", "eyebrow", "Feldwahl"));
+    const t = el("p", "leo-auftrag"); t.append(el("b", null, tn(V.turn)), " wählt ein Feld am Handy.");
     st.appendChild(t);
-    const bd = el("div", "board"); bd.style.gridTemplateColumns = `repeat(${V.board.cats.length}, minmax(0,1fr))`;
-    V.board.cats.forEach(n => bd.appendChild(el("div", "cat", n)));
-    V.board.rows.forEach(row => V.board.cats.forEach((n, ci) => {
-      const k = ci + "-" + row.lv, u = V.board.used[k];
-      const tile = el("button", "tile", row.value);
-      if (u !== undefined){ tile.disabled = true; if (u >= 0){ tile.classList.add("won"); tile.style.setProperty("--c", TC(u)); tile.textContent = tn(u); } }
-      else tile.onclick = () => host("pick", { ci, lv:row.lv });
-      bd.appendChild(tile);
-    }));
+    const bd = el("div", "board leo-zeilen"); bd.style.setProperty("--stufen", V.board.rows.length);
+    V.board.cats.forEach((n, ci) => {
+      bd.appendChild(el("div", "cat", n));
+      V.board.rows.forEach(row => {
+        const u = V.board.used[ci + "-" + row.lv], tile = el("button", "tile", row.value);
+        tile.setAttribute("aria-label", n + " für " + row.value);
+        if (u !== undefined){ tile.disabled = true; tile.classList.add("weg"); tile.textContent = u >= 0 ? tn(u) : "–"; }
+        else tile.onclick = () => host("pick", { ci, lv:row.lv });
+        bd.appendChild(tile);
+      });
+    });
     st.appendChild(bd);
+    const alle = V.board.cats.length * V.board.rows.length, frei = alle - Object.keys(V.board.used).length;
+    const ct = el("div", "ctrl"); ct.append(el("span", "leo-frei", "Noch " + frei + " von " + alle + " Feldern frei"));
+    st.appendChild(ct);
     return;
   }
-  const ey = el("p", "eyebrow"); ey.append(c.cat + " · "); ey.appendChild(el("b", null, c.value)); st.appendChild(ey);
-  st.appendChild(el("p", "hq", c.q));
+  const info = V.probe ? c.cat : c.cat + " · " + c.value + " Punkte";
+  st.append(el("p", "eyebrow", info), el("p", "tafel-titel", info), el("p", "hq", c.q));
+  const andere = c.ans.filter(x => x.team !== c.turn0);
   if (V.phase === "all"){
-    const own = c.ans.find(x => x.team === c.turn0), v = el("p", "verdict"), b = el("span", null, tn(c.turn0)); b.style.color = TC(c.turn0);
-    if (c.waiting) v.append("Zeit um, die KI prüft noch …");
-    else if (c.stage === "own") v.append(b, own && own.done ? " hat geantwortet, die KI prüft …" : " antwortet");
-    else v.append(b, own && own.done ? " lag falsch: „" + own.text + "“. Jetzt klauen!" : " war zu langsam. Jetzt klauen!");
-    st.appendChild(v);
+    const own = c.ans.find(x => x.team === c.turn0);
+    const seite = c.waiting ? "Zeit um!" : c.stage === "own" ? tn(c.turn0) + " antwortet."
+      : andere.length === 1 ? tn(andere[0].team) + " darf klauen!" : "Jetzt klauen!";
+    st.append(el("p", "seite-text", seite));
+    if (c.waiting) st.append(el("p", "leo-stand", "Die KI prüft noch …"));
+    else if (c.stage === "own" && own?.done) st.append(el("p", "leo-stand", "Geantwortet, die KI prüft …"));
+    else if (c.stage === "steal") st.append(el("p", "leo-stand", own?.done ? tn(c.turn0) + " tippte „" + own.text + "“." : tn(c.turn0) + " war zu langsam."));
     if (V.endAt) st.append(countdown(V.endAt), timebar(V.endAt, c.secs));
-    if (c.stage === "steal"){
+    if (c.stage === "steal" && andere.length > 1){
       const ch = el("div", "chips");
-      c.ans.filter(x => x.team !== c.turn0).forEach(x => { const s = el("span", "chip" + (x.done ? " done" : ""), V.teams[x.team].name + (x.done ? " ✓ nach " + String(x.sec).replace(".", ",") + " s" : " überlegt …")); s.style.setProperty("--c", TC(x.team)); ch.appendChild(s); });
+      andere.forEach(x => { const s = el("span", "chip" + (x.done ? " done" : ""), tn(x.team) + (x.done ? " ✓ nach " + String(x.sec).replace(".", ",") + " s" : " überlegt …")); s.style.setProperty("--c", TC(x.team)); ch.appendChild(s); });
       st.appendChild(ch);
     }
-    st.appendChild(el("p", "muted", c.stage === "own" ? "Liegt " + tn(c.turn0) + " falsch, dürfen alle anderen Teams klauen. Falsch kostet nichts." : V.probe ? "Wer antwortet zuerst richtig?" : "Das erste richtige Team bekommt die " + c.value + " Punkte."));
     const ct = el("div", "ctrl");
-    if (c.canSwap){ const s = el("button", "btn", "Andere Frage"); s.onclick = () => host("swap"); ct.appendChild(s); }
-    const r = el("button", "btn", "Jetzt auflösen"); r.onclick = () => host("reveal"); ct.appendChild(r);
+    if (c.canSwap){ const s = el("button", "btn link", "Andere Frage"); s.onclick = () => host("swap"); ct.appendChild(s); }
+    const r = el("button", "btn neben", "Jetzt auflösen"); r.onclick = () => host("reveal"); ct.appendChild(r);
     st.appendChild(ct);
     return;
   }
   if (V.phase === "result"){
+    st.append(el("p", "seite-text aufl-punkte", c.ok ? tn(c.winner) + (c.winner === c.turn0 ? " wusste es!" : " hat geklaut!") : "Keiner wusste es."));
     const a = el("p", "ans aufl-wert", c.answer); if (c.note) a.appendChild(el("small", null, c.note)); st.appendChild(a);
-    const list = el("div", "slf-cells"); list.style.justifyContent = "center";
+    const list = el("div", "slf-cells aufl-punkte"); list.style.justifyContent = "center";
     c.ans.filter(x => x.done || x.team === c.turn0).sort((x, y) => (y.team === c.turn0) - (x.team === c.turn0) || x.sec - y.sec).forEach(x => {
-      if (!x.done){ list.appendChild(el("span", "slf-ans empty", V.teams[x.team].name + ": keine Antwort")); return; }
+      if (!x.done){ list.appendChild(el("span", "slf-ans empty", tn(x.team) + ": keine Antwort")); return; }
       const b = el("button", "slf-ans " + (x.ok ? "ok" : "bad")); b.style.setProperty("--c", TC(x.team));
       b.title = x.ok ? "Klicken, um als falsch zu werten" : "Klicken, um als richtig zu werten";
-      b.append(el("b", null, V.teams[x.team].name + ": "), "„" + x.text + "“ ", el("span", "pts", x.pts ? " +" + x.pts : x.ok ? " ✓" : " ✗"), el("small", null, String(x.sec).replace(".", ",") + " s" + (x.byHost ? " · vom Host geändert" : "")));
+      b.append(el("b", null, tn(x.team) + ": "), "„" + x.text + "“ ", el("span", "pts", x.pts ? " +" + x.pts : x.ok ? " ✓" : " ✗"), el("small", null, String(x.sec).replace(".", ",") + " s" + (x.byHost ? " · vom Host geändert" : "")));
       b.onclick = () => host("leoToggle", { team:x.team }); list.appendChild(b);
     });
     st.appendChild(list);
-    st.appendChild(el("p", "muted", (c.ok ? tn(c.winner) + (c.winner === c.turn0 ? " wusste es." : " hat die Frage geklaut.") : "Keiner wusste es.") + " Als Nächstes wählt " + tn(c.next) + ". Antwort anklicken, um ein Urteil umzudrehen."));
+    st.appendChild(el("p", "muted", "Als Nächstes wählt " + tn(c.next) + ". Antwort anklicken dreht das Urteil um."));
     const ct = el("div", "ctrl");
     const nx = el("button", "big", "Weiter "); nx.appendChild(countdown(V.endAt)); nx.onclick = () => host("next"); ct.appendChild(nx);
     st.appendChild(ct);
@@ -1517,38 +1615,50 @@ function renderLeo(st){
 function renderAct(st){
   const tn = V.teams[V.turn].name, mc = MODE_C[V.mode], mname = MODE_N[V.mode];
   st.style.setProperty("--mc", mc);
-  const ey = el("p", "eyebrow"); const b = el("b", null, tn); b.style.color = TC(V.turn); ey.append(b, V.probe ? " ist dran" : " ist dran, Ziel " + V.goal + " Punkte"); st.appendChild(ey);
+  st.appendChild(el("p", "eyebrow", tn + (V.probe ? " ist dran" : " · Ziel " + V.goal + " Punkte")));
   const drawing = V.mode === "draw" && V.phase === "run";
-  if (!drawing) st.appendChild(el("p", "mode", mname));
-  if (V.all && !drawing) st.appendChild(el("p", "verdict", "Alle Teams dürfen raten!"));
+  // Mitte frei: über der Tafel steht die Person, die dran ist.
+  const figur = () => { const f = el("div", "kopf-figur"); f.append(...avs({ id:V.explainer }, "kopf-av")); return f; };
+  if (!drawing) st.appendChild(el("p", "tafel-titel", mname));
+  if (V.all && !drawing && V.phase !== "run") st.appendChild(el("p", "verdict", "Alle Teams dürfen raten!"));
   if (V.finalRound && V.phase !== "run") st.appendChild(el("p", "verdict", "Letzte Runde! Das Ziel ist erreicht, die übrigen Teams dürfen noch nachziehen."));
   if (V.phase === "who"){
-    st.appendChild(el("p", "hq", "Wer aus " + tn + " macht es? Tippt am Handy auf „Ich mach's!“"));
-    if (V.suggestName) st.appendChild(el("p", "muted", "Vorschlag: " + V.suggestName));
-    return;
+    st.appendChild(el("p", "hq", "Wer aus " + tn + " macht es?"));
+    st.appendChild(el("p", "muted", "Tippt am Handy auf „Ich mach's!“" + (V.suggestName ? " · Vorschlag: " + V.suggestName : "")));
   }
-  const who = el("p", "hq"); const nb = el("b", null, V.explainerName); nb.style.color = TC(V.turn);
-  if (V.phase === "choose"){ who.append(nb, " wählt, wie schwer es losgeht …"); st.appendChild(who); }
-  if (V.phase === "ready"){ who.append(nb, " schaut sich den Begriff an …"); st.appendChild(who); st.appendChild(el("p", "muted", "Nicht aufs Handy von " + V.explainerName + " schauen!")); }
+  const nb = el("b", null, V.explainerName);
+  if (V.phase === "choose" || V.phase === "ready"){
+    st.append(figur());
+    const who = el("p", "hq"); who.append(nb, V.phase === "choose" ? " wählt, wie schwer es losgeht." : " schaut sich den Begriff an.");
+    st.appendChild(who);
+    if (V.phase === "ready") st.appendChild(el("p", "muted", "Nicht aufs Handy von " + V.explainerName + " schauen!"));
+  }
   if (V.phase === "who" || V.phase === "choose" || V.phase === "ready"){
     const sk = el("button", "btn", "Andere Person wählen"); sk.onclick = () => host("skipExp"); st.appendChild(sk);
   }
   if (V.phase === "run"){
-    const verb = { say:" erklärt", mime:" spielt vor", draw:" zeichnet" }[V.mode];
+    const verb = { say:" erklärt.", mime:" spielt vor.", draw:" zeichnet." }[V.mode];
+    const laut = V.all ? "Alle, ratet " : tn + ", ratet ";
+    const ruf = laut + (V.input === "tippen" ? "am Handy!" : "laut!");
+    const stufe = "Stufe " + V.level + " · " + V.pts + (V.pts === 1 ? " Punkt" : " Punkte") + " pro Begriff";
+    const erraten = V.guessed + (V.guessed === 1 ? " Begriff" : " Begriffe") + " erraten";
     if (drawing){
       const head = el("div", "drawhead");
-      const l = el("div", "dh-who"); l.append(el("span", "dh-mode", mname)); const p = el("p", null); p.append(nb, verb); l.appendChild(p);
+      const l = el("div", "dh-who"), p = el("p", null);
+      p.append(nb, verb);
+      l.append(...avs({ id:V.explainer }, "dh-av"), p, el("span", "dh-ruf", ruf));
       const c = el("div", "dh-clock"); c.append(countdown(V.endAt), timebar(V.endAt, V.time));
-      const r = el("div", "dh-score"); r.append(el("span", "lvl", "Stufe " + V.level), el("span", "lvlpts", V.pts + (V.pts === 1 ? " Punkt" : " Punkte") + " pro Begriff"), el("span", "muted", V.guessed + " erraten"));
+      const r = el("div", "dh-score"); r.append(fanusFigur(fanusReaktion(V) || "lupe"), el("span", "dh-erraten", erraten), el("span", "lvl", stufe));
       head.append(l, c, r); st.appendChild(head);
       if (board.n !== V.drawN) board.reset(V.drawN);
       const wrap = el("div", "board-wrap"); wrap.id = "board-wrap"; wrap.dataset.keep = "1"; st.appendChild(wrap);   // Zeichenfläche hängt render() ein
-      st.appendChild(el("p", "muted", V.all ? "Alle Teams raten laut!" : tn + " rät " + (V.input === "tippen" ? "am Handy" : "laut") + "!"));
     } else {
-      who.append(nb, verb); st.appendChild(who);
+      st.append(figur());
+      const who = el("p", "hq"); who.append(nb, verb); st.appendChild(who);
+      st.appendChild(el("p", "act-ruf", ruf));
       st.append(countdown(V.endAt), timebar(V.endAt, V.time));
-      st.appendChild(el("p", "verdict", (V.all ? "Alle raten laut!" : tn + " rät laut!")));
-      const lv = el("p", "levelline"); lv.append(el("span", "lvl", "Stufe " + V.level), el("span", "lvlpts", V.pts + (V.pts === 1 ? " Punkt" : " Punkte") + " pro Begriff"), el("span", "muted", V.guessed + " erraten")); st.appendChild(lv);
+      const pille = el("div", "unter-tafel stand-pille"); pille.append(el("b", null, stufe + " · " + V.guessed + " erraten"));
+      st.appendChild(pille);
     }
     if (V.input === "tippen"){
       const fd = el("div", "chips");
@@ -1563,9 +1673,8 @@ function renderAct(st){
   if (V.phase === "result"){
     const got = V.words.filter(x => x.team != null);
     const sum = {}; got.forEach(x => sum[x.team] = (sum[x.team] || 0) + x.pts);
-    const v = el("p", "verdict", got.length ? Object.entries(sum).map(([t, p]) => "+" + p + " für " + V.teams[t].name).join(", ") : "Kein Begriff erraten");
-    if (Object.keys(sum).length === 1) v.style.color = TC(+Object.keys(sum)[0]); st.appendChild(v);
-    const ch = el("div", "chips");
+    st.appendChild(el("p", "hq aufl-wert", got.length ? Object.entries(sum).map(([t, p]) => "+" + p + " für " + V.teams[t].name).join(", ") : "Kein Begriff erraten"));
+    const ch = el("div", "chips aufl-punkte");
     V.words.forEach(x => { const c = el("span", "chip" + (x.team != null ? " done" : " off"), x.w + (x.team != null ? " +" + x.pts : x.open ? " (Zeit um)" : " (übersprungen)"));
       c.style.setProperty("--c", x.team != null ? TC(x.team) : "var(--muted)"); ch.appendChild(c); });
     st.appendChild(ch);

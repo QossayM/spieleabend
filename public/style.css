@@ -14,7 +14,7 @@
   --sch:#65e6fa; --leo:#8db7ff; --act:#ff9ddd; --slf:#74d1ff; --blf:#d398ff;
   --who:#fbd0ef; --spy:#90becd; --stn:#ffbda2; --wb:#ff78d2; --maf:#a9a4ff;
   --dur-tap:100ms; --dur-move:300ms; --dur-big:800ms;
-  --ease-soft:cubic-bezier(.22,1,.36,1);--weg:8px;--start:.92;
+  --ease-soft:cubic-bezier(.22,1,.36,1);--weg:8px;--start:.92;--r-rund:999px;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -320,6 +320,77 @@ body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}
   .warte-offen{padding:12px}
   .warte-zeile{padding-block:10px}
 }
+
+/* Visuell 12 · Leopardy am Handy: Themen untereinander, Wahl erst mit der Taste unten */
+.leo-themen{display:grid;gap:10px;padding:14px var(--abstand) 4px}
+.handy button.leo-thema{justify-content:space-between;min-height:54px;padding:0 16px;background:var(--raise);color:var(--fg);
+  font:800 17px/1.2 var(--body);text-align:left;box-shadow:inset 0 2px var(--rand),0 var(--hub) var(--ink)}
+.leo-thema span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.leo-thema small{display:flex;align-items:center;gap:8px;flex:none;font:800 15px var(--body)}
+.leo-thema small::after{content:"";width:7px;height:7px;margin-top:-4px;border:solid currentColor;border-width:0 2px 2px 0;rotate:45deg;transition:rotate var(--dur-move) var(--ease-soft)}
+.handy button.leo-thema[aria-expanded=true]{color:var(--gold);background:var(--panel);box-shadow:inset 0 0 0 2px var(--gold),0 var(--hub) var(--ink)}
+.leo-thema[aria-expanded=true] small::after{rotate:-135deg;margin-top:4px}
+.leo-felder{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding-bottom:4px}
+.handy button.leo-feld{height:clamp(48px,7cqh,58px);background:var(--raise);color:var(--fg);font:800 clamp(17px,5.2cqw,21px) var(--display);
+  box-shadow:inset 0 2px var(--rand),0 var(--hub) var(--ink)}
+.handy button.leo-feld:disabled{opacity:1;background:var(--nacht);color:var(--muted);box-shadow:inset 0 0 0 1px var(--rand)}
+.handy button.leo-feld[aria-pressed=true]{color:var(--gold);background:var(--panel);box-shadow:inset 0 0 0 3px var(--gold),0 var(--hub) var(--ink)}
+.handy .leo-notiz{margin:12px var(--abstand);text-align:center;color:var(--muted);font:600 15px/1.4 var(--body)}
+.warte-inhalt .leo-notiz,.handy-eingabe-feld .leo-notiz{margin-inline:0}
+.handy .leo-notiz.richtig{color:var(--ok)}
+.handy .leo-notiz.falsch{color:var(--bad)}
+.handy .leo-hinweis{margin:12px var(--abstand) 0;color:var(--gold);font:800 17px/1.3 var(--body)}
+.handy-eingabe-feld{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:16px var(--abstand)}
+.handy-eingabe{width:100%;min-height:58px;padding:0 16px;border-radius:var(--r-ctl);border:2px solid var(--gold);background:var(--nacht);color:var(--fg);font:800 20px var(--body)}
+.handy-eingabe::placeholder{color:var(--muted);font-weight:600}
+.handy-eingabe:focus-visible{outline:3px solid var(--licht);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.leo-thema small::after{transition:none}}
+
+/* Visuell 13 · Erklären, Pantomime, Zeichnen: große Karte in der Mitte, Halten deckt auf */
+.act-seite .handy-mitte{background:radial-gradient(ellipse 75% 55% at 50% 55%,var(--himmel),transparent)}
+.handy .act-balken{flex:none;width:auto;height:8px;margin:4px var(--abstand) 6px;background:var(--line);--c:var(--licht)}
+.handy-fuss.stapel{display:grid;gap:10px}
+.taste-reihe{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
+.handy button:is(.nebentaste,.haltetaste){width:100%;min-height:50px;padding:0 12px;background:var(--raise);color:var(--fg);
+  font:800 17px/1.2 var(--body);box-shadow:inset 0 2px var(--rand),0 var(--hub) var(--ink)}
+.handy button.haltetaste{min-height:54px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line),0 var(--hub) var(--ink)}
+.handy button.haltetaste[aria-expanded=true]{background:var(--line);transform:translateY(var(--hub));box-shadow:inset 0 0 0 1px var(--muted)}
+.handy [data-halten]{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.handy .haupttaste.richtig{background:var(--ok);box-shadow:inset 0 3px color-mix(in srgb,var(--paper) 50%,transparent),0 5px color-mix(in srgb,var(--ok) 45%,var(--ink)),0 8px var(--ink)}
+.handy .haupttaste.team{background:var(--c);font-size:18px;padding:0 8px}
+.haupttaste.team .handy-symbol{display:none}
+.act-seite .kartenplatz{padding-block:12px}
+.act-seite .geheimkarte{width:min(62cqw,clamp(150px,34cqh - 100px,240px))}
+.act-seite .kartentext strong,.warteseite .kartentext strong{font-size:12cqw}
+.act-seite .kartentext strong.lang,.warteseite .kartentext strong.lang{font-size:9.5cqw}
+.warteseite .kartenplatz .geheimkarte{width:min(46cqw,clamp(140px,26cqh - 30px,200px))}
+.act-ready .handy-mitte > .kartenhilfe,.act-run .handy-mitte > .kartenhilfe{margin-top:auto;padding:8px var(--abstand) 12px}
+.act-stufen{display:grid;gap:12px;padding:18px var(--abstand) 4px}
+.handy button.act-stufe{display:grid;grid-template-columns:auto minmax(0,1fr);justify-items:start;column-gap:14px;row-gap:2px;min-height:74px;padding:12px 16px;
+  background:var(--raise);color:var(--fg);text-align:left;box-shadow:inset 0 2px var(--rand),0 var(--hub) var(--ink)}
+.act-stufe b{grid-row:1/3;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--gold);color:var(--ink);font:800 20px var(--display)}
+.act-stufe span{font:800 19px var(--body)}
+.act-stufe small{color:var(--muted);font:600 14px var(--body)}
+.act-figur{display:grid;place-items:center;padding:14px 0 4px}
+.act-figur .avatar{width:min(34cqw,16cqh);min-width:86px;height:auto;aspect-ratio:1;box-shadow:0 0 0 4px var(--licht),0 0 0 9px var(--rand),0 9px 18px var(--nacht)}
+.act-box b{font:800 18px/1.3 var(--body)}
+.handy .act-box p{margin-top:6px;color:var(--muted);font:600 15px/1.4 var(--body)}
+.act-seite .mates{margin:4px var(--abstand) 12px}
+/* Zeichnen: Halten zeigt den Begriff kurz über der Fläche */
+.act-run .handy-mitte > .haltetaste{width:auto;margin:6px var(--abstand) 0}
+.pad-buehne{position:relative;margin:12px var(--abstand) 0}
+.pad-buehne .padwrap{margin:0}
+.pad-begriff{position:absolute;inset:0;display:grid;place-items:center;padding:16px;border-radius:var(--r-panel);text-align:center;color:var(--ink);
+  background:color-mix(in srgb,var(--paper) 96%,transparent);box-shadow:inset 0 0 0 2px var(--kante)}
+.pad-begriff .kartentext{overflow:visible}
+.handy .tools{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;margin:12px var(--abstand) 0}
+.handy .tools button{grid-column:span 4;height:46px;background:var(--raise);color:var(--fg);font:800 15px var(--body);box-shadow:inset 0 2px var(--rand),0 var(--hub) var(--ink)}
+.handy .tools button.sw{grid-column:span 2;width:auto}
+.handy .tools .sw:not(.eraser)::before{content:"";width:22px;height:22px;border-radius:50%;background:var(--sw);box-shadow:0 0 0 2px var(--ink)}
+.handy .tools button.eraser{grid-column:span 4;color:var(--fg);font-size:15px}
+.handy .tools button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--gold),0 var(--hub) var(--ink)}
+@container (height < 745px){.act-stufen{gap:9px}.handy button.act-stufe{min-height:62px}.handy-fuss.stapel{gap:8px}.handy button:is(.nebentaste,.haltetaste){min-height:46px}}
+@media(prefers-reduced-motion:reduce){.handy button.haltetaste[aria-expanded=true]{transform:none}}
 
 /* Rundenlicht liegt außerhalb der gezoomten Bühne. Kopf und Aktionen ruhen. */
 .rundenlicht{position:fixed;z-index:15;overflow:hidden;pointer-events:none;container-type:size}

@@ -299,13 +299,6 @@ function kartenDaten(){
       vorne:() => m.spy ? ["Deine Karte", "Du bist der Spion", "Finde den Ort heraus, ohne aufzufallen. Zum Raten einen Ort in der Fragerunde wählen."]
         : ["Deine Karte", m.place, m.role ? "Deine Rolle: " + m.role : "Finde den Spion."] };
   }
-  if (V.game === "act" && (V.isExplainer || V.watching) && V.word && (V.phase === "ready" || V.phase === "run")){
-    const bereit = V.phase === "ready";
-    return { id:"act", name:MODE_N[V.mode], info:"Stufe " + V.level, zeit:V.time,
-      aufgabe:V.watching ? "Nur mitfiebern, nicht vorsagen!" : { say:"Erkläre den Begriff.", mime:"Stell den Begriff ohne Worte dar.", draw:"Zeichne den Begriff." }[V.mode],
-      weiter:bereit && V.isExplainer ? "Zum Start" : "Zur Runde", zuerst:V.isExplainer && (bereit || V.wn > 0),
-      vorne:() => ["Dein Begriff", V.word] };
-  }
   if (V.game === "bluff" && ["write", "vote"].includes(V.phase) && V.myLie){
     return { id:"blf", name:"Bluff", info:"Frage " + runde, aufgabe:"Lies deine Lüge noch mal.", weiter:V.phase === "write" ? "Zur Frage · Lüge ändern" : "Zur Abstimmung",
       zuerst:false, vorne:() => ["Deine Lüge", V.myLie] };
@@ -314,6 +307,10 @@ function kartenDaten(){
     return { id:"who", name:"Wer bin ich?", info:"Rätsel " + runde, aufgabe:"Schau dir deinen letzten Tipp an.",
       weiter:"Zu den Hinweisen", vorne:() => ["Dein Tipp", m.last.text] };
   }
+}
+// Erklären, Pantomime, Zeichnen: Die große Karte liegt direkt in der Spielansicht (Visuell 13, „Mitte frei“).
+function actBegriff(){
+  return V.game === "act" && (V.isExplainer || V.watching) && !!V.word && (V.phase === "ready" || V.phase === "run");
 }
 function kartenWechsel(zeigen){
   kartenSeite = zeigen;
@@ -327,14 +324,16 @@ function kartenKnopf(text){
 }
 function verdecken(){
   if (gehalten === null) return;
-  $("kartentext").scrollTop = 0;
+  const text = $("kartentext");
+  if (text) text.scrollTop = 0;
   gehalten = null;
   render();
 }
-function halteTaste(){
-  const b = el("button", "haupttaste"), offen = gehalten !== null;
+function halteTaste(klasse = "haupttaste"){
+  const b = el("button", klasse), offen = gehalten !== null, neben = klasse !== "haupttaste";
   b.type = "button";
-  b.append(handySymbol(offen ? "verdeckt" : "auge"), "Zum Aufdecken halten");
+  b.dataset.halten = "1";
+  b.append(handySymbol(offen === neben ? "auge" : "verdeckt"), neben ? (offen ? "Loslassen zum Verdecken" : "Halten zum Ansehen") : "Zum Aufdecken halten");
   b.setAttribute("aria-expanded", offen);
   b.setAttribute("aria-controls", "kartentext");
   b.setAttribute("aria-describedby", offen ? "kartentext" : "kartenhilfe");
@@ -359,7 +358,9 @@ function halteTaste(){
 // Pointer-Capture hält auch außerhalb der Taste. Beim Wegziehen sofort schließen.
 document.addEventListener("pointermove", e => {
   if (gehalten !== e.pointerId) return;
-  const b = document.querySelector(".kartenseite .haupttaste"), r = b.getBoundingClientRect();
+  const b = document.querySelector("[data-halten]");
+  if (!b) return verdecken();
+  const r = b.getBoundingClientRect();
   const hub = parseFloat(getComputedStyle(b).getPropertyValue("--hub"));
   if (!(e.buttons & 1) || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top - hub || e.clientY > r.bottom) verdecken();
 });
@@ -371,6 +372,7 @@ document.addEventListener("keydown", e => {
   if (gehalten === null) return;
   if (e.key === "Escape") return verdecken();
   const text = $("kartentext");
+  if (!text) return;
   const weg = { ArrowDown:40, ArrowUp:-40, PageDown:text.clientHeight, PageUp:-text.clientHeight }[e.key];
   if (weg){ e.preventDefault(); text.scrollTop += weg; }
 });
@@ -389,21 +391,7 @@ function geheimkarte(c, karte){
     zeit.append(handySymbol("uhr"), V.endAt ? countdown(V.endAt) : mmss(karte.zeit));
     info.append(zeit);
   }
-  const platz = el("div", "kartenplatz"), papier = el("div", "geheimkarte");
-  const hinten = el("div", "ruecken"), vorn = el("div", "vorn"), text = el("div", "kartentext");
-  hinten.append(handySymbol("druck"));
-  hinten.hidden = gehalten !== null;
-  vorn.hidden = !hinten.hidden;
-  text.id = "kartentext";
-  if (gehalten !== null){
-    const [art, wert, ...details] = karte.vorne();
-    if (details.length) text.classList.add("rollenkarte");
-    text.append(el("span", "art", art), el("strong", karte.id === "blf" ? "satz" : wert.length > 11 ? "lang" : "", wert));
-    for (const zeile of details) text.append(el("p", null, zeile));
-  }
-  vorn.append(text);
-  papier.append(hinten, vorn);
-  platz.append(papier);
+  const platz = karteBauen(karte.vorne, karte.id === "blf");
   const weiter = el("button", "kartenwechsel", karte.weiter);
   weiter.onclick = () => kartenWechsel(false);
   const hilfe = el("p", "kartenhilfe");
@@ -414,6 +402,26 @@ function geheimkarte(c, karte){
   hilfe.append(tasten);
   mitte.append(info, handyAufgabe(karte.aufgabe), platz, weiter, hilfe);
   fuss.append(halteTaste());
+}
+
+// Verdeckte Karte: Rücken, beim Halten die Vorderseite (nur dann steht der Text im DOM).
+function karteBauen(vorne, satz){
+  const platz = el("div", "kartenplatz"), papier = el("div", "geheimkarte");
+  const hinten = el("div", "ruecken"), vorn = el("div", "vorn"), text = el("div", "kartentext");
+  hinten.append(handySymbol("druck"));
+  hinten.hidden = gehalten !== null;
+  vorn.hidden = !hinten.hidden;
+  text.id = "kartentext";
+  if (gehalten !== null){
+    const [art, wert, ...details] = vorne();
+    if (details.length) text.classList.add("rollenkarte");
+    text.append(el("span", "art", art), el("strong", satz ? "satz" : wert.length > 11 ? "lang" : "", wert));
+    for (const zeile of details) text.append(el("p", null, zeile));
+  }
+  vorn.append(text);
+  papier.append(hinten, vorn);
+  platz.append(papier);
+  return platz;
 }
 
 // Die Außenansicht hängt nur von gemeinsamen Phasendaten ab. Private
@@ -482,13 +490,14 @@ function render(){
   const dorf = V.you && !tafel && dorfDaten();
   if (aenderung && abschnitt !== aenderung.abschnitt) aenderung = null;
   const karte = V.you && !tafel && kartenDaten();
-  const key = karte ? JSON.stringify([V.code, V.you.id, V.game, V.phase, V.round, V.night, V.hint, V.wn, V.word, V.myLie]) : "";
+  const begriff = V.you && !tafel && !karte && actBegriff();
+  const key = karte || begriff ? JSON.stringify([V.code, V.you.id, V.game, V.phase, V.round, V.night, V.hint, V.wn, V.word, V.myLie]) : "";
   if (key !== kartenKey){
     kartenKey = key;
     kartenSeite = !!karte?.zuerst;
     gehalten = null;
   }
-  if (!kartenSeite) gehalten = null;
+  if (!kartenSeite && !begriff) gehalten = null;
   const schaetzen = V.you && V.game === "sch" && V.phase !== "end";
   if (!schaetzen || V.phase !== "guess") schTipp = null;
   let h0 = null;
@@ -742,7 +751,7 @@ function warteStand(){
     : V.teams.flatMap(t => t.members.map(p => punkte(p.id)));
   const platz = 1 + alle.filter(x => x > wert).length, geteilt = alle.filter(x => x === wert).length > 1;
   const stand = el("div", "warte-stand"), rang = el("div", "warte-rang");
-  if (team) stand.append(el("p", null, "Dein Team · " + V.teams[V.you.team].name));
+  stand.append(el("p", null, team ? "Dein Team · " + V.teams[V.you.team].name : "Dein Stand"));
   const titel = el("span", null, (geteilt ? "geteilter " : "") + platz + ". Platz");
   titel.prepend(handySymbol("pokal"));
   rang.append(titel, el("span", null, wert + (wert === 1 ? " Punkt" : " Punkte")));
@@ -879,6 +888,87 @@ function renderSch(c){
   fuss.append(b);
 }
 
+// Leopardy · Seitenbühne: Themen untereinander wie am TV. Antippen markiert nur, die Taste unten bestätigt.
+let leoWahl = null;
+function leoAuswahl(c){
+  const B = V.board, frei = (ci, lv) => B.used[ci + "-" + lv] === undefined;
+  const key = JSON.stringify([V.code, V.round, V.turn, B.cats, Object.keys(B.used).length]);
+  if (!leoWahl || leoWahl.key !== key){
+    const erstes = B.cats.findIndex((_, ci) => B.rows.some(r => frei(ci, r.lv)));
+    leoWahl = { key, offen:Math.max(0, erstes), ci:null, lv:null };
+  }
+  const w = leoWahl, my = V.you.team;
+  if (w.ci !== null && !frei(w.ci, w.lv)) w.ci = w.lv = null;
+  const { mitte, fuss } = handyRahmen(c, { id:"leo", name:"Leopardy" }, V.you, connOk);
+  c.classList.add("leo-wahl");
+  const info = el("div", "sch-info");
+  info.append(el("span", null, V.teams[my].name + (V.probe ? "" : " · " + (V.teamScores[my] || 0).toLocaleString("de-AT") + " Punkte")));
+  const liste = el("div", "leo-themen");
+  B.cats.forEach((n, ci) => {
+    const anzahl = B.rows.filter(r => frei(ci, r.lv)).length, offen = w.offen === ci;
+    const kopf = el("button", "leo-thema" + (w.ci === ci ? " gewaehlt" : ""));
+    kopf.type = "button";
+    kopf.setAttribute("aria-expanded", offen);
+    kopf.id = "leo-thema-" + ci;
+    kopf.append(el("span", null, n), el("small", null, anzahl + " frei"));
+    kopf.disabled = !anzahl;
+    kopf.onclick = () => { w.offen = offen ? -1 : ci; render(); };
+    liste.append(kopf);
+    if (!offen) return;
+    const felder = el("div", "leo-felder");
+    felder.setAttribute("role", "group");
+    felder.setAttribute("aria-labelledby", kopf.id);
+    for (const r of B.rows){
+      const ok = frei(ci, r.lv), b = el("button", "leo-feld", ok ? r.value : "–");
+      b.type = "button";
+      b.disabled = !ok;
+      b.setAttribute("aria-label", n + " für " + r.value + (ok ? "" : ", schon gespielt"));
+      b.setAttribute("aria-pressed", w.ci === ci && w.lv === r.lv);
+      b.onclick = () => { w.ci = ci; w.lv = r.lv; dranVibe(10); render(); };
+      felder.append(b);
+    }
+    liste.append(felder);
+  });
+  mitte.append(info, handyAufgabe("Wählt euer Feld."), liste, el("p", "leo-notiz", "Die erste bestätigte Wahl zählt fürs Team."));
+  const wahl = w.ci === null ? null : B.rows.find(r => r.lv === w.lv);
+  const b = handyTaste(wahl ? B.cats[w.ci] + " für " + wahl.value + " wählen" : "Erst ein Feld antippen", async () => {
+    if (!await act("pick", { ci:w.ci, lv:w.lv })) render();
+  });
+  b.disabled = !wahl;
+  fuss.append(b);
+}
+// Eingabe fürs Team: Frage oben, ein Feld in der Mitte, Abschicken unten in der Daumenzone.
+function leoAntwort(c, info){
+  const cur = V.cur, my = V.you.team, tn = i => V.teams[i].name;
+  const own = cur.ans.find(x => x.team === cur.turn0);
+  const { mitte, fuss } = handyRahmen(c, { id:"leo", name:"Leopardy" }, V.you, connOk);
+  c.classList.add("leo-antwort");
+  const zeile = el("div", "sch-info");
+  zeile.append(el("span", null, info));
+  if (V.endAt){ const zeit = el("span", "sch-zeit"); zeit.append(handySymbol("uhr"), countdown(V.endAt)); zeile.append(zeit); }
+  const klauen = cur.stage === "steal";
+  const hinweis = klauen ? (own?.done ? tn(cur.turn0) + " lag falsch: „" + own.text + "“" : tn(cur.turn0) + " war zu langsam.") : "Eure Frage!";
+  const eingabe = el("div", "handy-eingabe-feld");
+  const f = el("form"), i = el("input", "handy-eingabe");
+  f.id = "leo-form";
+  i.id = "leoall-" + cur.stage + "-" + cur.q.length + "-" + cur.value; i.autocomplete = "off"; i.autocapitalize = "off"; i.spellcheck = false;
+  i.placeholder = "Antwort fürs Team"; i.setAttribute("aria-label", "Antwort fürs Team"); i.enterKeyHint = "send";
+  const aid = i.id;
+  f.onsubmit = e => { e.preventDefault(); const v = $(aid).value; if (v.trim()) act("answer", { text:v }); };
+  f.append(i);
+  eingabe.append(el("span", "sch-etikett", klauen ? "Klauen! Eure Antwort" : "Eure Antwort"), f,
+    el("p", "leo-notiz", klauen ? (V.probe ? "Das erste richtige Team gewinnt." : "Das erste richtige Team bekommt " + cur.value + " Punkte.") : "Wer zuerst abschickt, antwortet für alle. Falsch kostet nichts."));
+  mitte.append(zeile, handyAufgabe(cur.q), el("p", "leo-hinweis" + (klauen ? " klauen" : ""), hinweis), eingabe);
+  if (klauen){
+    const teams = cur.ans.filter(x => x.team !== cur.turn0 && x.team !== my).map(x => ({ name:tn(x.team), done:x.done }));
+    if (teams.length) eingabe.append(warteOffen(teams, x => x.done, "Teams"));
+  }
+  const b = el("button", "haupttaste", "Antwort senden");
+  b.type = "submit"; b.setAttribute("form", f.id);
+  b.append(handySymbol("pfeil"));
+  fuss.append(b);
+  focusOnce(aid);
+}
 function renderLeo(c){
   const my = V.you.team, cur = V.cur, tn = i => V.teams[i].name;
   if (V.phase === "board"){
@@ -886,57 +976,28 @@ function renderLeo(c){
       warteSeite(c, "Feldwahl", tn(V.turn) + " wählt ein Feld.", "Gut aufpassen!", "Bei einer falschen Antwort dürft ihr klauen.");
       return;
     }
-    c.appendChild(el("p", "q", "Ihr seid dran! Wählt ein Feld."));
-    const bd = el("div", "board"); bd.style.gridTemplateColumns = `repeat(${V.board.cats.length}, minmax(0,1fr))`;
-    V.board.cats.forEach(n => bd.appendChild(el("div", "cat", n)));
-    V.board.rows.forEach(row => V.board.cats.forEach((n, ci) => {
-      const b = el("button", null, row.value); b.disabled = V.board.used[ci + "-" + row.lv] !== undefined;
-      b.setAttribute("aria-label", n + " für " + row.value); b.onclick = () => act("pick", { ci, lv:row.lv }); bd.appendChild(b);
-    }));
-    c.appendChild(bd);
+    leoAuswahl(c);
     return;
   }
   const info = V.probe ? cur.cat : cur.cat + " · " + cur.value + " Punkte";
   if (V.phase === "all"){
     const mine = cur.ans.find(x => x.team === my), own = cur.ans.find(x => x.team === cur.turn0), dran = cur.stage === "own" ? my === cur.turn0 : my !== cur.turn0;
-    const wartet = mine?.done || cur.waiting || !dran;
-    if (wartet){
-      const weiter = cur.waiting || mine?.pend ? "Die KI prüft noch." : cur.stage === "own" ? "Bei einer falschen Antwort dürft ihr klauen." : "Das erste richtige Team gewinnt.";
-      c = warteSeite(c, info, cur.q, mine?.done ? "Abgegeben" : cur.waiting ? "Zeit um!" : cur.stage === "own" ? tn(cur.turn0) + " antwortet" : "Die anderen dürfen klauen", weiter, mine?.done || cur.waiting ? "lupe" : "schall");
-    } else c.append(el("p", "eyebrow", info), el("p", "q", cur.q));
-    if (cur.stage === "steal" && own && own.done) c.appendChild(el("p", "notice", tn(cur.turn0) + " lag falsch: „" + own.text + "“"));
-    else if (cur.stage === "steal") c.appendChild(el("p", "notice", tn(cur.turn0) + " hat nicht rechtzeitig geantwortet."));
-    if (wartet){
-      if (mine?.done && !(cur.stage === "steal" && my === cur.turn0)) c.append(el("p", "result", "Eure Antwort: „" + mine.text + "“"));
-      if (cur.stage === "steal" && !cur.waiting){
-        const teams = cur.ans.filter(x => x.team !== cur.turn0).map(x => ({ name:tn(x.team), done:x.done }));
-        c.append(warteOffen(teams, x => x.done, "Teams"));
-      }
-      return;
-    } else {
-      c.appendChild(el("p", "eyebrow", cur.stage === "own" ? "Eure Frage! Eine Antwort für euer Team." : V.probe ? "Klauen! Wer antwortet zuerst richtig?" : "Klauen! Das erste richtige Team bekommt die " + cur.value + " Punkte."));
-      const f = el("form"); f.style.cssText = "display:flex;flex-direction:column;gap:10px";
-      const i = el("input", "text"); i.id = "leoall-" + cur.stage + "-" + cur.q.length + "-" + cur.value; i.autocomplete = "off"; i.autocapitalize = "off"; i.spellcheck = false; i.placeholder = "Antwort für dein Team";
-      const b = el("button", "big full", "Antwort senden"); f.append(i, b);
-      const aid = i.id;
-      f.onsubmit = e => { e.preventDefault(); const v = $(aid).value; if (v.trim()) act("answer", { text:v }); };
-      c.appendChild(f);
-      c.appendChild(el("p", "secret", "Wer im Team zuerst abschickt, antwortet für alle. Tippfehler sind kein Problem, falsche Antworten kosten nichts."));
-      focusOnce(aid);
+    if (!(mine?.done || cur.waiting || !dran)){ leoAntwort(c, info); return; }
+    const weiter = cur.waiting || mine?.pend ? "Die KI prüft noch." : cur.stage === "own" ? "Bei einer falschen Antwort dürft ihr klauen." : "Das erste richtige Team gewinnt.";
+    c = warteSeite(c, info, cur.q, mine?.done ? "Abgegeben" : cur.waiting ? "Zeit um!" : cur.stage === "own" ? tn(cur.turn0) + " antwortet" : "Die anderen dürfen klauen", weiter, mine?.done || cur.waiting ? "lupe" : "schall");
+    if (cur.stage === "steal") c.appendChild(el("p", "notice", own && own.done ? tn(cur.turn0) + " lag falsch: „" + own.text + "“" : tn(cur.turn0) + " hat nicht rechtzeitig geantwortet."));
+    if (mine?.done && !(cur.stage === "steal" && my === cur.turn0)) c.append(el("p", "result", "Eure Antwort: „" + mine.text + "“"));
+    if (cur.stage === "steal" && !cur.waiting){
+      const teams = cur.ans.filter(x => x.team !== cur.turn0).map(x => ({ name:tn(x.team), done:x.done }));
+      c.append(warteOffen(teams, x => x.done, "Teams"));
     }
-    if (cur.stage === "steal"){
-      const st = el("div", "mates");
-      cur.ans.filter(x => x.team !== cur.turn0).forEach(x => { const ch = el("span", "chip" + (x.done ? " done" : ""), tn(x.team) + (x.done ? " ✓" : " …")); ch.style.setProperty("--c", TC(x.team)); st.appendChild(ch); });
-      c.appendChild(st);
-    }
-    if (V.endAt){ const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, cur.secs)); c.appendChild(l); }
     return;
   }
   if (V.phase === "result"){
     c = warteSeite(c, info, cur.q, "Nächstes Feld", cur.next === my ? "Gleich wählt ihr." : "Als Nächstes wählt " + tn(cur.next) + ".");
     const mine = cur.ans.find(x => x.team === my);
-    c.appendChild(el("p", "result", cur.winner === my ? "Richtig! +" + cur.value + (my === cur.turn0 ? "" : ", geklaut!") : !mine || !mine.done ? (cur.ok ? tn(cur.winner) + " hatte recht" : "Keiner wusste es") : mine.ok ? "Richtig, aber " + tn(cur.winner) + " war schneller" : "Leider falsch („" + mine.text + "“)"));
     c.appendChild(el("p", "ans aufl-wert", cur.answer));
+    c.appendChild(el("p", "result aufl-punkte", cur.winner === my ? "Richtig! +" + cur.value + (my === cur.turn0 ? "" : ", geklaut!") : !mine || !mine.done ? (cur.ok ? tn(cur.winner) + " hatte recht" : "Keiner wusste es") : mine.ok ? "Richtig, aber " + tn(cur.winner) + " war schneller" : "Leider falsch („" + mine.text + "“)"));
   }
 }
 
@@ -986,96 +1047,171 @@ function padTools(){
   return t;
 }
 
+// Kopfzeile der aktiven Seiten: Stufe und Stand links, Uhr rechts, darunter der Zeitbalken.
+function actInfo(text){
+  const info = el("div", "sch-info");
+  info.append(el("span", null, text));
+  if (V.endAt){ const zeit = el("span", "sch-zeit"); zeit.append(handySymbol("uhr"), countdown(V.endAt)); info.append(zeit); }
+  return info;
+}
+function actBalken(){
+  const b = timebar(V.endAt, V.time);
+  b.classList.add("act-balken");
+  return b;
+}
+function nebenTaste(text, aktion){
+  const b = el("button", "nebentaste", text);
+  b.type = "button";
+  b.onclick = () => { dranVibe(10); aktion(); };
+  return b;
+}
+function actKarte(){ return karteBauen(() => ["Dein Begriff", V.word]); }
 function renderAct(c){
   const my = V.you.team, mine = V.turn === my, tn = V.teams[V.turn].name;
-  const mc = MODE_C[V.mode], mname = MODE_N[V.mode];
-  c.style.setProperty("--mc", mc);
+  const mname = MODE_N[V.mode], spiel = { id:"act", name:mname }, wer = V.explainerName;
+  const punkte = V.pts + (V.pts === 1 ? " Punkt" : " Punkte");
+  const stand = "Stufe " + V.level + " · " + V.guessed + " erraten";
   if (!V.isExplainer && V.phase !== "result" && !V.canType && !(V.phase === "who" && mine)){
-    const wer = V.explainerName;
+    const zuschauen = !V.all && !mine, laeuft = V.phase === "run";
+    const tut = { say:" erklärt", mime:" spielt vor", draw:" zeichnet" }[V.mode];
     const aufgabe = V.phase === "who" ? tn + " sucht jemanden aus." : V.phase === "choose" ? wer + " wählt die Schwierigkeit."
-      : V.phase === "ready" ? wer + " schaut sich den Begriff an." : wer + { say:" erklärt. Hör zu!", mime:" spielt vor. Schau hin!", draw:" zeichnet. Schau auf den TV!" }[V.mode];
-    const zuschauen = !V.all && !mine;
-    const unten = warteSeite(c, tn + " ist dran", aufgabe, zuschauen ? "Nicht vorsagen!" : V.phase === "run" ? "Rate laut!" : "Mach dich bereit!",
-      zuschauen ? "Nur " + tn + " rät." : V.all ? "Alle Teams dürfen raten." : "Dein Team rät.");
-    if (zuschauen && V.watching && V.word) unten.append(kartenKnopf("Begriff ansehen · Stufe " + V.level));
-    if (V.phase === "run") unten.append(el("p", "wait", V.guessed + (V.guessed === 1 ? " Begriff" : " Begriffe") + " erraten"));
+      : V.phase === "ready" ? wer + " schaut sich den Begriff an."
+      : zuschauen ? wer + { say:" erklärt für ", mime:" spielt für ", draw:" zeichnet für " }[V.mode] + tn + (V.mode === "mime" ? " vor." : ".") : wer + tut + ". " + { say:"Hör gut zu!", mime:"Schau genau hin!", draw:"Schau auf den TV!" }[V.mode];
+    const unten = warteSeite(c, laeuft ? stand : tn + " ist dran", aufgabe, zuschauen ? "Nicht vorsagen!" : laeuft ? "Rate laut!" : "Mach dich bereit!",
+      zuschauen ? "Nur " + tn + " rät." : laeuft && !V.all ? wer + " bestätigt eure Treffer." : V.all ? "Alle Teams dürfen raten." : "Dein Team rät.");
+    if (laeuft && !zuschauen){
+      const box = el("div", "warte-offen act-box");
+      box.append(el("b", null, V.guessed + (V.guessed === 1 ? " Begriff" : " Begriffe") + " erraten"));
+      if (!V.probe) box.append(el("p", null, "Jeder Treffer bringt " + (V.all ? "" : "euch ") + punkte + "."));
+      unten.append(box);
+    }
+    if (zuschauen && V.watching && V.word){
+      // Andere Teams dürfen den Begriff sehen: halten, loslassen verdeckt sofort.
+      const box = el("div", "warte-offen act-box");
+      box.append(el("b", null, "Nicht vorsagen!"), el("p", null, "Nur " + tn + " rät."));
+      unten.append(box);
+      if (gehalten !== null) c.querySelector(".warte-buehne").replaceWith(actKarte());
+      const fuss = c.querySelector(".handy-fuss");
+      fuss.removeAttribute("aria-live");
+      fuss.replaceChildren(halteTaste("haltetaste"));
+    }
     return;
   }
   if (V.phase === "result"){
-    const unten = warteSeite(c, tn, "Runde vorbei!", "Blick zum TV", "Gleich ist das nächste Team dran.");
+    const got = V.words.filter(x => x.team != null), sum = {};
+    got.forEach(x => sum[x.team] = (sum[x.team] || 0) + x.pts);
+    const fazit = got.length ? Object.entries(sum).map(([t, p]) => "+" + p + " für " + V.teams[t].name).join(", ") : "Kein Begriff erraten";
+    const unten = warteSeite(c, "Runde vorbei · " + tn, fazit, "Blick zum TV", "Gleich ist das nächste Team dran.");
+    c.querySelector(".aufgabe").classList.add("aufl-wert");
     renderWords(unten);
-    if (V.isExplainer) unten.append(handyTaste("Nächstes Team", async () => { if (!await act("actNext")) render(); }));
+    unten.lastChild.classList.add("aufl-punkte");
+    if (V.isExplainer) c.querySelector(".handy-fuss").replaceChildren(handyTaste("Nächstes Team", async () => { if (!await act("actNext")) render(); }));
     return;
   }
   if (V.phase === "who"){
-    c.appendChild(el("p", "mode", mname));
-    if (V.all) c.appendChild(el("p", "result", "Alle Teams dürfen raten!"));
-    if (mine){
-      c.appendChild(el("p", "q", "Wer von euch macht es?"));
-      const b = el("button", "big full", "Ich mach's!"); b.style.setProperty("--c", mc); b.onclick = () => act("claim"); c.appendChild(b);
-      if (V.suggestName) c.appendChild(el("p", "secret", "Vorschlag: " + V.suggestName));
-    }
+    const unten = warteSeite(c, tn + " ist dran", "Wer von euch macht es?", "", "");
+    if (V.all) unten.append(el("p", "leo-notiz", "Alle Teams dürfen raten!"));
+    if (V.suggestName) unten.append(el("p", "leo-notiz", "Vorschlag: " + V.suggestName));
+    c.querySelector(".handy-fuss").replaceChildren(handyTaste("Ich mach's!", async () => { if (!await act("claim")) render(); }));
     return;
   }
   if (V.isExplainer){
-    if (V.phase !== "run") c.appendChild(el("p", "mode", mname));
+    const { mitte, fuss } = handyRahmen(c, spiel, V.you, connOk);
+    c.classList.add("act-seite", "act-" + V.phase);
+    fuss.classList.add("stapel");
+    if (V.phase !== "choose") fuss.removeAttribute("aria-live");   // Halten soll nicht jedes Mal vorgelesen werden
     if (V.phase === "choose"){
-      c.appendChild(el("p", "q", "Wie schwer soll es losgehen?"));
-      const d = el("div", "diff");
-      [[1,"Leicht"],[2,"Mittel"],[3,"Schwer"]].forEach(([lv, l]) => { const b = el("button"); b.appendChild(el("b", null, lv)); b.append(l); b.onclick = () => act("diff", { level:lv }); d.appendChild(b); });
-      c.appendChild(d);
-      c.appendChild(el("p", "secret", "Die Zahl ist die Punktzahl pro erratenem Begriff, die ganze Runde lang. Die Begriffe werden nach jedem Treffer ein bisschen schwerer."));
-      const u = el("button", "btn", "Doch nicht ich"); u.onclick = () => act("unclaim"); c.appendChild(u);
+      const stufen = el("div", "act-stufen");
+      for (const [lv, name] of [[1, "Leicht"], [2, "Mittel"], [3, "Schwer"]]){
+        const b = el("button", "act-stufe");
+        b.type = "button";
+        b.append(el("b", null, lv), el("span", null, name), el("small", null, lv + (lv === 1 ? " Punkt" : " Punkte") + " pro Begriff"));
+        b.onclick = () => { dranVibe(10); act("diff", { level:lv }); };
+        stufen.append(b);
+      }
+      mitte.append(actInfo(tn + " · " + mname), handyAufgabe("Wie schwer soll es losgehen?"), stufen,
+        el("p", "leo-notiz", "Die Stufe gilt die ganze Runde. Nach jedem Treffer wird es etwas schwerer."));
+      fuss.append(nebenTaste("Doch nicht ich", () => act("unclaim")));
+      return;
     }
     if (V.phase === "ready"){
-      c.appendChild(el("p", "secret", V.mode === "draw" ? "Nur du siehst den Begriff. Gezeichnet wird hier am Handy, das Bild erscheint am Fernseher. Keine Buchstaben oder Zahlen malen!" : "Nur du siehst den Begriff. Handy nicht herzeigen!"));
-      c.appendChild(kartenKnopf("Begriff ansehen"));
-      const r = el("div", "row center");
-      const s = el("button", "btn", "Anderer Begriff"); s.onclick = () => act("swapWord");
-      const go = el("button", "big", "Start"); go.style.setProperty("--c", mc); go.onclick = () => act("go");
-      r.append(s, go); c.appendChild(r);
+      mitte.append(actInfo("Stufe " + V.level + " · " + punkte + " pro Begriff"), handyAufgabe("Schau dir den Begriff an."), actKarte(),
+        el("p", "kartenhilfe", V.mode === "draw" ? "Die Zeit läuft erst nach dem Start. Keine Buchstaben oder Zahlen malen." : "Die Zeit läuft erst nach dem Start."));
+      fuss.append(halteTaste("haltetaste"), nebenTaste("Anderer Begriff", () => act("swapWord")),
+        handyTaste("Runde starten", async () => { if (!await act("go")) render(); }));
+      return;
     }
     if (V.phase === "run"){
-      const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, V.time)); c.appendChild(l);
-      c.appendChild(kartenKnopf("Begriff ansehen · Stufe " + V.level));
+      const aufgabe = { say:"Erkläre den Begriff, ohne ihn zu nennen.", mime:"Spiel den Begriff ohne Worte vor.", draw:"Zeichne ohne Buchstaben oder Zahlen." }[V.mode];
+      mitte.append(actInfo(stand), handyAufgabe(aufgabe), actBalken());
+      const hilfe = V.input === "tippen" ? (V.all ? "Alle" : "Dein Team") + " tippt die Lösung. Treffer gehen automatisch weiter."
+        : V.all ? "Alle raten laut. Tippe, wer es hatte." : "Dein Team rät laut. Bestätige jeden Treffer.";
       if (V.mode === "draw"){
         if (pad.B.n !== V.drawN){ pad.B.reset(V.drawN); pad.pending.clear(); }
-        const w = el("div", "padwrap"); w.id = "padwrap"; w.dataset.keep = "1"; c.appendChild(w);   // Zeichenfläche hängt render() ein
-        c.appendChild(padTools());
+        const buehne = el("div", "pad-buehne"), w = el("div", "padwrap");
+        w.id = "padwrap"; w.dataset.keep = "1";   // Zeichenfläche hängt render() ein
+        buehne.append(w);
+        if (gehalten !== null){
+          const begriff = el("div", "pad-begriff"), text = el("div", "kartentext");
+          text.id = "kartentext";
+          text.append(el("span", "art", "Dein Begriff"), el("strong", null, V.word));
+          begriff.append(text);
+          buehne.append(begriff);
+        }
+        mitte.append(halteTaste("haltetaste"), buehne, padTools());
+      } else mitte.append(actKarte());
+      mitte.append(el("p", "kartenhilfe", hilfe));
+      if (V.input === "tippen") renderFeed(mitte);
+      if (V.mode !== "draw") fuss.append(halteTaste("haltetaste"));
+      const reihe = el("div", "taste-reihe");
+      reihe.append(nebenTaste("Überspringen", () => act("skip", { wn:V.wn })), nebenTaste("Runde beenden", () => act("fail")));
+      fuss.append(reihe);
+      if (V.input === "tippen") return;
+      if (V.all){
+        const teams = el("div", "taste-reihe teams");
+        V.teams.forEach((t, i) => {
+          if (!t.members.length) return;
+          const b = handyTaste(t.name, () => { buzzFeel(); act("got", { team:i, wn:V.wn }); }, "haupttaste team");
+          b.style.setProperty("--c", TC(i));
+          teams.append(b);
+        });
+        fuss.append(teams);
+        return;
       }
-      if (V.input === "tippen"){
-        c.appendChild(el("p", "wait", (V.all ? "Alle" : "Dein Team") + " tippen die Lösung. Ist sie richtig, kommt automatisch der nächste Begriff."));
-        renderFeed(c);
-      } else if (V.all){
-        c.appendChild(el("p", "eyebrow", "Wer hat's erraten?"));
-        const r = el("div", "row");
-        V.teams.forEach((t, i) => { if (!t.members.length) return; const b = el("button", "big", t.name); b.style.setProperty("--c", TC(i)); b.onclick = () => { buzzFeel(); act("got", { team:i, wn:V.wn }); }; r.appendChild(b); });
-        c.appendChild(r);
-      } else { const b = el("button", "big full", V.probe ? "Richtig!" : "Richtig! +" + V.pts); b.style.setProperty("--c", "var(--ok)"); b.onclick = () => { buzzFeel(); act("got", { wn:V.wn }); }; c.appendChild(b); }
-      const r2 = el("div", "row two");
-      const sk = el("button", "btn", "Überspringen"); sk.onclick = () => act("skip", { wn:V.wn });
-      const f = el("button", "btn", "Runde beenden"); f.onclick = () => act("fail");
-      r2.append(sk, f); c.appendChild(r2);
-      c.appendChild(el("p", "secret", V.guessed + " erraten. Überspringen kostet nichts, die Stufe bleibt gleich."));
+      const ok = handyTaste(V.probe ? "Richtig!" : "Richtig! +" + V.pts, () => { buzzFeel(); act("got", { wn:V.wn }); });
+      ok.classList.add("richtig");
+      ok.querySelector("svg").remove();
+      ok.prepend(handySymbol("haken"));
+      fuss.append(ok);
     }
     return;
   }
   // Eingabe am Handy des ratenden Teams.
-  c.appendChild(el("p", "mode", mname));
   if (V.canType){
-    const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, V.time)); c.appendChild(l);
-    const look = { say:"Hör gut zu", mime:"Schau genau hin", draw:"Schau auf den Fernseher" }[V.mode];
-    c.appendChild(el("p", "q", look + " und tippe die Lösung ein!"));
-    const f = el("form", "row"); const i = el("input", "text"); i.id = "wordguess"; i.autocomplete = "off"; i.autocapitalize = "off"; i.spellcheck = false; i.placeholder = "Lösung"; i.style.flex = "1";
-    const b = el("button", "big", "Senden"); f.append(i, b);
+    const { mitte, fuss } = handyRahmen(c, spiel, V.you, connOk);
+    c.classList.add("act-seite", "act-tippen");
+    const look = { say:"Hör gut zu", mime:"Schau genau hin", draw:"Schau auf den TV" }[V.mode];
+    const figur = el("div", "act-figur");
+    figur.setAttribute("aria-hidden", "true");
+    figur.append(spielerAvatar(V.you));
+    const f = el("form"), i = el("input", "handy-eingabe");
+    f.id = "act-form";
+    i.id = "wordguess"; i.autocomplete = "off"; i.autocapitalize = "off"; i.spellcheck = false; i.placeholder = "Lösung";
+    i.setAttribute("aria-label", "Dein Tipp"); i.enterKeyHint = "send";
     f.onsubmit = e => { e.preventDefault(); const inp = $("wordguess"); const t = inp.value.trim(); if (!t) return; inp.value = ""; act("guessWord", { text:t }); inp.focus(); };
-    c.appendChild(f);
+    f.append(i);
+    const eingabe = el("div", "handy-eingabe-feld");
+    eingabe.append(el("span", "sch-etikett", "Dein Tipp"), f);
     const last = V.feed.filter(x => x.name === V.you.name).slice(-1)[0];
-    if (last) c.appendChild(el("p", last.ok ? "result" : "err", last.ok ? "Richtig! " + last.text : "„" + last.text + "“ ist es nicht"));
-    renderFeed(c);
-    c.appendChild(el("p", "result", V.guessed + (V.guessed === 1 ? " Begriff" : " Begriffe") + " erraten"));
+    eingabe.append(last ? el("p", "leo-notiz " + (last.ok ? "richtig" : "falsch"), last.ok ? "Richtig! " + last.text : "„" + last.text + "“ ist es nicht.")
+      : el("p", "leo-notiz", "Bei einem Treffer geht es gleich weiter."));
+    mitte.append(actInfo(stand), handyAufgabe(look + " und tippe die Lösung ein."), actBalken(), figur, eingabe);
+    renderFeed(mitte);
+    const b = el("button", "haupttaste", "Tipp senden");
+    b.type = "submit"; b.setAttribute("form", f.id);
+    b.append(handySymbol("pfeil"));
+    fuss.append(b);
   }
-  c.appendChild(el("p", "secret", "Den Begriff sieht nur " + (V.explainerName || "die Person, die dran ist") + (V.all ? "." : " und die anderen Teams.")));
 }
 
 /* ---------- Stadt-Land-Fluss ---------- */

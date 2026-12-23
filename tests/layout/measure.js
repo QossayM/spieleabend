@@ -42,7 +42,10 @@ async function tab(url, w, h, mobile){
   const stage = document.querySelector("#stage");
   if (stage){
     if (de.scrollHeight > innerHeight) bad.push("Seitenhöhe");
+    // Seitenbühne (Leopardy) stellt Figur und Tafel bewusst nebeneinander; beim Zeichnen ist der Rundenkopf aus.
+    const seite = stage.classList.contains("seite");
     for (const e of document.querySelectorAll(".rundenkopf,.tafel,.bopt.truth:only-child,.bluff-frage")){
+      if (getComputedStyle(e).display === "none" || (seite && e.matches(".rundenkopf,.tafel"))) continue;
       const r = e.getBoundingClientRect();
       if (Math.abs(r.left + r.width/2 - W/2) > 2) bad.push("Mitte:" + e.className);
       if (e.matches(".bopt") && r.width > 500) bad.push("Einzelantwort zu breit");
@@ -79,10 +82,11 @@ async function tab(url, w, h, mobile){
     }
     if (!lobby && (V.game || openGame)){
       const rect = sel => document.querySelector(sel)?.getBoundingClientRect();
-      const figur = rect(".rundenkopf .fanus-figur"), tafel = rect(".tafel"), name = rect(".spielname");
+      const figur = rect(".rundenkopf .fanus-figur,.rundenkopf .kopf-figur"), tafel = rect(".tafel"), name = rect(".spielname");
       if (!figur || !tafel || !name) bad.push("Bühne fehlt");
       else {
-        if (figur.top < -1 || figur.bottom < tafel.top || figur.left < name.right - 1) bad.push("Fanūs");
+        if (seite){ if (figur.top < name.bottom - 1 || figur.right > tafel.left + 1) bad.push("Fanūs"); }
+        else if (figur.width && (figur.top < -1 || figur.bottom < tafel.top || figur.left < name.right - 1)) bad.push("Fanūs");
         if (name.bottom > tafel.top || tafel.bottom > rect("#scores").top + 1) bad.push("Tafel");
         const zeit = rect(".spielzeit"), stern = rect(".punktestern");
         if (zeit && (zeit.right > rect("#menue").left || zeit.bottom > (stern || tafel).top)) bad.push("Uhr");
@@ -182,6 +186,14 @@ async function tab(url, w, h, mobile){
     if (!await x.ev('!!document.querySelector(".spielzeit .clock") && document.querySelector(".board-canvas")?.getBoundingClientRect().width > innerWidth * .25'))
       throw Error("Zeichenfläche oder Uhr fehlt: " + n);
   }
+  await lobby();
+  // Pantomime: Die Person steht über der Tafel, das Handy zeigt die große verdeckte Karte.
+  await start("act", {modes:["mime"], all:"aus"});
+  await sleep(600);
+  const team2 = await h.ev("V.teams[V.turn].members.map(p => p.name)");
+  const token2 = tokens.get(team2.find(name => tokens.has(name)));
+  for (const action of ["claim","diff","go"]) await post("act", {token:token2, do:action, level:2});
+  await shotAll("10-act-vorspielen");
   await lobby();
   // Volle Mafia-Runde mit sämtlichen Sonderrollen, wie am TV mit eingerichtetem Erzähler.
   for (let i=names.length + ps.length; i<30; i++) await post("join", {name:"Bot " + (i+1)});
