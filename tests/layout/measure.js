@@ -165,6 +165,15 @@ async function tab(url, w, h, mobile){
     }
     else if (g === "leo"){ await h.ev(`(document.querySelector(".board button:not(:disabled)")||{click(){}}).click(); 1`); await shotAll("10-leo-b"); }
     else if (["sch","spy","who","slf"].includes(g)){
+      if (g === "spy"){   // Visuell 17: Ort vormerken, Karte halten (zeigt Ort, Rolle und Auswahl), loslassen, Bestätigen erscheint
+        for (const [p] of ps) await p.ev(`document.querySelector(".kartenwechsel")?.click(); setTimeout(() => { document.querySelectorAll(".spy-ort")[5].click();
+          const t = document.querySelector("[data-halten]"); t.focus(); t.dispatchEvent(new KeyboardEvent("keydown", { key:" ", bubbles:true })); }, 300); 1`);
+        await shotAll("10-spy-halten");
+        for (const [p, n] of ps){
+          await p.ev(`document.dispatchEvent(new KeyboardEvent("keyup", { key:" " })); 1`); await sleep(200);
+          if (!await p.ev(`[...document.querySelectorAll(".handy-fuss button")].some(b => b.textContent === "Auswahl bestätigen")`)) throw Error("Spion: Bestätigen fehlt nach dem Halten, " + n);
+        }
+      }
       await h.ev(g === "slf" ? 'host("slfStop"); 1' : 'host("reveal"); 1');
       await shotAll("10-" + g + "-b");
       if (g === "spy") await h.ev('host("reveal"); 1');

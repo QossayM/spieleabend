@@ -66,9 +66,9 @@ Je Spiel ein Paket: Regelblatt und Bausteine aus 3–9 anwenden, TV und Handy zu
 - 14 Stadt-Land-Fluss (`slf`)
 - 15 Bluff (`blf`)
 - 16 Wer bin ich (`who`)
-- 17 Spion (`spy`)
-- 18 Stirnraten (`stn`)
-- 19 Wortbombe (`wb`)
+- 17 Spion (`spy`) ✓ (23.12., A „Ortsakte“: Orte auf heller Tafel, am Handy halten, loslassen, verdeckt bestätigen; gleiche Tasten für alle Rollen)
+- 18 Stirnraten (`stn`) ✓ (23.12., B „Doppelliste“: zwei Spalten am TV, Handy-Liste beginnt bei der Person am Zug)
+- 19 Wortbombe (`wb`) ✓ (23.12., A „Am Zug“: Bombe bei Person und Team, WEITER/EINSPRUCH einzeilig, Knall in `AUFL`)
 - 20 Mafia (`maf`), zuletzt, weil am größten
 - 21 Lobby und Ende/Siegerehrung angleichen (Lobby „Sternenbühne“ ist schon live)
 

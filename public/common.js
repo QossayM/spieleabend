@@ -375,6 +375,17 @@ function handyTaste(text, aktion, klasse = "haupttaste"){
   };
   return b;
 }
+// Wortbombe (Visuell 19): dieselbe Bombe auf TV und Handy, Farben aus style.css. live = Zündschnur brennt, aus = geplatzt.
+function wbBombe(live, aus){
+  const d = el("div", "wb-bombe" + (live ? " live" : "") + (aus ? " aus" : ""));
+  d.setAttribute("aria-hidden", "true");
+  d.innerHTML = '<svg viewBox="0 0 120 120"><path class="wb-lunte" d="M70 32Q80 12 98 16"/>' +
+    '<g class="wb-funke"><circle cx="98" cy="16" r="7"/><path d="M98 2V7M98 25V30M84 16H89M107 16H112M88 6l3 3M105 23l3 3M108 6l-3 3M91 23l-3 3"/></g>' +
+    '<rect class="wb-kappe" x="56" y="26" width="22" height="14" rx="4" transform="rotate(35 67 33)"/>' +
+    '<circle class="wb-kugel" cx="54" cy="70" r="40"/><circle class="wb-ring" cx="54" cy="70" r="31"/>' +
+    '<path class="wb-glanz" d="M31 66a24 24 0 0 1 14-21"/><path class="wb-blitz" d="M60 47 43 74h11l-5 21 18-29H56z"/></svg>';
+  return d;
+}
 function handyBestaetigt(weiter, titel = "Abgegeben", zeichen = "haken"){
   const info = el("div", "bestaetigt"), meldung = el("div", "meldung");
   meldung.append(handySymbol(zeichen), titel);
@@ -446,7 +457,7 @@ function rundenwechsel(v, tv){
 // Auflösungs-Moment (Visuell 8, Klang 15): kurze Stille, dann Enthüllung, dann springen die Punkte.
 // TV und Handy halten den neuen Stand ab Eingang gleich lang zurück, ohne Vorlauf vom Server. Bis dahin sehen alle Handys dasselbe (Spion).
 // Die Phase steht in <html data-aufl="spannung|enthuellung|punkte">, das Aussehen regelt style.css. Spiele 11–19 nutzen nur das.
-const AUFL = { sch:"reveal", leo:"result", act:"result", bluff:"reveal", who:"reveal", spy:"reveal", stn:"reveal", slf:"review" };
+const AUFL = { sch:"reveal", leo:"result", act:"result", bluff:"reveal", who:"reveal", spy:"reveal", stn:"reveal", slf:"review", wb:"boom" };
 const AUFL_STILLE = 450, AUFL_PUNKTE = 1500, AUFL_AUS = 3200;   // ms: Stille ab Eingang; Punkte und Ende ab Enthüllung (TV zählt in klang.js mit)
 const istAufl = (a, b) => !!a && !!b && !!b.game && a.game === b.game && a.phase !== b.phase && a.phase !== "end" &&
   (b.phase === AUFL[b.game] || (b.game === "spy" && b.phase === "last"));

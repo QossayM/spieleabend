@@ -296,8 +296,7 @@ function kartenDaten(){
   }
   if (V.game === "spy" && V.phase === "talk"){
     return { id:"spy", name:"Spion", info:"Runde " + runde, aufgabe:"Schau auf deine Karte.", weiter:"Zur Fragerunde", zuerst:true,
-      vorne:() => m.spy ? ["Deine Karte", "Du bist der Spion", "Finde den Ort heraus, ohne aufzufallen. Zum Raten einen Ort in der Fragerunde wählen."]
-        : ["Deine Karte", m.place, m.role ? "Deine Rolle: " + m.role : "Finde den Spion."] };
+      vorne:() => ({ paare:spyPaare(m) }) };
   }
   if (V.game === "bluff" && ["write", "vote"].includes(V.phase) && V.myLie){
     return { id:"blf", name:"Bluff", info:"Frage " + runde, aufgabe:"Lies deine Lüge noch mal.", weiter:V.phase === "write" ? "Zur Frage · Lüge ändern" : "Zur Abstimmung",
@@ -327,13 +326,15 @@ function verdecken(){
   const text = $("kartentext");
   if (text) text.scrollTop = 0;
   gehalten = null;
+  if (V && V.game === "spy" && spyPick) spyGeprueft = true;   // erst nach dem Prüfen lässt sich die Auswahl bestätigen
   render();
 }
-function halteTaste(klasse = "haupttaste"){
+function halteTaste(klasse = "haupttaste", texte){
   const b = el("button", klasse), offen = gehalten !== null, neben = klasse !== "haupttaste";
   b.type = "button";
   b.dataset.halten = "1";
-  b.append(handySymbol(offen === neben ? "auge" : "verdeckt"), neben ? (offen ? "Loslassen zum Verdecken" : "Halten zum Ansehen") : "Zum Aufdecken halten");
+  if (texte) b.append(handySymbol(offen ? "auge" : "verdeckt"), texte[offen ? 1 : 0]);   // Spion: gleiche Taste für alle Rollen
+  else b.append(handySymbol(offen === neben ? "auge" : "verdeckt"), neben ? (offen ? "Loslassen zum Verdecken" : "Halten zum Ansehen") : "Zum Aufdecken halten");
   b.setAttribute("aria-expanded", offen);
   b.setAttribute("aria-controls", "kartentext");
   b.setAttribute("aria-describedby", offen ? "kartentext" : "kartenhilfe");
@@ -381,7 +382,7 @@ window.addEventListener("pagehide", verdecken);
 document.addEventListener("visibilitychange", verdecken);
 
 function geheimkarte(c, karte){
-  const { mitte, fuss } = handyRahmen(c, karte, geheim() ? null : V.you, connOk);
+  const { mitte, fuss } = handyRahmen(c, karte, geheim() && V.game !== "spy" ? null : V.you, connOk);
   c.classList.add("kartenseite");
   fuss.removeAttribute("aria-live");
   const info = el("div", "sch-info");
@@ -396,7 +397,7 @@ function geheimkarte(c, karte){
   weiter.onclick = () => kartenWechsel(false);
   const hilfe = el("p", "kartenhilfe");
   hilfe.id = "kartenhilfe";
-  hilfe.append(handySymbol("verdeckt"), "Loslassen verdeckt die Karte.");
+  hilfe.append(handySymbol("verdeckt"), karte.id === "spy" ? "Loslassen verdeckt die Karte sofort." : "Loslassen verdeckt die Karte.");
   const tasten = el("span", null, "Leertaste oder Eingabetaste halten. Escape verdeckt die Karte. Lange Notizen mit den Pfeiltasten oder einem zweiten Finger scrollen.");
   tasten.hidden = true;
   hilfe.append(tasten);
@@ -412,8 +413,13 @@ function karteBauen(vorne, satz){
   hinten.hidden = gehalten !== null;
   vorn.hidden = !hinten.hidden;
   text.id = "kartentext";
-  if (gehalten !== null){
-    const [art, wert, ...details] = vorne();
+  const daten = gehalten !== null ? vorne() : null;
+  if (daten && daten.paare){
+    text.classList.add("paarkarte");
+    for (const [art, wert] of daten.paare) text.append(el("span", "art", art), el("strong", wert.length > 11 ? "lang" : "", wert));
+    if (daten.notiz) text.append(el("p", "notiz", daten.notiz));
+  } else if (daten){
+    const [art, wert, ...details] = daten;
     if (details.length) text.classList.add("rollenkarte");
     text.append(el("span", "art", art), el("strong", satz ? "satz" : wert.length > 11 ? "lang" : "", wert));
     for (const zeile of details) text.append(el("p", null, zeile));
@@ -431,21 +437,18 @@ function geheim(){
   return (V.game === "spy" || V.game === "mafia") && !["end", "reveal"].includes(V.phase) && (V.phase !== "over" || V.hold);
 }
 function dorfDaten(){
-  if (!geheim()) return;
+  if (!geheim() || V.game === "spy") return;
   if (V.hold) return [V.phase === "morning" ? "Die Stadt erwacht …" : "Psst …", "Hör auf den Erzähler."];
   if (V.phase === "night") return V.nightMode === "eyes"
     ? ["Augen zu!", "Hör auf den Erzähler.", "Zur Nachtaufgabe"]
     : ["Das Dorf schläft.", "Schau heimlich auf dein Handy.", "Zur Nachtaufgabe"];
   if (V.phase === "hunt") return ["Psst …", "Hör auf den Erzähler.", "Zur Runde"];
-  if (V.phase === "last") return ["Letzte Chance!", V.spyName + " darf den Ort erraten.", "Zur Runde"];
   if (V.phase === "vote") return ["Abstimmung", "Wähle heimlich. Du kannst noch wechseln.", "Zur Abstimmung"];
 }
 function dorfSeite(c, [titel, text, taste]){
-  const spiel = V.game === "spy" ? { id:"spy", name:"Spion" } : { id:"maf", name:"Mafia" };
-  const { mitte, fuss } = handyRahmen(c, spiel, null);
+  const { mitte, fuss } = handyRahmen(c, { id:"maf", name:"Mafia" }, null);
   c.classList.add("dorfseite");
   mitte.append(warteBild("nacht", "dorf"), handyAufgabe(titel), el("p", "wait", text));
-  if (V.game === "spy" && V.phase === "last") mitte.querySelector(".aufgabe").classList.add("aufl-wert");
   if (V.hold === 2) mafNews(mitte);
   if (V.phase === "night") fuss.append(handyBestaetigt("", "Das Dorf schläft.", "schlaf"));
   if (V.endAt) fuss.append(countdown(V.endAt));
@@ -491,13 +494,14 @@ function render(){
   if (aenderung && abschnitt !== aenderung.abschnitt) aenderung = null;
   const karte = V.you && !tafel && kartenDaten();
   const begriff = V.you && !tafel && !karte && actBegriff();
-  const key = karte || begriff ? JSON.stringify([V.code, V.you.id, V.game, V.phase, V.round, V.night, V.hint, V.wn, V.word, V.myLie]) : "";
+  const spyH = V.you && !tafel && spyHalten();
+  const key = karte || begriff || spyH ? JSON.stringify([V.code, V.you.id, V.game, V.phase, V.round, V.night, V.hint, V.wn, V.word, V.myLie]) : "";
   if (key !== kartenKey){
     kartenKey = key;
     kartenSeite = !!karte?.zuerst;
     gehalten = null;
   }
-  if (!kartenSeite && !begriff) gehalten = null;
+  if (!kartenSeite && !begriff && !spyH) gehalten = null;
   const schaetzen = V.you && V.game === "sch" && V.phase !== "end";
   if (!schaetzen || V.phase !== "guess") schTipp = null;
   let h0 = null;
@@ -782,7 +786,7 @@ function warteOffen(liste, fertig, art){
 }
 function warteSeite(c, info, aufgabe, titel, weiter, pose = "schall"){
   const spiel = { sch:"Schätz-Duell", leo:"Leopardy", act:MODE_N[V.mode], slf:"Stadt-Land-Fluss",
-    bluff:"Bluff", who:"Wer bin ich?", stn:"Stirnraten", wb:"Wortbombe" };
+    bluff:"Bluff", who:"Wer bin ich?", spy:"Spion", stn:"Stirnraten", wb:"Wortbombe" };
   const id = V.game === "bluff" ? "blf" : V.game;
   const { mitte, fuss } = handyRahmen(c, { id, name:spiel[V.game] }, V.you, connOk);
   const ende = V.reactOk;
@@ -1495,197 +1499,277 @@ function renderWho(c){
 }
 
 /* ---------- Wortbombe ---------- */
+// Visuell 19 · „Am Zug“: Thema auf der hellen Tafel, darunter Bombe und die Person am Zug. Eine große Taste, die nie umbricht.
 let wbSeenN = -1, wbReT = null;
 function wbLater(ms){ clearTimeout(wbReT); wbReT = setTimeout(() => { wbReT = null; if (V && V.game === "wb") render(); }, Math.max(50, ms)); }
+const wbWessen = n => /[sßxz]$/i.test(n) ? n + "’" : n + "s";
+function wbStand(){
+  const z = el("div", "wb-stand");
+  V.teams.forEach((t, i) => {
+    if (!t.members.length) return;
+    const s = el("span", "wb-team");
+    s.append(el("span", null, t.name));
+    if (!V.probe) s.append(el("b", null, V.teamScores[i]));
+    z.append(s);
+  });
+  return z;
+}
 function renderWb(c){
-  const now = Date.now() + clockOffset, me = V.you, h = V.holder;
-  const info = "Runde " + V.round;
-  const einspruch = V.canObject && V.passAt + V.objMs > now;
-  if ((!V.isHolder && !einspruch) || V.phase === "boom"){
-    const name = h?.name || "Jemand";
-    const text = V.phase === "ready" ? name + " zündet gleich." : "Die Bombe ist bei " + name + "!";
-    const hilfe = h?.team === me.team ? "Ruft eure Ideen rein!" : "Bei Schummeln dürft ihr Einspruch einlegen.";
-    c = warteSeite(c, info, V.phase === "boom" ? "BUMM!" : text, V.phase === "boom" ? "Blick zum TV" : "Hört genau hin!", V.phase === "boom" ? "Dort geht’s weiter." : hilfe);
-  } else c.appendChild(el("p", "eyebrow", "Wortbombe · " + info));
-  const [a, b, z] = wbTopicParts(V.topic), tp = el("p", "wb-topic"); tp.append(a, el("b", null, b), z); c.appendChild(tp);
-  const sc = el("div", "wb-score");
-  V.teams.forEach((t, i) => { if (!t.members.length) return; const s = el("span", "chip team", V.probe ? t.name : t.name + " " + V.teamScores[i]); s.style.setProperty("--c", TC(i)); sc.appendChild(s); });
-  if (V.phase === "boom"){
-    const bo = V.boom || {}, mine = bo.team === me.team;
-    c.appendChild(el("p", "result", mine ? (bo.id === me.id ? "Bei dir geplatzt! " : "Bei " + bo.name + " geplatzt. ") + "Die anderen kriegen den Punkt." : "Bei " + bo.name + " geplatzt, +1 für euch!"));
-    c.appendChild(sc);
-    return;
+  const now = Date.now() + clockOffset, me = V.you, h = V.holder, pv = V.prev;
+  const einspruch = V.phase === "run" && V.canObject && V.passAt + V.objMs > now;
+  const ich = V.isHolder && V.phase !== "boom", boom = V.phase === "boom";
+  const { mitte, fuss } = handyRahmen(c, { id:"wb", name:"Wortbombe" }, V.you, connOk);
+  c.classList.add("wb-seite");
+  const team = i => i != null && V.teams[i] ? V.teams[i].name : "";
+  let aufgabe, satz, klein = "";
+  const wer = boom ? V.boom || {} : h || {};
+  if (boom){
+    const mein = wer.team === me.team;
+    aufgabe = "BUMM!";
+    satz = wer.id === me.id ? "Bei dir geplatzt!" : "Bei " + (wer.name || "?") + " geplatzt.";
+    klein = V.probe ? "Das war die Probe." : mein ? "Die anderen kriegen den Punkt." : "+1 für euch!";
+  } else if (V.phase === "ready"){
+    aufgabe = ich ? "Zünde die Bombe." : "Gleich geht’s los.";
+    satz = ich ? "Ruf danach laut ein Wort." : (wer.name || "Jemand") + " zündet gleich.";
+  } else if (ich){
+    const zurueck = pv && pv.obj && pv.name === me.name;
+    aufgabe = zurueck ? "Die Bombe ist wieder bei dir!" : "Ruf laut ein passendes Wort!";
+    satz = zurueck ? (pv.byName || "Jemand") + " hat Einspruch eingelegt." : "Dann gib die Bombe weiter.";
+    if (zurueck) klein = "Ruf ein anderes Wort.";
+    else if (V.passAt + V.lock > now) klein = "Gleich kannst du weitergeben.";
+  } else if (einspruch){
+    aufgabe = "War " + wbWessen(pv.name) + " Wort gültig?";
+    satz = "Falsch, doppelt oder still geblieben?";
+    klein = "Mit Einspruch geht die Bombe zurück zu " + pv.name + ".";
+  } else if (h && h.team === me.team){
+    aufgabe = "Hilf " + h.name + " mit einem Wort.";
+    satz = "Ruf deine Idee laut rein!";
+    klein = "Du spielst für " + (team(me.team) || "dein Team") + ".";
+  } else {
+    aufgabe = "Hör genau hin!";
+    satz = pv && pv.obj ? "Einspruch! Zurück zu " + pv.name + "." : "Falsch oder doppelt? Gleich nach der Übergabe Einspruch.";
   }
+  const thema = el("div", "wb-thema"), [a, b, z] = wbTopicParts(V.topic), tt = el("strong");
+  tt.append(a, el("b", null, b), z);
+  thema.append(el("span", "sch-etikett", V.topic && V.topic.k !== "thema" ? "Wortteil" : "Thema"), tt);
+  const zug = el("div", "wb-zug"), person = el("div", "wb-person");
+  zug.append(wbBombe(V.phase === "run" && !boom, boom));
+  person.append(el("strong", null, wer.id === me.id ? "Du" : wer.name || "…"), el("span", null, team(wer.team)));
+  zug.append(person);
+  const text = el("div", "wb-text" + (boom ? " aufl-punkte" : ""));
+  text.append(el("p", null, satz));
+  if (klein) text.append(el("p", "klein", klein));
+  const info = handyInfo(V.probe ? "Proberunde" : "Runde " + V.round + " · Ziel " + V.goal + " Punkte");
+  const titel = handyAufgabe(aufgabe);
+  if (boom) titel.classList.add("aufl-wert", "wb-bumm");
+  const stand = wbStand();
+  if (boom) stand.classList.add("aufl-punkte");
+  mitte.append(info, titel, thema, zug, text, stand);
   if (V.isHolder && V.passN !== wbSeenN && V.phase === "run"){ try { navigator.vibrate && navigator.vibrate([90, 50, 90]); } catch(e){} }
   wbSeenN = V.isHolder ? V.passN : -1;
-  if (V.phase === "ready"){
-    if (V.isHolder){
-      c.appendChild(el("p", "q", "Du fängst an!"));
-      c.appendChild(el("p", "wait", "Zünde die Bombe, ruf laut ein passendes Wort und tippe dann auf „Weiter“."));
-      const go = el("button", "big full wb-btn", "🔥 Zünden"); go.onclick = () => act("wbPass"); c.appendChild(go);
-    }
-    c.appendChild(sc);
-    return;
-  }
-  if (V.prev && V.prev.obj) c.appendChild(el("p", "notice", "✋ Einspruch von " + (V.prev.byName || "?") + "! Die Bombe ist zurück bei " + V.prev.name + "."));
-  if (V.isHolder){
-    const left = V.passAt + V.lock - now;
-    c.appendChild(el("p", "wb-has", "💣 Du hast die Bombe!"));
-    c.appendChild(el("p", "wait", "Wort laut rufen, dann tippen:"));
-    const go = el("button", "big full wb-btn wb-pass", "WEITER"); go.disabled = left > 0; go.onclick = async e => { e.currentTarget.disabled = true; if (!await act("wbPass")) render(); };
-    c.appendChild(go);
-    if (left > 0) wbLater(left + 30);
+  if (boom){ fuss.append(handyBestaetigt("Dort geht’s weiter.", "Blick zum TV", "tv")); return; }
+  const taste = (wort, aktion) => {
+    const t = el("button", "haupttaste wb-taste", wort);
+    t.type = "button";
+    t.onclick = async e => { const x = e.currentTarget; if (x.disabled) return; x.disabled = true; dranVibe(10); if (!await act(aktion)) render(); };
+    return t;
+  };
+  if (ich){
+    const t = taste(V.phase === "ready" ? "ZÜNDEN" : "WEITER", "wbPass"), rest = V.passAt + V.lock - now;
+    if (V.phase === "run" && rest > 0){ t.disabled = true; wbLater(rest + 30); }
+    fuss.append(t);
   } else if (einspruch){
-    const p = el("p", "wb-has other"); p.append("💣 bei "); const nb = el("b", null, h ? h.name : "?"); if (h && h.team != null) nb.style.color = TC(h.team); p.append(nb);
-    if (h && h.team != null) p.append(" (" + V.teams[h.team].name + ")");
-    c.appendChild(p);
-    const left = V.passAt + V.objMs - now;
-    const ob = el("button", "big full wb-btn wb-obj", "✋ EINSPRUCH"); ob.onclick = async e => { e.currentTarget.disabled = true; if (!await act("wbObject")) render(); };
-    c.appendChild(ob); c.appendChild(el("p", "secret", "Falsch, doppelt oder nichts gesagt? Dann zurück damit!"));
-    wbLater(left + 30);
-  }
-  c.appendChild(sc);
+    fuss.append(taste("EINSPRUCH", "wbObject"));
+    wbLater(V.passAt + V.objMs - now + 30);
+  } else fuss.append(el("p", "wb-fusstext", V.phase === "ready" ? (h ? h.name : "Jemand") + " fängt an." : (h ? h.name : "Jemand") + " ist dran."));
 }
 
 /* ---------- Stirnraten ---------- */
-function stnList(c, rev){
-  const ul = el("ul", "stnlist");
-  (V.prog || []).forEach(p => {
-    const mine = V.you && p.id === V.you.id;
-    const li = el("li", (p.id === V.turn && V.phase === "play" ? "turn " : "") + (p.solved ? "solved " : "") + (mine ? "mine" : ""));
-    const who = el("div", "who"); who.append(el("b", null, p.name + (mine ? " (du)" : "")));
-    if (p.solved) who.append(el("small", null, p.rank + ". · +" + p.pts));
-    else if (p.id === V.turn && V.phase === "play") who.append(el("small", null, "ist dran"));
-    if (rev && p.by) who.append(el("small", null, "ausgedacht von " + p.by));
-    who.insertBefore(el("span", "id" + (p.ident ? "" : " q"), p.ident || "???"), who.children[1] || null);
-    li.append(spielerAvatar(p), who);
-    ul.appendChild(li);
-  });
-  c.appendChild(ul);
+// Visuell 18 · „Doppelliste“: Die Person am Zug steht oben, die übrigen folgen in Spielreihenfolge. Die eigene Person bleibt verdeckt.
+function stnReihe(){
+  const liste = V.prog || [], i = liste.findIndex(p => p.id === V.turn);
+  return i > 0 ? [...liste.slice(i), ...liste.slice(0, i)] : liste;
+}
+function stnListe(rev){
+  const ul = el("ul", "stn-liste");
+  for (const p of rev ? V.prog || [] : stnReihe()){
+    const mein = p.id === V.you.id, dran = !rev && p.id === V.turn, ident = p.ident || (mein ? V.mine?.ident : null);
+    const li = el("li", (dran ? "dran " : "") + (p.solved ? "geloest" : ""));
+    const wer = el("div", "stn-wer"), name = el("span", "stn-name", p.name + (mein ? " · du" : "")), wert = el("strong");
+    if (p.solved) wert.append(handySymbol("haken"), ident || "Erraten");
+    else if (ident) wert.append(ident);
+    else wert.append(handySymbol("verdeckt"), dran ? "Am Zug" : "Verdeckt");
+    wer.append(name, wert);
+    if (rev) wer.append(el("small", null, (p.solved ? (V.probe ? "Erraten" : p.rank + ". · +" + p.pts) : "Nicht erraten") + (p.by ? " · von " + p.by : "")));
+    li.append(spielerAvatar(p), wer);
+    ul.append(li);
+  }
+  return ul;
+}
+function stnListenkopf(){
+  const k = el("div", "stn-kopf"), n = (V.prog || []).length;
+  k.append(el("span", null, "Alle Personen"), el("span", null, (V.prog || []).filter(p => p.solved).length + " von " + n + " erraten"));
+  return k;
 }
 function renderStirn(c){
   const me = V.mine || {};
   if (V.phase === "write"){
     if (!me.inGame || (me.wrote && !aenderung)){
       const unten = warteSeite(c, "Personen ausdenken", me.inGame ? "Deine Person für " + me.target : "Diese Runde schaust du zu.",
-        me.inGame ? "Abgegeben" : "Gleich geht’s los!", "Sobald alle fertig sind, beginnt die Fragerunde.", "lupe");
+        me.inGame ? "Abgegeben" : "Gleich geht’s los!", me.inGame ? "Du kannst die Person noch ändern." : "Sobald alle fertig sind, beginnt die Fragerunde.", "lupe");
       if (me.inGame) unten.append(aendernTaste("Person ändern"));
       // wrote gehört zur Zielperson, hier werden die Schreibenden angezeigt.
-      unten.append(warteOffen(V.prog, p => V.prog.some(z => z.name === p.forWho && z.wrote), "Personen"));
+      unten.append(warteOffen(V.prog, p => V.prog.some(z => z.name === p.forWho && z.wrote), "bereit"));
       return;
     }
-    c.appendChild(el("p", "eyebrow", "Stirnraten"));
-    c.appendChild(el("p", "result", "Denk dir eine Person für " + me.target + " aus"));
-    if (me.wrote) c.appendChild(el("p", "notice", "Abgeschickt: „" + me.wrote + "“. Du kannst sie noch ändern, bis alle fertig sind."));
-    const f = el("form", "row"), i = el("input", "text"); i.id = "stn-write"; i.maxLength = 60; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false;
-    i.placeholder = "z. B. Shakira"; i.style.flex = "1";
-    f.append(i, el("button", "big", me.wrote ? "Ändern" : "Abschicken"));
-    f.lastElementChild.disabled = !!aenderung?.sendet;
-    f.onsubmit = e => { e.preventDefault(); const x = $("stn-write"), text = x.value.trim(); if (!text) return; x.blur(); neuAbgeben("stnWrite", { text }); };
-    const sug = el("button", "btn", "🎲 Vorschlag"); sug.type = "button";
+    const { mitte, fuss } = handyRahmen(c, { id:"stn", name:"Stirnraten" }, V.you, connOk);
+    c.classList.add("stn-seite");
+    const ziel = (V.prog || []).find(p => p.name === me.target), fuer = el("div", "stn-ziel");
+    if (ziel) fuer.append(spielerAvatar(ziel));
+    fuer.append(el("strong", null, me.target));
+    const feld = el("div", "stn-feld"), lab = el("label", null, "Deine Idee"), f = el("form"), i = el("input", "handy-eingabe");
+    lab.htmlFor = "stn-write";
+    f.id = "stn-form";
+    i.id = "stn-write"; i.maxLength = 60; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false; i.enterKeyHint = "send";
+    i.placeholder = "z. B. Shakira";
+    if (me.wrote) i.setAttribute("value", me.wrote);
+    f.append(i);
+    f.onsubmit = e => { e.preventDefault(); const x = $("stn-write"), t = x.value.trim(); if (!t) return; x.blur(); neuAbgeben("stnWrite", { text:t }); };
+    const sug = el("button", "nebentaste", "Vorschlag holen"); sug.type = "button";
     sug.onclick = () => post("act", { room, token, do:"stnSuggest" }).then(r => { const x = $("stn-write"); if (x && r && r.t){ x.value = r.t; x.focus(); } }).catch(e => toast(e.message));
-    c.append(f, sug);
-    c.appendChild(el("p", "secret", me.target + " darf das nicht sehen! Am besten jemand Bekanntes: Promis, Figuren aus Filmen, Serien, Spielen oder Märchen."));
-    const miss = (V.prog || []).filter(p => !p.wrote).length;
-    c.appendChild(el("p", "wait", miss ? "Noch " + miss + (miss === 1 ? " Person muss" : " Personen müssen") + " sich etwas ausdenken." : "Alle fertig!"));
-    if (me.wrote) c.append(abbrechenTaste());
-    else focusOnce("stn-write");
+    feld.append(lab, f, sug);
+    mitte.append(handyInfo("Personen ausdenken"), handyAufgabe("Denk dir eine Person für " + me.target + " aus."), fuer, feld,
+      el("p", "stn-hinweis", me.target + " darf nicht mitlesen. Am besten jemand Bekanntes, echt oder erfunden."));
+    const ab = el("button", "haupttaste", aenderung?.sendet ? "Wird gesendet …" : me.wrote ? "Person ändern" : "Person abgeben");
+    ab.type = "submit"; ab.setAttribute("form", f.id); ab.append(handySymbol("pfeil")); ab.disabled = !!aenderung?.sendet;
+    if (me.wrote){ fuss.classList.add("stapel"); fuss.append(abbrechenTaste()); }
+    fuss.append(ab);
+    if (!me.wrote) focusOnce("stn-write");
     return;
   }
   if (V.phase === "reveal"){
-    c = warteSeite(c, "Fragerunde", "Alle Personen", "Blick zum TV", "Dort geht’s weiter.");
-    c.appendChild(el("p", "result aufl-wert", me.solved ? "Du warst " + me.ident + ". Erraten als " + me.solved.rank + ". (+" + me.solved.pts + ")" : me.ident ? "Du warst " + me.ident + "." : "Aufgelöst!"));
-    stnList(c, true);
+    const unten = warteSeite(c, "Auflösung", me.ident ? "Du warst " + me.ident + "." : "Aufgelöst!", "Blick zum TV", "Dort geht’s weiter.", "lupe");
+    c.querySelector(".aufgabe").classList.add("aufl-wert");
+    unten.append(el("p", "result aufl-punkte", me.solved ? "Erraten als " + me.solved.rank + ". · +" + me.solved.pts : me.inGame ? "Nicht erraten" : "Du hast zugeschaut."), stnListe(true));
     return;
   }
-  // Wer mitspielt, muss jederzeit „Nein“ sagen können.
-  if (!me.inGame) c = warteSeite(c, "Fragerunde", (V.turnName || "Jemand") + " ist dran.", "Hör gut zu!", "Diese Runde schaust du zu.");
-  else c.appendChild(el("p", "eyebrow", "Stirnraten"));
+  const { mitte, fuss } = handyRahmen(c, { id:"stn", name:"Stirnraten" }, V.you, connOk);
+  c.classList.add("stn-seite");
+  const dran = V.turn === V.you.id, wer = V.turnName || "Jemand";
+  mitte.append(handyInfo("Fragerunde"), handyAufgabe(dran ? "Stell laut Ja/Nein-Fragen." : me.inGame ? wer + " fragt. Antworte mit Ja oder Nein." : wer + " ist dran. Du schaust zu."));
+  if (me.solved) mitte.append(el("p", "stn-geloest", "Du bist " + me.ident + "! " + (V.probe ? "" : me.solved.rank + ". Platz, +" + me.solved.pts)));
   const lg = V.lastGuess;
   if (lg && lg.fresh){
-    if (lg.ok) c.appendChild(el("p", "notice", lg.name + " hat's erraten: „" + lg.text + "“" + (lg.by ? " (bestätigt von " + lg.by + ")" : "") + "!"));
-    else if (V.you && lg.id !== V.you.id){
-      const box = el("div", "stnask"); box.append(el("p", "wait", lg.name + " tippt „" + lg.text + "“, das zählt bisher als falsch. Stimmt es doch?"));
-      const ok = el("button", "btn", "✓ Doch richtig"); ok.type = "button"; ok.onclick = () => act("stnOk"); box.append(ok); c.appendChild(box);
-    } else c.appendChild(el("p", "err", "„" + lg.text + "“ ist es nicht. Die anderen können es noch als richtig werten."));
+    const box = el("div", "stn-tipp " + (lg.ok ? "ok" : "falsch")), zeile = el("p");
+    zeile.append(handySymbol(lg.ok ? "haken" : "weg"), lg.ok ? lg.name + " hat’s erraten: „" + lg.text + "“" : lg.name + " tippt „" + lg.text + "“.");
+    box.append(zeile);
+    if (!lg.ok && lg.id !== V.you.id){
+      box.append(el("small", null, "Als falsch gewertet. Stimmt es doch?"));
+      const ok = el("button", "nebentaste", "Doch richtig"); ok.type = "button"; ok.onclick = () => act("stnOk"); box.append(ok);
+    } else if (!lg.ok) box.append(el("small", null, "Die anderen können es noch als richtig werten."));
+    else if (lg.by) box.append(el("small", null, "Bestätigt von " + lg.by + "."));
+    mitte.append(box);
   }
-  const myTurn = V.you && V.turn === V.you.id;
-  if (me.solved) c.appendChild(el("p", "result", "Du bist " + me.ident + "! " + me.solved.rank + ". Platz, +" + me.solved.pts));
-  if (myTurn){
-    c.appendChild(el("p", "result", "Du bist dran!"));
-    c.appendChild(el("p", "wait", "Stell laut Ja/Nein-Fragen über dich. Bei einem „Nein“ ist die nächste Person dran."));
-    const f = el("form", "row"), i = el("input", "text"); i.id = "stn-guess-" + V.turnN; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false; i.placeholder = "Dein Tipp"; i.style.flex = "1";
-    const gid = i.id; f.append(i, el("button", "big", "Raten"));
-    f.onsubmit = e => { e.preventDefault(); const x = $(gid), t = x.value.trim(); if (!t) return; x.blur(); act("stnGuess", { text:t }); };
-    c.appendChild(f);
-    c.appendChild(el("p", "secret", "Ein Tipp beendet deinen Zug, egal ob richtig oder falsch."));
-  } else if (me.inGame && V.turnName) c.appendChild(el("p", "result", V.turnName + " ist dran"));
-  if (me.inGame && V.endAt){ const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, V.tempo)); c.appendChild(l); }
-  if (me.inGame){ const no = el("button", "big full stnno", "Nein, nächste Person"); no.type = "button"; const n = V.turnN; no.onclick = () => act("stnNo", { n }); c.appendChild(no); }
-  stnList(c, false);
-  if (!me.solved && me.inGame) c.appendChild(el("p", "secret", "Deine eigene Person siehst du nicht, die anderen schon."));
+  let form = null;
+  if (dran){
+    const gid = "stn-guess-" + V.turnN, feld = el("div", "stn-feld"), lab = el("label", null, "Dein Tipp"), i = el("input", "handy-eingabe");
+    form = el("form"); form.id = "stn-form";
+    lab.htmlFor = gid;
+    i.id = gid; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false; i.enterKeyHint = "send"; i.placeholder = "Wer bist du?";
+    form.append(i);
+    form.onsubmit = e => { e.preventDefault(); const x = $(gid), t = x ? x.value.trim() : ""; if (!t) return; x.blur(); act("stnGuess", { text:t }); };
+    feld.append(lab, form, el("p", "stn-hinweis", "Ein Tipp beendet deinen Zug."));
+    mitte.append(feld);
+  }
+  mitte.append(stnListenkopf(), stnListe(false), mehrPfeil("Weitere Namen"));
+  if (!me.inGame){ fuss.append(handyBestaetigt("Diese Runde schaust du zu.", "Hör gut zu!", "ohr")); return; }
+  const n = V.turnN, nein = handyTaste("Nein, nächste Person", () => act("stnNo", { n }), dran ? "nebentaste" : "haupttaste");
+  nein.querySelector(".handy-symbol")?.remove();
+  if (dran){
+    const rate = el("button", "haupttaste", "Raten"); rate.type = "submit"; rate.setAttribute("form", form.id); rate.append(handySymbol("pfeil"));
+    fuss.classList.add("stapel"); fuss.append(nein, rate);
+  } else fuss.append(nein);
 }
 
 /* ---------- Der Spion ---------- */
-let spyPick = null, spyRoundKey = "";
+// Visuell 17 · „Ortsakte“: Außen sehen alle Handys gleich aus, egal welche Rolle. Ort antippen, zum Prüfen halten,
+// loslassen, dann verdeckt bestätigen. Vorgemerkter Ort, Abstimmungswunsch und Stimme stehen nur auf der gehaltenen Karte.
+// Alle merken sich den Ort nur lokal, allein das Handy des Spions schickt den Rateversuch.
+let spyPick = null, spyGeprueft = false, spyNotiz = null, spyRoundKey = "";
+const spyHalten = () => V.game === "spy" && ["talk", "vote", "last"].includes(V.phase);
+function spyPaare(me){
+  return me.spy ? [["Ort", "Unbekannt"], ["Rolle", "Spion"]] : [["Ort", me.place || "…"], ["Rolle", me.role || "Gast"]];
+}
+function spyOrte(){
+  const g = el("div", "spy-orte");
+  for (const o of V.places){
+    const b = el("button", "spy-ort", o); b.type = "button";
+    b.onclick = () => { spyPick = spyPick === o ? null : o; spyGeprueft = false; dranVibe(10); render(); };
+    g.append(b);
+  }
+  return g;
+}
 function renderSpy(c){
-  const rk = V.code + "|" + V.round + "|" + V.phase;
-  if (rk !== spyRoundKey){ spyRoundKey = rk; spyPick = null; }
-  const me = V.mine || {};
-  c.appendChild(el("p", "eyebrow", "Der Spion · Runde " + (V.round + 1) + " / " + V.total));
-  const placeGrid = (canPick) => {
-    const g = el("div", "plgrid");
-    V.places.forEach(o => { const b = el("button", null, o); b.type = "button"; b.setAttribute("aria-pressed", spyPick === o);
-      b.onclick = () => { if (!canPick()) return; spyPick = spyPick === o ? null : o; render(); }; g.appendChild(b); });
-    return g;
-  };
-  if (V.phase === "talk"){
-    c.appendChild(kartenKnopf("Karte ansehen"));
-    const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, V.time)); c.appendChild(l);
-    c.appendChild(el("p", "wait", V.starter + " fängt an. Stellt euch reihum Fragen zum Ort."));
-    const r = el("button", "big full", me.ready ? "Abstimmen gewünscht ✓" : "Abstimmen!"); r.setAttribute("aria-pressed", !!me.ready);
-    r.onclick = () => { buzzFeel(); act("spyReady"); }; c.appendChild(r);
-    c.appendChild(el("p", "eyebrow", "Mögliche Orte"));
-    c.appendChild(placeGrid(() => me.spy));
-    if (me.spy && spyPick){
-      const b = el("button", "big full", "„" + spyPick + "“ raten"); b.style.setProperty("--c", "var(--bad)");
-      b.onclick = () => { const x = spyPick; spyPick = null; buzzFeel(); act("spyGuess", { place:x }); }; c.appendChild(b);
-      c.appendChild(el("p", "secret", "Richtig: +4 für dich. Falsch: alle anderen bekommen +2."));
+  const rk = V.code + "|" + V.round;   // vorgemerkter Ort gilt die ganze Runde, auch in der letzten Chance
+  if (rk !== spyRoundKey){ spyRoundKey = rk; spyPick = null; spyGeprueft = false; spyNotiz = null; }
+  const me = V.mine || {}, runde = "Runde " + (V.round + 1) + " von " + V.total;
+  if (V.phase === "reveal"){
+    const pts = V.roundPts ? V.roundPts[V.you.id] || 0 : 0;
+    const head = { guessOk:"Der Spion hat den Ort erraten!", guessBad:"Der Spion hat sich verraten!", escaped:"Der Spion ist entkommen!",
+                   caught:"Der Spion wurde geschnappt!", lastOk:"Geschnappt, aber den Ort erraten!" }[V.outcome] || "Auflösung";
+    const unten = warteSeite(c, runde, head, "Blick zum TV", "Dort steht die ganze Auflösung.", "lupe");
+    unten.append(el("p", "result aufl-punkte", "+" + pts + (pts === 1 ? " Punkt" : " Punkte")),
+      el("p", "wait", (V.spyId === V.you.id ? "Du warst der Spion." : "Der Spion war " + V.spyName + ".") + " Der Ort war:"),
+      el("p", "ans aufl-wert", V.place));
+    return;
+  }
+  const { mitte, fuss } = handyRahmen(c, { id:"spy", name:"Spion" }, V.you, connOk);
+  c.classList.add("spy-seite");
+  fuss.removeAttribute("aria-live");
+  fuss.classList.add("stapel");
+  const offen = gehalten !== null, wahl = V.phase === "vote", last = V.phase === "last";
+  const hilfe = el("p", "kartenhilfe"); hilfe.id = "kartenhilfe"; hilfe.hidden = true;
+  hilfe.append("Taste halten zeigt deine Karte, Loslassen verdeckt sie. Leertaste oder Eingabetaste halten geht auch.");
+  if (wahl){
+    mitte.append(handyInfo("Abstimmung"), handyAufgabe("Wer ist der Spion?"), el("p", "spy-regel", "Antippen gibt deine Stimme ab. Du kannst noch wechseln."));
+    const g = el("div", "spy-wahl");
+    for (const p of V.prog.filter(p => p.id !== V.you.id)){
+      const b = el("button", "spy-person"); b.type = "button";
+      b.append(...avs(p), el("span", null, p.name));
+      b.onclick = () => { buzzFeel(); act("spyVote", { id:p.id }); };
+      g.append(b);
     }
+    mitte.append(g, hilfe);
+    const geheim = el("div", "spy-privat"); geheim.id = "kartentext";
+    const stimme = me.vote && V.prog.find(p => p.id === me.vote);
+    geheim.append(offen ? (stimme ? "✓ Abgegeben · " + stimme.name : "Noch keine Stimme") : "Deine Stimme bleibt geheim.");
+    fuss.append(geheim, halteTaste("haupttaste", ["Halten zum Prüfen", "Loslassen zum Verdecken"]));
     return;
   }
-  if (V.phase === "vote"){
-    const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, 60)); c.appendChild(l);
-    c.appendChild(el("p", "result", me.vote ? "Getippt! Du kannst noch wechseln." : "Wer ist der Spion?"));
-    const d = el("div", "vote");
-    V.prog.filter(p => p.id !== V.you.id).forEach((p, i) => {
-      const b = el("button"); b.append(el("b", null, LETTER(i)), ...avs(p), p.name); b.setAttribute("aria-pressed", me.vote === p.id);
-      b.onclick = () => { buzzFeel(); act("spyVote", { id:p.id }); }; d.appendChild(b);
-    });
-    c.appendChild(d);
-    return;
+  mitte.append(handyInfo(last ? "Letzte Chance" : runde), handyAufgabe(last ? "Welcher Ort ist es?" : "Stellt euch Fragen zum Ort."));
+  if (last) mitte.querySelector(".aufgabe").classList.add("aufl-wert");
+  if (offen){
+    const platz = karteBauen(() => ({ paare:spyPaare(me),
+      notiz:me.spy ? (spyPick ? spyPick + " raten" : "Kein Ort gewählt")
+        : spyPick ? spyPick + " vormerken" : spyNotiz ? "Vorgemerkt: " + spyNotiz : "Kein Ort vorgemerkt" }));
+    mitte.append(platz, el("p", "spy-regel", last ? "Ein letzter Versuch." : me.ready ? "Abstimmung gewünscht." : "Keine Abstimmung gewünscht."));
+  } else mitte.append(el("p", "spy-regel", last ? "Der Spion hat einen letzten Versuch." : V.starter + " beginnt. Wer antwortet, fragt weiter."), spyOrte());
+  mitte.append(hilfe);
+  if (!last){
+    const w = el("button", "nebentaste", "Abstimmung wünschen"); w.type = "button";
+    w.onclick = () => { buzzFeel(); act("spyReady"); };
+    fuss.append(w);
   }
-  if (V.phase === "last"){
-    const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, 30)); c.appendChild(l);
-    if (me.spy){
-      c.appendChild(el("p", "bigteam", "Erwischt!"));
-      c.appendChild(el("p", "result", "Letzte Chance: Welcher Ort ist es? Richtig gibt 3 Punkte."));
-      c.appendChild(placeGrid(() => true));
-      if (spyPick){ const b = el("button", "big full", "„" + spyPick + "“ raten"); b.onclick = () => { const x = spyPick; spyPick = null; buzzFeel(); act("spyGuess", { place:x }); }; c.appendChild(b); }
-    } else {
-      c.appendChild(el("p", "bigteam", V.spyName + " ist der Spion!"));
-      c.appendChild(el("p", "wait", "Jetzt hat " + V.spyName + " noch eine letzte Chance, den Ort zu erraten …"));
-    }
-    return;
+  if (spyPick && spyGeprueft && !offen){
+    const ok = el("button", "nebentaste", "Auswahl bestätigen"); ok.type = "button";
+    ok.onclick = () => {
+      const x = spyPick; spyPick = null; spyGeprueft = false; buzzFeel();
+      if (me.spy) act("spyGuess", { place:x }); else spyNotiz = x;
+      render();
+    };
+    fuss.append(ok);
   }
-  const pts = V.roundPts ? V.roundPts[V.you.id] || 0 : 0;
-  const head = { guessOk:"Der Spion hat den Ort erraten!", guessBad:"Der Spion hat sich verraten!", escaped:"Der Spion ist entkommen!",
-                 caught:"Der Spion wurde geschnappt!", lastOk:"Geschnappt, aber den Ort erraten!" }[V.outcome];
-  c.appendChild(el("p", "bigteam", "+" + pts + (pts === 1 ? " Punkt" : " Punkte")));
-  c.appendChild(el("p", "result", head));
-  c.appendChild(el("p", "wait", (V.spyId === V.you.id ? "Du warst der Spion." : "Der Spion war " + V.spyName + ".") + " Der Ort war:"));
-  c.appendChild(el("p", "ans aufl-wert", V.place));
-  c.appendChild(el("p", "secret", "Die ganze Auflösung steht am Fernseher."));
+  fuss.append(halteTaste("haupttaste", ["Karte ansehen · halten", "Loslassen zum Verdecken"]));
 }
 
 /* ---------- Mafia ---------- */

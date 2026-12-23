@@ -45,7 +45,7 @@ header.top{flex-wrap:wrap;row-gap:10px}
 .stage{position:relative;flex:1;display:flex;flex-direction:column;gap:clamp(10px,2vh,22px);align-items:center;justify-content:center;text-align:center;min-height:0}
 .stage.top{justify-content:flex-start}
 .stage > p{margin-block:0}
-.stage > :is(p,h1,h2,.ctrl,.chips,.slf-top,.stn-grid),.stage :is(.bopt,.g,.podium,.hints,.places,.slf-row,.drawhead){overflow-wrap:anywhere;min-width:0}
+.stage > :is(p,h1,h2,.ctrl,.chips,.slf-top),.stage :is(.bopt,.g,.podium,.hints,.slf-row,.drawhead){overflow-wrap:anywhere;min-width:0}
 .eyebrow{font:700 clamp(15px,1.4vw,20px) var(--body);color:var(--muted);margin:0}
 .eyebrow b{color:var(--gold)}
 .hq{font:700 clamp(28px,min(3.4vw,5.6vh),52px)/1.2 var(--body);margin:0;max-width:30ch;text-wrap:balance}
@@ -301,55 +301,64 @@ header.top{flex-wrap:wrap;row-gap:10px}
 .bopt.truth .let{background:var(--ok)}
 .bopt .tag{align-self:flex-start;font:800 13px var(--display);color:var(--ink);background:var(--ok);padding:3px 8px;border-radius:7px}
 /* Wer bin ich: Hinweise */
-/* Der Spion */
-.places{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;max-width:1200px}
-.places span{flex:1 1 190px;max-width:235px;background:var(--ink);border:2px solid var(--line);border-radius:var(--r-ctl);padding:9px 12px;font:700 clamp(15px,1.3vw,20px) var(--body);text-align:center}
+/* Visuell 17 · Spion „Ortsakte“: alle Orte in vier Spalten auf der hellen Tafel, Abstimmung nur mit Lupe und Satz */
+.inhalt .spy-frage{font-size:min(4.6vw,8.2vh)}
+.inhalt .spy-akte{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:min(1.5vw,2.6vh);width:min(78vw,1500px);margin-top:min(.8vw,1.4vh);text-align:left}
+.spy-akte span{min-width:0;padding:min(1.2vw,2.1vh) .2vw;border-top:.12vw solid color-mix(in srgb,var(--bg-hi) 30%,transparent);
+  color:var(--ink);font:800 min(1.75vw,3.1vh)/1.15 var(--body);overflow-wrap:anywhere}
+.spy-wahltafel{display:flex;align-items:center;justify-content:center;gap:min(4vw,7vh);text-align:left}
+.spy-wahltafel>.handy-symbol{width:min(12vw,21vh);height:auto;aspect-ratio:1;color:var(--ink);stroke-width:1.7}
+.spy-wahltafel .hq{margin-top:1vh}
 .spyname{font:900 clamp(44px,6vw,96px)/1 var(--display);letter-spacing:-.04em;color:var(--bad);margin:0}
 .hq .spyname{font-size:inherit;display:inline}
-/* Wortbombe */
-.wb-topic{font:900 clamp(40px,min(6vw,9vh),100px)/1 var(--display);letter-spacing:-.03em;margin:0;text-wrap:balance}
+.spy-liste .slf-ans.spion{text-decoration:none;opacity:1}
+/* Visuell 19 · Wortbombe „Am Zug“: Thema auf der Tafel, darunter Bombe und die Person am Zug */
+.wb-topic{font:900 clamp(40px,min(5.6vw,10vh),110px)/1 var(--display);letter-spacing:-.03em;margin:0;text-wrap:balance}
 .wb-topic b{color:var(--beere,var(--gold))}
-.wb-topic.teil{font-size:clamp(30px,min(4.2vw,7vh),70px);color:#68415a}
+.wb-topic.teil{font-size:clamp(30px,min(4.2vw,7vh),70px);color:var(--beere)}
 .wb-topic.teil b{font-size:1.45em;letter-spacing:.04em;white-space:nowrap}
-.wb-row{display:flex;align-items:center;justify-content:center;gap:clamp(16px,3vw,56px)}
-.wb-bomb{--beat:720ms;width:clamp(120px,min(14vw,24vh),240px);aspect-ratio:1;flex:none}
-.wb-bomb svg{width:100%;height:100%;overflow:visible}
-.wb-bomb.live svg{animation:wbPulse var(--beat) ease-in-out infinite}
-.wb-bomb.live .wb-spark{animation:wbSpark .18s steps(2) infinite;transform-origin:104px 14px}
-.wb-bomb:not(.live) .wb-spark{display:none}
+.wb-buehne{display:grid;justify-items:center;gap:min(1vw,1.8vh);margin-top:min(1.6vw,2.8vh)}
+.wb-zug{display:flex;align-items:center;justify-content:center;gap:min(5vw,9vh)}
+.wb-bomb{--beat:720ms;width:min(12vw,21vh);flex:none}
+.wb-holder{display:flex;align-items:center;gap:min(1.6vw,2.8vh);min-width:0;text-align:left}
+.wb-holder .wb-av{width:min(9vw,16vh);height:auto;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 .3vw var(--gold)}
+.wb-wer{display:grid;gap:.6vh;min-width:0}
+.wb-wer strong{max-width:9ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gold);
+  font:900 min(4.6vw,8.2vh)/1.05 var(--display);letter-spacing:-.04em;text-shadow:0 .05em var(--ink)}
+.wb-wer span{font:800 min(1.8vw,3.2vh) var(--body);color:var(--fg)}
+.wb-zeile{margin:0;font:800 min(1.9vw,3.4vh)/1.2 var(--body);color:var(--muted);text-shadow:0 .1em var(--ink)}
+.wb-zeile.einspruch{color:var(--gold)}
+.inhalt .wb-bang{margin:0;color:var(--bad);font:900 min(11vw,19vh)/.95 var(--display);letter-spacing:-.04em}
+@media (prefers-reduced-motion:no-preference){.wb-bomb.live svg{animation:wbPulse var(--beat) ease-in-out infinite}}
+@keyframes wbPulse{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.07) rotate(2deg)}}
+/* Visuell 18 · Stirnraten „Doppelliste“: zwei Spalten mit je sechs breiten Zeilen direkt auf der Bühne */
+.inhalt .stn-doppel{display:grid;justify-items:center;gap:min(1.2vw,2.1vh);width:100%}
+.stn-dran{display:flex;align-items:baseline;gap:min(2vw,3.5vh);max-width:100%;padding:min(.8vw,1.4vh) min(3vw,5.3vh);border-radius:var(--r-rund);
+  background:color-mix(in srgb,var(--ink) 80%,transparent);border:.12vw solid var(--line)}
+.stn-dran strong{font:900 min(3.4vw,6vh)/1.1 var(--display);letter-spacing:-.04em;color:var(--fg);overflow-wrap:anywhere}
+.stn-dran strong b{color:var(--gold)}
+.stn-dran span{font:700 min(1.6vw,2.85vh) var(--body);color:var(--muted)}
+.stn-zeilen{list-style:none;margin:0;padding:0;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:min(.6vw,1.1vh) min(1.4vw,2.5vh)}
+.stn-zeilen li{display:grid;grid-template-columns:auto minmax(0,1.2fr) minmax(0,1fr);align-items:center;column-gap:min(1vw,1.8vh);min-height:min(4vw,7.1vh);
+  padding:min(.35vw,.6vh) min(1vw,1.8vh);border-radius:var(--r-ctl);background:var(--panel);border:.12vw solid var(--line);box-shadow:0 .3vh var(--ink);text-align:left}
+.stn-zeilen .avatar{width:min(3.1vw,5.5vh);height:auto;aspect-ratio:1}
+.stn-zeilen b{font:800 min(1.65vw,2.95vh)/1.15 var(--body);color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stn-status{display:flex;align-items:center;gap:.5vw;min-width:0;padding-left:min(1vw,1.8vh);border-left:.12vw solid var(--line);
+  font:800 min(1.5vw,2.7vh)/1.15 var(--body);color:var(--muted);overflow-wrap:anywhere}
+.stn-status .handy-symbol,.stand-pille b .handy-symbol{width:1.15em;height:1.15em}
+.stn-zeilen li.dran{border-color:var(--gold);box-shadow:inset 0 0 0 .1vw var(--gold),0 .3vh var(--ink)}
+.stn-zeilen li.dran :is(b,.stn-status){color:var(--gold)}
+.stn-zeilen li.geloest .stn-status{color:var(--ok)}
+.stn-zeilen small{grid-column:2 / -1;font:700 min(1.15vw,2vh) var(--body);color:var(--muted)}
+.stand-pille b:has(.handy-symbol){display:inline-flex;align-items:center;gap:.5em}
+.stn-letzter.ok b{color:var(--ok)}
+.stn-letzter.falsch b{color:var(--fg)}
+.stn-letzter.falsch .handy-symbol{color:var(--bad)}
 /* Reaktionen vom Handy: steigen am linken Rand auf, fest über allem, verändern das Layout nicht */
 #reaktTV{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
 #reaktTV .reakt{position:absolute;bottom:-12vh;font-size:9vh;line-height:1;animation:reaktAuf 2.5s cubic-bezier(.2,.7,.4,1) forwards;filter:drop-shadow(0 .4vh .8vh rgba(0,0,0,.4))}
 @keyframes reaktAuf{0%{transform:translate(0,0) scale(.6);opacity:0}12%{opacity:1;transform:translate(0,-12vh) scale(1.1)}80%{opacity:1}100%{transform:translate(var(--dx),-70vh) scale(1);opacity:0}}
 @media (prefers-reduced-motion:reduce){#reaktTV .reakt{animation:reaktRuhig 2.5s forwards;bottom:12vh}@keyframes reaktRuhig{0%,100%{opacity:0}15%,80%{opacity:1}}}
-@keyframes wbPulse{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.07) rotate(2deg)}}
-@keyframes wbSpark{50%{transform:scale(1.35) rotate(20deg);opacity:.75}}
-.wb-holder{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
-.wb-holder .wb-av{width:clamp(80px,min(9vw,15vh),150px);height:clamp(80px,min(9vw,15vh),150px);border:5px solid var(--c);border-radius:50%}
-.wb-name{font:900 clamp(34px,min(4.6vw,8vh),76px)/1 var(--display);margin:0;letter-spacing:-.03em;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wb-name b{color:var(--c)}
-.wb-holder .muted{margin:0;font-weight:800;color:#68415a}
-.wb-obj{color:var(--bad);font-size:clamp(24px,3vw,44px)}
-.wb-log .chip{background:var(--panel);border:2px solid var(--c);color:var(--fg)}
-.wb-log .chip.obj{text-decoration:line-through;opacity:.7}
-.wb-boom{display:grid;place-items:center;animation:wbShake .5s ease-out}
-.wb-bang{font:900 clamp(80px,min(14vw,22vh),230px)/.9 var(--display);color:#ffcf3f;letter-spacing:-.04em;
-  text-shadow:0 0 0 #28132f,5px 5px 0 #ff5a3c,10px 10px 0 #28132f;transform:rotate(-6deg)}
-@keyframes wbShake{0%{transform:scale(.3)}40%{transform:scale(1.15) rotate(3deg)}60%{transform:translateX(-12px)}80%{transform:translateX(9px)}100%{transform:none}}
-@media (prefers-reduced-motion:reduce){.wb-bomb.live svg,.wb-bomb.live .wb-spark,.wb-boom{animation:none}}
-/* Stirnraten */
-.stn-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(8px,1.2vw,16px);max-width:1500px}
-.stn-card{display:flex;flex-direction:column;align-items:center;gap:4px;width:clamp(120px,11vw,190px);padding:12px 8px;border-radius:20px;background:var(--panel);border:3px solid transparent;text-align:center}
-.stn-card .avatar{width:clamp(48px,5vw,80px);height:clamp(48px,5vw,80px)}
-.stn-card b{font:800 clamp(16px,1.3vw,22px) var(--display);color:var(--c);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.stn-card .id{font:900 clamp(17px,1.5vw,26px)/1.1 var(--display);color:var(--gold);overflow-wrap:anywhere}
-.stn-card .id.q{color:var(--muted);letter-spacing:.12em}
-.stn-card small{color:var(--muted);font-weight:700}
-.stn-card.turn{border-color:var(--gold);transform:translateY(-4px)}
-.stn-card.solved .id{color:var(--ok)}
-.stn-turn{font-size:clamp(44px,min(6.5vw,10vh),110px)}
-.stn-last{font-size:clamp(24px,2.8vw,44px);color:var(--muted)}
-.stn-last.ok{color:var(--ok)}
 @media (max-width:900px){ .slf-row{grid-template-columns:1fr} }
 @media (max-width:900px){ body{padding:14px 16px 20px} }
 
@@ -357,7 +366,7 @@ header.top{flex-wrap:wrap;row-gap:10px}
 .stage .bluff-auftrag{font:700 clamp(20px,min(2vw,3.3vh),32px)/1.2 var(--body);color:var(--muted);margin:0;text-wrap:balance}
 /* Bei knapper Höhe zuerst Abstände und Schmuck reduzieren, dann erst Schrift skalieren. */
 .stage.kompakt{gap:9px}
-.stage.kompakt :is(.bopt,.stn-card,.hints li){padding-block:8px}
+.stage.kompakt :is(.bopt,.hints li){padding-block:8px}
 @media(min-width:981px){
   .stage.kompakt .bopts:has(> :nth-child(7)){width:min(100%,1600px);gap:8px 12px}
   .stage.kompakt .bopts:has(> :nth-child(10)){--spalten:4}
@@ -871,8 +880,8 @@ function sternenbuehne(st, aktionen){
   inhalt.append(...st.childNodes);
   tafel.append(inhalt);
   const links = el("div","spielname"), titel = el("div");
-  const namen = {sch:"Schätz-Duell",leo:"Leopardy",act:"Teamduell",slf:"Stadt-Land-Fluss",bluff:"Bluff-Runde",who:"Wer bin ich?",spy:"Der Spion",mafia:"Mafia",stn:"Stirnraten",wb:"Wortbombe"};
-  const neu = ["sch","leo","act","slf","bluff","who"].includes(key) && !!V.game;   // Visuell 11–16: Zeichen statt Medaille
+  const namen = {sch:"Schätz-Duell",leo:"Leopardy",act:"Teamduell",slf:"Stadt-Land-Fluss",bluff:"Bluff-Runde",who:"Wer bin ich?",spy:"Spion",mafia:"Mafia",stn:"Stirnraten",wb:"Wortbombe"};
+  const neu = ["sch","leo","act","slf","bluff","who","spy","stn","wb"].includes(key) && !!V.game;   // Visuell 11–19: Zeichen statt Medaille
   const zeichenId = key === "bluff" ? "blf" : key;
   const name = key === "act" && V.game && MODE_N[V.mode] || namen[key];
   titel.append(el("strong",null,setup && key !== "mafia" ? "Spieleabend" : name));
@@ -918,9 +927,9 @@ function sternenbuehne(st, aktionen){
   // Knöpfe mit ihren bestehenden Aktionen verschieben. Interaktive Felder bleiben in der Tafel.
   for (const e of inhalt.querySelectorAll(":scope > button,:scope > .ctrl,:scope > .row,.gd-go")) aktionen.append(e);
   if (inhalt.querySelector(".leo-zeilen")) st.classList.add("leo-brett");
-  if (inhalt.querySelector(".slf-gruppe,.blf-doppel")) st.classList.add("leo-brett", "ohne-tafel");   // Visuell 14/15: Antworten direkt auf der Bühne
+  if (inhalt.querySelector(".slf-gruppe,.blf-doppel,.stn-doppel")) st.classList.add("leo-brett", "ohne-tafel");   // Visuell 14/15/18: Antworten direkt auf der Bühne
   if (inhalt.querySelector(".board-wrap")) st.classList.add("act-zeichnen");
-  if (inhalt.querySelector(".board,.board-wrap,.slf-table,.bopts,.stn-grid,.places,.glist,.podium,.dense,.slf-fahrkarte,.maf-rollen")) st.classList.add("breit");
+  if (inhalt.querySelector(".board,.board-wrap,.slf-table,.bopts,.stn-doppel,.spy-akte,.glist,.podium,.dense,.slf-fahrkarte,.maf-rollen")) st.classList.add("breit");
 }
 
 function fitStage(){
@@ -1043,8 +1052,7 @@ function spielstatus(p){
   if (game === "slf" && phase === "write") return p.ok + "/" + V.cats.length + (p.online ? "" : " · offline");
   if (game === "stn" && phase === "write") return p.wrote ? "✓ Person bereit" : "Person fehlt";
   if (game === "bluff" && phase === "write") return p.wrote ? "✓ Fertig" : "Schreibt …";
-  if (game === "spy" && phase === "talk") return p.ready ? "Will abstimmen" : "";
-  if ((game === "bluff" || game === "spy") && phase === "vote") return p.voted ? "✓ Abgestimmt" : "Wählt …";
+  if (game === "bluff" && phase === "vote") return p.voted ? "✓ Abgestimmt" : "Wählt …";   // Spion: kein Einzelstatus, nicht einmal der Zeitpunkt
   return "";
 }
 
@@ -1898,60 +1906,52 @@ function renderWho(st){
   const n = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächstes Rätsel"); n.onclick = () => host("next"); st.appendChild(n);
 }
 
-/* ---------- Der Spion ---------- */
 /* ---------- Wortbombe ---------- */
+// Visuell 19 · „Am Zug“: Thema auf der Tafel, darunter Bombe und die Person am Zug. Kein Übergabeverlauf:
+// beim Einspruch nennt der TV nur die Person, deren Wort geprüft wird.
 let wbTickT = null, wbLastPhase = null, wbSchlag = 0;
 function wbTopicEl(cls){
   const [a, b, c] = wbTopicParts(V.topic), p = el("p", cls);
   p.append(a, el("b", null, b), c); return p;
 }
+function pille(fett, text){
+  const d = el("div", "unter-tafel stand-pille");
+  d.append(el("b", null, fett));
+  if (text) d.append(el("span", "pille-text", text));
+  return d;
+}
 function renderWb(st){
   if (!V.probe) st.appendChild(el("p", "eyebrow", "Runde " + V.round + " · Ziel " + V.goal + " Punkte"));
-  st.appendChild(wbTopicEl("wb-topic" + (V.topic && V.topic.k !== "thema" ? " teil" : "")));
-  const h = V.holder, tc = h && h.team != null ? TC(h.team) : "var(--gold)";
+  const h = V.holder, team = i => i != null && V.teams[i] ? V.teams[i].name : "";
   if (V.phase === "boom"){
     const bo = V.boom || {}, win = V.teams.map((t, i) => i).filter(i => i !== bo.team && V.teams[i].members.length);
-    const k = el("div", "wb-boom"); k.append(el("span", "wb-bang", "BUMM!"));
-    st.appendChild(k);
-    const who = el("p", "hq"), nb = el("b", null, bo.name || "?"); if (bo.team != null) nb.style.color = TC(bo.team);
-    who.append(nb, " hatte die Bombe."); st.appendChild(who);
-    const vd = el("p", "verdict"); vd.append("+1 für ", ...win.flatMap((i, n) => { const b = el("b", null, V.teams[i].name); b.style.color = TC(i); return n ? [" & ", b] : [b]; }));
-    st.appendChild(vd);
+    st.append(el("p", "tafel-titel", "Die Bombe ist geplatzt"), el("p", "wb-bang aufl-wert", "BUMM!"));
+    const who = el("p", "hq"); who.append(el("b", null, bo.name || "?"), " hatte die Bombe" + (team(bo.team) ? " (" + team(bo.team) + ")." : "."));
+    st.append(who);
+    const unten = el("div", "unter-tafel wb-buehne aufl-punkte");
+    unten.append(el("p", "wb-zeile", V.probe ? "Das war die Probe." : "+1 für " + win.map(i => V.teams[i].name).join(" & ")));
+    st.append(unten);
     const done = V.teamScores.some(s => s >= V.goal);
     const nx = el("button", "big", done ? "Zum Endstand" : "Nächste Runde"); nx.onclick = () => host("next"); st.appendChild(nx);
-    st.appendChild(el("p", "muted", done ? "Geht gleich von selbst weiter." : "Die nächste Runde beginnt gleich von selbst."));
     return;
   }
-  const row = el("div", "wb-row");
-  const bomb = el("div", "wb-bomb" + (V.phase === "run" ? " live" : "")); bomb.id = "wb-bomb"; bomb.innerHTML = WB_SVG;
-  const who = el("div", "wb-holder"); who.style.setProperty("--c", tc);
-  if (h){ const a = spielerAvatar(h); a.classList.add("wb-av"); who.append(a); }
-  const nm = el("p", "wb-name"); nm.append(el("b", null, h ? h.name : "…")); who.append(nm);
-  who.append(el("p", "muted", V.phase === "ready" ? "fängt an" : h && h.team != null ? V.teams[h.team].name : ""));
-  row.append(bomb, who); st.appendChild(row);
-  if (V.phase === "ready"){
-    st.appendChild(el("p", "hq", (h ? h.name : "Jemand") + " zündet die Bombe am Handy. Dann ruft ihr laut passende Wörter und gebt sie weiter!"));
-    const go = el("button", "big", "Bombe zünden"); go.onclick = () => host("next"); st.appendChild(go);
-    return;
-  }
-  if (V.prev && V.prev.obj){
-    const e = el("p", "verdict wb-obj"); e.append("✋ Einspruch von ", V.prev.byName || "?", "! Zurück zu ", V.prev.name, ".");
-    st.appendChild(e);
-  }
-  if (V.log && V.log.length){
-    const ch = el("div", "chips wb-log");
-    V.log.forEach(x => { const c = el("span", "chip" + (x.obj ? " obj" : ""), (x.obj ? "✋ " : "") + x.name); c.style.setProperty("--c", TC(x.team)); ch.appendChild(c); });
-    st.appendChild(ch);
-  }
-  const pass = el("button", "btn", "Weitergeben (Leertaste)"); pass.onclick = () => host("wbPass"); st.appendChild(pass);
+  st.append(el("p", "tafel-titel", V.topic && V.topic.k !== "thema" ? "Ruft laut ein Wort mit" : "Ruft laut ein Wort"),
+    wbTopicEl("wb-topic" + (V.topic && V.topic.k !== "thema" ? " teil" : "")));
+  const buehne = el("div", "unter-tafel wb-buehne"), zug = el("div", "wb-zug");
+  const bomb = wbBombe(V.phase === "run"); bomb.classList.add("wb-bomb"); bomb.id = "wb-bomb";
+  const person = el("div", "wb-holder");
+  if (h){ const a = spielerAvatar(h); a.classList.add("wb-av"); person.append(a); }
+  const name = el("div", "wb-wer");
+  name.append(el("strong", null, h ? h.name : "…"), el("span", null, h ? team(h.team) : ""));
+  person.append(name);
+  zug.append(bomb, person);
+  const obj = V.prev && V.prev.obj;
+  buehne.append(zug, el("p", "wb-zeile" + (obj ? " einspruch" : ""), obj ? "Einspruch · zurück zu " + V.prev.name
+    : V.phase === "ready" ? (h ? h.name : "Jemand") + " fängt an." : "Laut rufen, dann weitergeben!"));
+  st.append(buehne);
+  if (V.phase === "ready"){ const go = el("button", "big", "Bombe zünden"); go.onclick = () => host("next"); st.appendChild(go); return; }
+  const pass = el("button", "btn", "Weitergeben · Leertaste"); pass.onclick = () => host("wbPass"); st.appendChild(pass);
 }
-const WB_SVG = `<svg viewBox="0 0 120 120" aria-hidden="true">
-  <path class="wb-fuse" d="M78 30 Q88 12 104 14" fill="none" stroke="#d9b98b" stroke-width="6" stroke-linecap="round"/>
-  <g class="wb-spark"><circle cx="104" cy="14" r="9" fill="#ffd24a"/><circle cx="104" cy="14" r="4.5" fill="#fff"/>
-    <path d="M104 0V5M104 23V28M90 14H95M113 14H118M94 4 97 7M111 21 114 24M114 4 111 7M97 21 94 24" stroke="#ffd24a" stroke-width="3" stroke-linecap="round"/></g>
-  <rect x="62" y="26" width="22" height="16" rx="4" transform="rotate(35 73 34)" fill="#3a2a4a" stroke="#28132f" stroke-width="4"/>
-  <circle cx="54" cy="70" r="40" fill="#3a2a4a" stroke="#28132f" stroke-width="5"/>
-  <ellipse cx="40" cy="54" rx="11" ry="7" transform="rotate(-35 40 54)" fill="#ffffff55"/></svg>`;
 // Ticken am Fernseher: wird mit der Zeit schneller, nach festem Muster (verrät die echte Restzeit nicht)
 function wbSync(){
   const ph = V && V.game === "wb" ? V.phase : null;
@@ -1964,6 +1964,7 @@ function wbSync(){
 function wbTick(){
   wbTickT = null;
   if (!V || V.game !== "wb" || V.phase !== "run" || !V.runAt) return;
+  if (document.documentElement.dataset.aufl === "spannung") return;   // Stille vor dem Knall (auflEmpfang), danach knallt es
   const t = (Date.now() + clockOffset - V.runAt) / 1000, gap = Math.max(170, 720 - t * 9);
   const b = document.getElementById("wb-bomb"); if (b) b.style.setProperty("--beat", gap + "ms");
   klang((t > 30 ? "wbheiss" : "wbtick") + (wbSchlag++ % 4 + 1));   // vier Schläge eines echten Weckers im Wechsel, nach 30 s der hektische
@@ -1985,91 +1986,89 @@ document.addEventListener("keydown", e => {
   e.preventDefault(); host("wbPass");
 });
 
+/* ---------- Stirnraten ---------- */
+// Visuell 18 · „Doppelliste“: zwei Spalten mit breiten Namenszeilen, auch für zwölf lange Namen. Der TV zeigt nur Erratenes.
+function stnZeilen(rev){
+  const ul = el("ul", "stn-zeilen");
+  for (const p of V.prog){
+    const dran = !rev && V.phase === "play" && p.id === V.turn;
+    const li = el("li", (dran ? "dran " : "") + (p.solved ? "geloest" : ""));
+    const status = el("span", "stn-status");
+    if (p.ident){ if (p.solved) status.append(handySymbol("haken")); status.append(p.ident); }
+    else status.append(handySymbol("verdeckt"), dran ? "Am Zug" : rev ? "Nicht erraten" : "Verdeckt");
+    li.append(spielerAvatar(p), el("b", null, p.name), status);
+    if (rev) li.append(el("small", "aufl-punkte", (p.solved ? (V.probe ? "Erraten" : p.rank + ". · +" + p.pts) : "–") + (p.by ? " · von " + p.by : "")));
+    ul.append(li);
+  }
+  return ul;
+}
 function renderStirn(st){
-  const pc = id => PC[V.prog.findIndex(p => p.id === id) % PC.length];
-  const grid = rev => {
-    const g = el("div", "stn-grid");
-    V.prog.forEach(p => {
-      const d = el("div", "stn-card" + (p.id === V.turn && V.phase === "play" ? " turn" : "") + (p.solved ? " solved" : ""));
-      d.style.setProperty("--c", pc(p.id));
-      d.append(spielerAvatar(p), el("b", null, p.name), el("span", "id" + (p.ident ? "" : " q"), p.ident || "???"));
-      if (p.solved) d.append(el("small", null, V.probe ? "Erraten" : p.rank + ". · +" + p.pts));
-      else if (rev) d.append(el("small", null, "nicht erraten"));
-      if (rev && p.by) d.append(el("small", null, "von " + p.by));
-      g.appendChild(d);
-    });
-    return g;
-  };
-  st.appendChild(el("p", "eyebrow", "Stirnraten"));
   if (V.phase === "write"){
-    st.appendChild(el("p", "huge", "Denkt euch Personen aus!"));
-    st.appendChild(el("p", "hq", "Jeder sieht am Handy einen Namen und denkt sich für diese Person jemanden aus. Nicht spicken!"));
-    const n = el("button", "btn", "Fehlende zufällig füllen und los"); n.onclick = () => host("reveal"); st.appendChild(n);
+    st.append(el("p", "eyebrow", "Personen ausdenken"), el("p", "tafel-titel", "Stirnraten"), el("p", "huge", "Denkt euch Personen aus!"),
+      el("p", "hq", "Für wen ihr schreibt, steht auf eurem Handy."));
+    st.append(fortschritt(V.prog.filter(p => p.wrote).length, V.prog.length, "bereit"));
+    const n = el("button", "btn", "Zufällig ergänzen und starten"); n.onclick = () => host("reveal"); st.appendChild(n);
     return;
   }
-  if (V.phase === "reveal"){
-    st.appendChild(el("p", "huge aufl-wert", "Aufgelöst!"));
-    st.appendChild(grid(true));
-    const n = el("button", "btn", "Zur Wertung"); n.onclick = () => host("next"); st.appendChild(n);
-    return;
-  }
-  const lg = V.lastGuess;
-  if (lg && lg.fresh) st.appendChild(el("p", "verdict stn-last" + (lg.ok ? " ok" : ""), lg.ok ? lg.name + " ist " + (V.prog.find(p => p.id === lg.id) || {}).ident + "!" : lg.name + ": „" + lg.text + "“? Leider nein."));
-  const tn = el("p", "huge stn-turn"); const b = el("span", null, V.turnName || "…"); if (V.turn) b.style.color = pc(V.turn); tn.append(b, " ist dran"); st.appendChild(tn);
-  st.appendChild(el("p", "hq", "Ja/Nein-Fragen stellen. Bei einem „Nein“ ist die nächste Person dran."));
+  const rev = V.phase === "reveal", box = el("div", "stn-doppel"), kopf = el("div", "stn-dran");
+  st.append(el("p", "eyebrow", rev ? "Auflösung" : "Fragerunde"));
+  if (rev) kopf.append(el("strong", "aufl-wert", "Aufgelöst!"));
+  else { const t = el("strong"); t.append(el("b", null, V.turnName || "…"), " ist dran"); kopf.append(t, el("span", null, "Stell laut Ja/Nein-Fragen.")); }
+  box.append(kopf, stnZeilen(rev));
+  st.append(box);
+  if (rev){ const n = el("button", "btn", "Zur Wertung"); n.onclick = () => host("next"); st.appendChild(n); return; }
   if (V.endAt) st.append(countdown(V.endAt), timebar(V.endAt, V.tempo));
-  st.appendChild(grid(false));
-  st.appendChild(el("p", "muted", "Am Handy sieht jeder alle Personen außer der eigenen. Hier erscheinen sie erst, wenn sie erraten sind."));
-  const row = el("div", "row"); row.style.justifyContent = "center";
+  const lg = V.lastGuess, k = V.prog.filter(p => p.solved).length;
+  if (lg && lg.fresh){
+    const p = pille("", lg.ok ? "" : "als falsch gewertet");
+    p.classList.add("stn-letzter", lg.ok ? "ok" : "falsch");
+    p.firstChild.append(handySymbol(lg.ok ? "haken" : "weg"), lg.ok ? lg.name + " ist " + ((V.prog.find(x => x.id === lg.id) || {}).ident || lg.text) + "!" : lg.name + " tippt „" + lg.text + "“");
+    st.append(p);
+  } else st.append(pille(k + " von " + V.prog.length + " erraten", "Bei „Nein“ wechselt der Zug."));
+  const row = el("div", "ctrl");
   const no = el("button", "btn", "Nein, weiter"); const n = V.turnN; no.onclick = () => host("next", { n });
   const rv = el("button", "btn", "Auflösen"); rv.onclick = () => host("reveal");
   row.append(no, rv); st.appendChild(row);
 }
+/* ---------- Der Spion ---------- */
+// Visuell 17 · „Ortsakte“: ruhige helle Tafel mit allen Orten. Der TV zeigt weder Einzelne noch eingehende Stimmen oder Wünsche.
+function spyAkte(){ const g = el("div", "spy-akte"); V.places.forEach(o => g.append(el("span", null, o))); return g; }
 function renderSpy(st){
-  const ey = el("p", "eyebrow"); ey.append("Der Spion · Runde "); ey.appendChild(el("b", null, (V.round + 1) + " / " + V.total)); st.appendChild(ey);
-  const pc = id => PC[V.prog.findIndex(p => p.id === id) % PC.length];
-  const places = () => { const g = el("div", "places"); V.places.forEach(o => g.appendChild(el("span", null, o))); return g; };
+  st.append(el("p", "eyebrow", V.phase === "last" ? "Letzte Chance" : "Runde " + (V.round + 1) + " von " + V.total));
   if (V.phase === "talk"){
-    st.appendChild(el("p", "huge", "Wer ist der Spion?"));
-    const s = el("p", "hq"); const b = el("b", null, V.starter); const sp = V.prog.find(p => p.name === V.starter); if (sp) b.style.color = pc(sp.id);
-    s.append(b, " fängt an und stellt jemandem eine Frage zum Ort. Wer gefragt wurde, fragt als Nächstes."); st.appendChild(s);
+    st.append(el("p", "tafel-titel", V.places.length + " mögliche Orte"), el("p", "huge spy-frage", "Wer ist der Spion?"), spyAkte());
     st.append(countdown(V.endAt), timebar(V.endAt, V.time));
-    st.appendChild(el("p", "muted", "Einer dieser Orte ist es:"));
-    st.appendChild(places());
-    const want = V.prog.filter(p => p.ready).length, on = V.prog.filter(p => p.online).length;
-    st.appendChild(el("p", "muted", "Wer einen Verdacht hat, tippt am Handy auf „Abstimmen!“. Ab " + (Math.floor(on / 2) + 1) + " Stimmen geht es los (bisher " + want + ")."));
+    st.append(pille("Stellt euch Fragen zum Ort.", V.starter + " beginnt, wer antwortet, fragt als Nächstes."));
     const n = el("button", "btn", "Jetzt abstimmen"); n.onclick = () => host("reveal"); st.appendChild(n);
     return;
   }
   if (V.phase === "vote"){
-    st.appendChild(el("p", "huge", "Abstimmung!"));
-    st.appendChild(el("p", "verdict", "Wer ist der Spion? Tippt am Handy auf euren Verdacht."));
-    st.append(countdown(V.endAt), timebar(V.endAt, 60));
+    const wahl = el("div", "spy-wahltafel"), text = el("div");
+    text.append(el("p", "huge spy-frage", "Wer ist der Spion?"), el("p", "hq", "Wählt euren Verdacht am Handy."));
+    wahl.append(handySymbol("lupe"), text);
+    st.append(wahl, countdown(V.endAt), timebar(V.endAt, 60), pille("Geheime Abstimmung", "Bis zur Auswertung könnt ihr wechseln."));
     const n = el("button", "btn", "Auswerten"); n.onclick = () => host("reveal"); st.appendChild(n);
     return;
   }
   if (V.phase === "last"){
-    st.appendChild(el("p", "eyebrow", "Entlarvt!"));
-    st.appendChild(el("p", "spyname aufl-wert", V.spyName));
-    st.appendChild(el("p", "verdict", "… ist der Spion! Letzte Chance: Errät " + V.spyName + " noch den Ort, gibt es 3 Punkte."));
-    st.append(countdown(V.endAt), timebar(V.endAt, 30));
-    st.appendChild(places());
+    st.append(el("p", "tafel-titel", "Letzte Chance"), el("p", "huge spy-frage aufl-wert", "Welcher Ort ist es?"), spyAkte());
+    st.append(countdown(V.endAt), timebar(V.endAt, 30), pille("Der Spion hat einen letzten Versuch.", "Ein richtiger Tipp bringt 3 Punkte."));
     const n = el("button", "btn", "Auflösen"); n.onclick = () => host("reveal"); st.appendChild(n);
     return;
   }
   // Auflösung
+  const pc = id => PC[V.prog.findIndex(p => p.id === id) % PC.length];
   const head = { guessOk:"Der Spion hat den Ort erraten!", guessBad:"Der Spion hat sich verraten!", escaped:"Der Spion ist entkommen!",
                  caught:"Der Spion wurde geschnappt!", lastOk:"Geschnappt, aber den Ort erraten!" }[V.outcome];
-  st.appendChild(el("p", "eyebrow", head));
+  st.append(el("p", "tafel-titel", head));
   const sp = el("p", "hq"); sp.append("Der Spion war "); sp.appendChild(el("span", "spyname", V.spyName)); st.appendChild(sp);
   const a = el("p", "ans aufl-wert", V.place); a.appendChild(el("small", null, "war der geheime Ort")); st.appendChild(a);
-  if (V.guess) st.appendChild(el("p", "verdict", V.spyName + " hat auf „" + V.guess + "“ getippt" + (V.guess === V.place ? ", richtig!" : ", falsch.")));
-  if (V.outcome === "escaped") st.appendChild(el("p", "muted", V.accused ? "Verdächtigt wurde stattdessen " + V.accused + "." : "Die Abstimmung ging unentschieden aus."));
-  const list = el("div", "slf-cells"); list.style.justifyContent = "center";
+  if (V.guess) st.appendChild(el("p", "verdict aufl-punkte", V.spyName + " hat auf „" + V.guess + "“ getippt" + (V.guess === V.place ? ", richtig!" : ", falsch.")));
+  if (V.outcome === "escaped") st.appendChild(el("p", "muted aufl-punkte", V.accused ? "Verdächtigt wurde stattdessen " + V.accused + "." : "Die Abstimmung ging unentschieden aus."));
+  const list = el("div", "slf-cells spy-liste aufl-punkte");
   V.prog.slice().sort((x, y) => (V.roundPts[y.id] || 0) - (V.roundPts[x.id] || 0)).forEach(p => {
     const isSpy = p.id === V.spyId, pts = V.roundPts[p.id] || 0;
-    const c = el("span", "slf-ans " + (isSpy ? "bad" : "ok")); c.style.setProperty("--c", isSpy ? "var(--bad)" : pc(p.id));
-    if (isSpy){ c.style.textDecoration = "none"; c.style.opacity = "1"; }
+    const c = el("span", "slf-ans " + (isSpy ? "bad spion" : "ok")); c.style.setProperty("--c", isSpy ? "var(--bad)" : pc(p.id));
     c.append(...avs(p), el("b", null, p.name + ": "), isSpy ? "der Spion" : (p.role || "kam später dazu"), el("span", "pts", pts ? " +" + pts : ""));
     if (p.voteFor) c.appendChild(el("small", null, "tippte auf " + p.voteFor));
     list.appendChild(c);
