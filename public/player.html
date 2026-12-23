@@ -532,6 +532,7 @@ function render(){
   reaktLeiste();
   posen();
   licht();
+  mehrPruefen();
 }
 // Reaktionen: 👏 😂 😱 🥁, der Server sperrt 3 s pro Person (hier nur angedeutet)
 const REAKT = [["klatsch", "👏"], ["lach", "😂"], ["schreck", "😱"], ["tusch", "🥁"]];
@@ -1225,45 +1226,96 @@ function slfSend(ci, id, draft){
   slfSent[id] = key;
   act("slfAns", { ci, text:t, draft, seq:Date.now() });
 }
+// Visuell 14 · Stadt-Land-Fluss „Fahrkarte“: alle Felder untereinander, prüfen beim Feldwechsel oder mit der Taste unten.
+function handyInfo(text){
+  const z = el("div", "sch-info");
+  z.append(el("span", null, text));
+  if (V.endAt){ const t = el("span", "sch-zeit"); t.append(handySymbol("uhr"), countdown(V.endAt)); z.append(t); }
+  return z;
+}
+// „Geht weiter“ am unteren Rand der Mitte, solange darunter noch etwas kommt (mehrPruefen nach jedem Aufbau und beim Scrollen).
+function mehrPfeil(text){
+  const p = el("p", "mehr-pfeil");
+  p.setAttribute("aria-hidden", "true");
+  p.append(handySymbol("pfeil"), text);
+  return p;
+}
+function mehrPruefen(){
+  const m = document.querySelector(".handy-mitte"), p = m && m.querySelector(".mehr-pfeil");
+  if (p) p.classList.toggle("an", m.scrollHeight - m.scrollTop - m.clientHeight > 16);
+}
+document.addEventListener("scroll", e => { if (e.target.classList?.contains("handy-mitte")) mehrPruefen(); }, true);
+addEventListener("resize", mehrPruefen);
+const slfFeld = ci => $("slf-" + V.round + "-" + ci);
 function renderSlf(c){
-  const ncat = V.cats.length;
+  const n = V.cats.length, mine = V.mine || [], runde = "Runde " + (V.round + 1) + " von " + V.rounds;
+  const okN = mine.filter(e => e && e.st === "ok").length;
+  const { mitte, fuss } = handyRahmen(c, { id:"slf", name:"Stadt-Land-Fluss" }, V.you, connOk);
+  c.classList.add("slf-seite");
   if (V.phase === "write"){
-    const top = el("div", "slf-head");
-    top.append(el("span", "slf-letter", V.letter));
-    const cl = el("div", "clockline"); cl.append(countdown(V.endAt), timebar(V.endAt, 120)); top.appendChild(cl);
-    c.appendChild(top);
-    const mine = V.mine || [];
-    const okN = mine.filter(e => e && e.st === "ok").length;
-    c.appendChild(el("p", "secret", okN + " von " + ncat + " richtig. Wer zuerst alle hat, stoppt die Runde für alle!"));
+    const kopf = el("div", "slf-kopf"), stand = el("div", "slf-stand"), striche = el("div", "sch-schritte");
+    striche.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < n; i++) striche.append(el("span", i < okN ? "fertig" : ""));
+    stand.append(el("b", null, okN + " von " + n + " richtig"), striche);
+    kopf.append(el("span", "slf-buchstabe", V.letter), stand);
+    const felder = el("div", "slf-felder");
     V.cats.forEach((cat, ci) => {
       const e = mine[ci], id = "slf-" + V.round + "-" + ci;
-      const f = el("form", "slf-field" + (e ? " " + e.st : ""));
+      const f = el("form", "slf-feld" + (e && e.t ? " " + e.st : ""));
       const lab = el("label", null, cat); lab.htmlFor = id;
-      const row = el("div", "slf-in");
-      const i = el("input", "text"); i.id = id; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false; i.maxLength = 40; i.placeholder = V.letter + " …";
+      const zeile = el("div", "slf-eingabe");
+      const i = el("input", "slf-wort"); i.id = id; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false; i.maxLength = 40; i.placeholder = V.letter + " …";
+      i.enterKeyHint = ci < n - 1 ? "next" : "done";
       if (e) i.value = e.t;   // nur für neue Felder (z. B. nach Neuladen), getippter Text bleibt beim Update stehen
       // Beim Tippen kurz danach als Entwurf speichern (zählt, falls die Zeit abläuft), beim Verlassen/Enter prüfen lassen
       i.oninput = () => { clearTimeout(slfTimers[id]); slfTimers[id] = setTimeout(() => slfSend(ci, id, true), 700); };
       i.onblur = () => slfSend(ci, id, false);
-      f.onsubmit = ev => { ev.preventDefault(); slfSend(ci, id, false); const nx = $("slf-" + V.round + "-" + (ci + 1)); if (nx) nx.focus(); else { const x = $(id); if (x) x.blur(); } };
-      const ic = el("span", "slf-st", !e || e.st === "draft" ? "" : e.st === "ok" ? "✓" : e.st === "bad" ? "✗" : "…");
-      row.append(i, ic); f.append(lab, row);
-      if (e && e.st === "bad") f.appendChild(el("small", "slf-hint", e.hint || "Passt nicht"));
-      if (e && e.st === "pend") f.appendChild(el("small", "slf-hint", "KI prüft …"));
-      c.appendChild(f);
+      f.onsubmit = ev => { ev.preventDefault(); slfWeiter(ci); };
+      const kurz = e && e.st === "bad" && e.hint && e.hint.length <= 16;
+      const st = !e || !e.t ? "" : e.st === "ok" ? "✓ Richtig" : e.st === "bad" ? "✗ " + (kurz ? e.hint : "Falsch") : e.st === "pend" ? "KI prüft …" : "Entwurf";
+      zeile.append(i, el("span", "slf-status", st));
+      f.append(lab, zeile);
+      if (e && e.st === "bad" && e.hint && !kurz) f.append(el("small", "slf-grund", e.hint));
+      felder.append(f);
     });
+    mitte.append(handyInfo(runde), handyAufgabe("Finde " + n + " Wörter mit " + V.letter + "."), kopf, felder);
+    fuss.append(el("p", "slf-notiz", "Beim Feldwechsel wird dein Wort geprüft."));
+    const b = el("button", "haupttaste", "Wort prüfen");
+    b.type = "button";
+    b.append(handySymbol("pfeil"));
+    b.onpointerdown = e => e.preventDefault();   // der Fokus bleibt im Feld, bis geprüft ist
+    b.onclick = () => {
+      const a = document.activeElement, pre = "slf-" + V.round + "-";
+      let ci = a && a.id && a.id.startsWith(pre) ? +a.id.slice(pre.length) : -1;
+      if (ci < 0) ci = V.cats.findIndex((_, k) => { const x = slfFeld(k), e = mine[k]; return x && x.value.trim() && (!e || e.st === "draft" || e.t !== x.value.trim()); });
+      if (ci < 0){ const leer = V.cats.findIndex((_, k) => slfFeld(k) && !slfFeld(k).value.trim()); if (leer >= 0) slfFeld(leer).focus(); return; }
+      dranVibe(10);
+      slfWeiter(ci);
+    };
+    fuss.append(b);
     return;
   }
-  if (V.phase === "review"){
-    c = warteSeite(c, "Buchstabe " + V.letter, V.stopBy ? "Stopp! " + V.stopBy + " war am schnellsten." : "Zeit um!", "Blick zum TV", "Dort könnt ihr die Antworten prüfen.");
-    const myPts = V.roundPts ? V.roundPts[V.you.id] || 0 : 0;
-    c.appendChild(el("p", "bigteam aufl-wert", "+" + myPts + " Punkte"));
-    const mine = V.mine || [];
-    const list = el("div", "rank");
-    V.cats.forEach((cat, ci) => { const e = mine[ci]; const row = el("div"); row.style.setProperty("--c", e && e.st === "ok" ? "var(--ok)" : "var(--bad)");
-      row.append(el("span", null, cat + ": " + (e ? e.t : "–")), el("span", "num", e && e.st === "ok" ? "✓" : "✗")); list.appendChild(row); });
-    c.appendChild(list);
-  }
+  // Auswertung: das eigene Blatt, die Korrektur gehört dem Fernseher.
+  c.classList.add("slf-pruefen");
+  const pts = V.roundPts ? V.roundPts[V.you.id] || 0 : 0;
+  const bilanz = el("div", "slf-bilanz aufl-punkte");
+  bilanz.append(el("strong", pts ? "aufl-sprung" : "", "+" + pts + (pts === 1 ? " Punkt" : " Punkte")), el("span", null, okN + " von " + n + " richtig"));
+  const liste = el("div", "slf-felder slf-ergebnis aufl-wert");
+  V.cats.forEach((cat, ci) => {
+    const e = mine[ci], st = !e || !e.t ? "leer" : e.st, karte = el("div", "slf-feld " + st), links = el("div");
+    links.append(el("span", "slf-kat", cat), el("strong", null, e && e.t ? e.t : "–"));
+    karte.append(links, el("span", "slf-status", st === "ok" ? "✓ Richtig" : st === "bad" ? "✗ Falsch" : st === "pend" ? "KI prüft …" : "Ausgelassen"));
+    liste.append(karte);
+  });
+  mitte.append(handyInfo(runde + " · " + V.letter), handyAufgabe(V.stopBy ? "Stopp! " + V.stopBy + " war am schnellsten." : "Zeit um! Prüfe deine Antworten."), bilanz, liste);
+  const grund = mine.find(e => e && e.st === "bad" && e.hint);
+  if (grund) mitte.append(el("p", "slf-notiz", grund.t + ": " + grund.hint));
+  fuss.append(handyBestaetigt("Dort könnt ihr die Wertung ändern.", "Blick zum TV", "tv"));
+}
+function slfWeiter(ci){
+  slfSend(ci, "slf-" + V.round + "-" + ci, false);
+  const nx = slfFeld(ci + 1);
+  if (nx) nx.focus(); else slfFeld(ci)?.blur();
 }
 
 /* ---------- Bluff-Runde ---------- */
@@ -1288,56 +1340,95 @@ async function neuAbgeben(aktion, daten){
   aenderung = !ok && versuch.aendert ? { abschnitt } : null;
   render();
 }
+// Visuell 15 · Bluff „Doppelreihe“: Antippen markiert nur, abgegeben wird mit der festen Taste unten.
+// Bis zur Auflösung sehen alle Antworten gleich aus; nur die eigene Lüge bleibt verdeckt und gesperrt.
+let blfMarke = null;
 function renderBluff(c){
-  const info = (V.cat ? V.cat + " · " : "") + "Frage " + (V.round + 1) + " / " + V.total;
+  const info = (V.cat ? V.cat + " · " : "") + "Frage " + (V.round + 1) + " von " + V.total;
   const schreibt = V.phase === "write", wert = schreibt ? V.myLie : V.myVote;
   if (V.phase === "reveal"){
     c = warteSeite(c, info, V.q, "Blick zum TV", "Dort siehst du die ganze Auflösung.");
   } else if (wert != null && !aenderung){
     const unten = warteSeite(c, info, V.q, "Abgegeben", schreibt ? "Gleich wird abgestimmt." : "Gleich kommt die Auflösung.", "lupe");
+    if (!schreibt) unten.append(el("p", "blf-tipp", "Dein Tipp · " + LETTER(V.opts.findIndex(o => o.id === wert))));
     if (V.myLie) unten.append(kartenKnopf("Lüge ansehen"));
-    if (!schreibt) unten.append(el("p", "wait", "Dein Tipp · " + LETTER(V.opts.findIndex(o => o.id === wert))));
     unten.append(aendernTaste(schreibt ? "Lüge ändern" : "Tipp ändern"),
       warteOffen(V.prog, p => schreibt ? p.wrote : p.voted, schreibt ? "Antworten" : "Tipps"));
     return;
-  } else c.append(el("p", "eyebrow", info), el("p", "q", V.q));
-  if (V.phase === "write"){
-    const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, 75)); c.appendChild(l);
-    if (V.myLie){ c.appendChild(kartenKnopf("Lüge ansehen")); c.appendChild(el("p", "wait", "Du kannst sie bis zum Ende der Zeit noch ändern.")); }
-    else c.appendChild(el("p", "wait", "Erfinde eine Antwort, die echt klingt. Die anderen sollen darauf hereinfallen!"));
-    const f = el("form"); f.style.cssText = "display:flex;flex-direction:column;gap:10px";
-    const i = el("input", "text"); i.id = "lie-" + V.round; i.autocomplete = "off"; i.maxLength = 80; i.placeholder = "Deine erfundene Antwort";
-    const b = el("button", "big full", V.myLie ? "Ändern" : "Lüge abschicken"); f.append(i, b);
-    const lid = i.id;
-    b.disabled = !!aenderung?.sendet;
-    f.onsubmit = e => { e.preventDefault(); const text = $(lid).value.trim(); if (text) neuAbgeben("lie", { text }); };
-    c.appendChild(f);
-    if (V.myLie) c.append(abbrechenTaste());
-    else focusOnce(lid);
+  } else if (schreibt){
+    const { mitte, fuss } = handyRahmen(c, { id:"blf", name:"Bluff" }, V.you, connOk);
+    c.classList.add("blf-seite");
+    const lid = "lie-" + V.round, live = $(lid);
+    const feld = el("div", "blf-feld"), kopf = el("div", "blf-feldkopf"), f = el("form");
+    f.id = "blf-form";
+    const lab = el("label", "sch-etikett", "Deine Lüge"); lab.htmlFor = lid;
+    const zaehler = el("span", "blf-zaehler", (live ? live.value : (V.myLie || "")).length + " / 80");
+    zaehler.id = "blf-zaehler";
+    const t = el("textarea", "handy-eingabe blf-luege");
+    t.id = lid; t.maxLength = 80; t.rows = 2; t.autocomplete = "off"; t.spellcheck = false; t.enterKeyHint = "send";
+    t.placeholder = "Deine erfundene Antwort";
+    if (V.myLie) t.value = V.myLie;   // nur beim ersten Öffnen zum Ändern, Getipptes bleibt beim Update stehen
+    t.oninput = e => { const z = $("blf-zaehler"); if (z) z.textContent = e.target.value.length + " / 80"; };
+    t.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); e.target.form?.requestSubmit(); } };
+    f.onsubmit = e => { e.preventDefault(); const text = ($(lid)?.value || "").trim(); if (text) neuAbgeben("lie", { text }); };
+    kopf.append(lab, zaehler);
+    f.append(t);
+    feld.append(kopf, f);
     const left = V.prog.filter(p => !p.wrote).length;
-    c.appendChild(el("p", "secret", left ? "Noch " + left + " am Schreiben …" : "Alle haben geschrieben!"));
+    mitte.append(handyInfo(info), handyAufgabe(V.myLie ? "Ändere deine Lüge." : "Schreib eine glaubwürdige Lüge."),
+      warteBild("lupe", "blf-bild"), el("p", "blf-frage", V.q), feld,
+      el("p", "leo-notiz", left ? "Noch " + left + " schreiben." : "Alle haben geschrieben."));
+    if (V.myLie) mitte.append(abbrechenTaste());
+    else focusOnce(lid);
+    const b = el("button", "haupttaste", aenderung?.sendet ? "Wird gesendet …" : V.myLie ? "Lüge ändern" : "Lüge abschicken");
+    b.type = "submit"; b.setAttribute("form", f.id);
+    b.append(handySymbol("pfeil"));
+    b.disabled = !!aenderung?.sendet;
+    fuss.append(b);
     return;
-  }
-  if (V.phase === "vote"){
-    const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, 45)); c.appendChild(l);
-    c.appendChild(el("p", "result", V.myVote == null ? "Welche ist die echte?" : "Getippt! Du kannst noch wechseln."));
-    const d = el("div", "vote");
+  } else {
+    const key = V.code + "|" + V.round;
+    if (!blfMarke || blfMarke.key !== key) blfMarke = { key, id:null };
+    if (blfMarke.id == null && V.myVote != null) blfMarke.id = V.myVote;
+    if (!V.opts.some(o => o.id === blfMarke.id && !o.mine)) blfMarke.id = null;   // gestrichen
+    const { mitte, fuss } = handyRahmen(c, { id:"blf", name:"Bluff" }, V.you, connOk);
+    c.classList.add("blf-seite");
+    const liste = el("div", "blf-wahl"), sendet = !!aenderung?.sendet;
     V.opts.forEach((o, i) => {
-      const b = el("button"); b.append(el("b", null, LETTER(i)), o.mine ? "Deine Lüge" : o.text);
-      b.disabled = o.mine || !!aenderung?.sendet; b.setAttribute("aria-pressed", V.myVote === o.id);
-      b.onclick = () => { buzzFeel(); neuAbgeben("vote", { id:o.id }); };
-      d.appendChild(b);
+      const b = el("button", "blf-antwort" + (o.mine ? " eigen" : ""));
+      b.type = "button";
+      b.append(el("b", null, LETTER(i)), el("span", null, o.mine ? "Deine Lüge" : o.text));
+      if (o.mine){
+        b.disabled = true;
+        b.append(handySymbol("verdeckt"));
+        b.setAttribute("aria-label", LETTER(i) + ": deine Lüge, nicht wählbar");
+      } else {
+        const an = blfMarke.id === o.id;
+        b.setAttribute("aria-pressed", an);
+        if (an) b.append(handySymbol("haken"));
+        b.disabled = sendet;
+        b.onclick = () => { blfMarke.id = o.id; dranVibe(10); render(); };
+      }
+      liste.append(b);
     });
-    c.appendChild(d);
-    if (V.myLie) c.appendChild(kartenKnopf("Lüge ansehen"));
-    if (V.myVote != null) c.append(abbrechenTaste());
-    const left = V.prog.filter(p => !p.voted).length;
-    c.appendChild(el("p", "secret", left ? "Noch " + left + " am Überlegen …" : "Alle haben getippt!"));
+    mitte.append(handyInfo("Frage " + (V.round + 1) + " von " + V.total + " · " + V.opts.length + " Antworten"),
+      handyAufgabe("Welche Antwort stimmt?"), el("p", "blf-frage", V.q), liste, mehrPfeil("Weitere Antworten bis " + LETTER(V.opts.length - 1)));
+    if (V.myLie || V.myVote != null){
+      const neben = el("div", "taste-reihe blf-neben");
+      if (V.myLie) neben.append(kartenKnopf("Lüge ansehen"));
+      if (V.myVote != null) neben.append(abbrechenTaste());
+      mitte.append(neben);
+    }
+    const wahl = V.opts.findIndex(o => o.id === blfMarke.id);
+    const b = handyTaste(sendet ? "Wird gesendet …" : wahl < 0 ? "Erst eine Antwort antippen" : "Tipp " + LETTER(wahl) + " abgeben",
+      () => neuAbgeben("vote", { id:blfMarke.id }));
+    b.disabled = wahl < 0 || sendet;
+    fuss.append(b);
     return;
   }
   const pts = V.roundPts ? V.roundPts[V.you.id] || 0 : 0;
   const mine = V.opts.find(o => o.voters.includes(V.you.name)), myLie = V.opts.find(o => o.mine);
-  c.appendChild(el("p", "bigteam", "+" + pts + (pts === 1 ? " Punkt" : " Punkte")));
+  c.appendChild(el("p", "bigteam aufl-punkte", "+" + pts + (pts === 1 ? " Punkt" : " Punkte")));
   c.appendChild(el("p", "eyebrow", "Die echte Antwort"));
   c.appendChild(el("p", "ans aufl-wert", V.truth));
   if (mine) c.appendChild(el("p", "wait", mine.truth ? "Du hast die echte Antwort gefunden (+2)." : "Du bist auf „" + mine.text + "“ von " + mine.by.join(" & ") + " hereingefallen."));
@@ -1345,39 +1436,61 @@ function renderBluff(c){
 }
 
 /* ---------- Wer bin ich? ---------- */
+// Visuell 16 · „Im Rampenlicht“: der neue Hinweis groß oben, die bisherigen darunter, Tippfeld und Taste fest unten.
+const WHO_FRAGE = { Person:"Welche Person bin ich?", Land:"Welches Land bin ich?", Stadt:"Welche Stadt bin ich?", Tier:"Welches Tier bin ich?",
+  Ding:"Welches Ding bin ich?", Essen:"Was zum Essen oder Trinken bin ich?", Bauwerk:"Welches Bauwerk bin ich?", Figur:"Welche erfundene Figur bin ich?" };
+function whoListe(hints){
+  const ol = el("ol", "who-liste");
+  hints.forEach((h, i) => { const li = el("li"); li.append(el("b", null, String(i + 1).padStart(2, "0")), el("span", null, h)); ol.append(li); });
+  return ol;
+}
+let whoSendet = "";
 function renderWho(c){
-  const info = "Rätsel " + (V.round + 1) + " / " + V.total + " · Ich bin " + (WHO_CAT[V.cat] || "…");
+  const kat = WHO_CAT[V.cat] || "…", info = "Rätsel " + (V.round + 1) + " von " + V.total + " · " + kat.charAt(0).toUpperCase() + kat.slice(1);
   const me = V.mine || {}, wartet = me.solved || me.last?.pend || me.locked;
-  if (V.phase === "reveal") c = warteSeite(c, info, V.answer, "Blick zum TV", "Dort siehst du alle Tipps.");
-  else if (wartet){
-    const titel = me.solved ? "Richtig! +" + me.solved.pts : me.last?.pend ? "Die KI prüft deinen Tipp …" : "Leider falsch.";
-    const weiter = me.solved ? "Die anderen raten noch." : me.last?.pend ? "Gleich weißt du mehr." : V.hint < 4 ? "Beim nächsten Hinweis darfst du wieder raten." : "Gleich kommt die Auflösung.";
-    c = warteSeite(c, info, V.hints.at(-1), titel, weiter, "lupe");
-  } else c.append(el("p", "eyebrow", info));
-  const ol = el("ol", "hintlist");
-  V.hints.forEach((h, i) => { const li = el("li", V.phase === "hints" && i === V.hints.length - 1 ? "new" : ""); li.append(el("b", null, (i + 1) + "."), h); ol.appendChild(li); });
   if (V.phase === "reveal"){
-    c.appendChild(el("p", "result", me.solved ? "Richtig! +" + me.solved.pts : "Nicht erraten"));
-    c.appendChild(ol);
+    const unten = warteSeite(c, info, V.answer, "Blick zum TV", "Dort siehst du alle Tipps.");
+    unten.append(el("p", "result aufl-punkte", me.solved ? "Richtig! +" + me.solved.pts : "Nicht erraten"), whoListe(V.hints));
     return;
   }
   if (wartet){
-    c.append(warteOffen(V.prog, p => p.solved || (!me.solved && p.locked), me.solved ? "gelöst" : "fertig"));
-    if (me.last) c.append(kartenKnopf("Letzten Tipp ansehen"));
-    ol.lastElementChild?.remove();
-    if (ol.children.length) c.append(ol);
+    const titel = me.solved ? "Richtig! +" + me.solved.pts : me.last?.pend ? "Die KI prüft deinen Tipp …" : "Leider falsch.";
+    const weiter = me.solved ? "Die anderen raten noch." : me.last?.pend ? "Gleich weißt du mehr." : V.hint < 4 ? "Beim nächsten Hinweis darfst du wieder raten." : "Gleich kommt die Auflösung.";
+    const unten = warteSeite(c, info, V.hints.at(-1), titel, weiter, "lupe");
+    unten.append(warteOffen(V.prog, p => p.solved || (!me.solved && p.locked), me.solved ? "gelöst" : "fertig"));
+    if (me.last) unten.append(kartenKnopf("Letzten Tipp ansehen"));
+    if (V.hints.length > 1) unten.append(whoListe(V.hints.slice(0, -1)));
     return;
   }
-  c.appendChild(ol);
-  if (V.endAt){ const l = el("div", "clockline"); l.append(countdown(V.endAt), timebar(V.endAt, V.tempo)); c.appendChild(l); }
-  if (me.last) c.appendChild(kartenKnopf("Letzten Tipp ansehen"));
-  if (!V.probe) c.appendChild(el("p", "result", "Jetzt erraten: " + V.pts + (V.pts === 1 ? " Punkt" : " Punkte")));
-  const f = el("form", "row"); const i = el("input", "text"); i.id = "who-" + V.round + "-" + V.hint; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false; i.placeholder = "Dein Tipp"; i.style.flex = "1";
-  const b = el("button", "big", "Raten"); f.append(i, b);
-  const wid = i.id;
-  f.onsubmit = e => { e.preventDefault(); const x = $(wid); const t = x.value.trim(); if (!t) return; x.blur(); act("whoGuess", { text:t }); };
-  c.appendChild(f);
-  c.appendChild(el("p", "secret", "Ein Versuch pro Hinweis. Tippfehler sind kein Problem."));
+  const { mitte, fuss } = handyRahmen(c, { id:"who", name:"Wer bin ich?" }, V.you, connOk);
+  c.classList.add("who-seite");
+  const neu = el("div", "who-hinweis");
+  neu.append(el("span", "sch-etikett", "Hinweis " + (V.hint + 1) + " von 5"), el("p", null, V.hints.at(-1)));
+  mitte.append(handyInfo(info), handyAufgabe(WHO_FRAGE[V.cat] || "Wer oder was bin ich?"), neu);
+  if (V.hints.length > 1) mitte.append(el("p", "sch-etikett who-titel", "Bisherige Hinweise"), whoListe(V.hints.slice(0, -1)));
+  if (me.last) mitte.append(kartenKnopf("Letzten Tipp ansehen"));
+  mitte.append(mehrPfeil("Weiter unten" + (me.last ? " · Letzter Tipp" : "")));
+  const wid = "who-" + V.round + "-" + V.hint;
+  const kopf = el("div", "who-tippkopf"), f = el("form"), i = el("input", "handy-eingabe");
+  const lab = el("label", null, "Dein Tipp"); lab.htmlFor = wid;
+  kopf.append(lab);
+  if (!V.probe) kopf.append(el("span", null, V.pts + (V.pts === 1 ? " Punkt" : " Punkte")));
+  f.id = "who-form";
+  i.id = wid; i.autocomplete = "off"; i.autocapitalize = "words"; i.spellcheck = false; i.enterKeyHint = "send"; i.placeholder = "Ein Versuch pro Hinweis";
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const x = $(wid), t = x ? x.value.trim() : "";
+    if (!t || whoSendet === wid) return;   // Doppelklick: nur ein Versuch
+    whoSendet = wid; x.blur();
+    if (!await act("whoGuess", { text:t })){ whoSendet = ""; render(); }
+  };
+  f.append(i);
+  const b = el("button", "haupttaste", whoSendet === wid ? "Wird geprüft …" : "Raten");
+  b.type = "submit"; b.setAttribute("form", f.id);
+  b.append(handySymbol("pfeil"));
+  b.disabled = whoSendet === wid;
+  fuss.classList.add("stapel", "who-fuss");
+  fuss.append(kopf, f, b);
   focusOnce(wid);
 }
 

@@ -189,7 +189,7 @@ setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 120000);
   check(await bis(`__k.some(x => /^wbgeb[1-4]$/.test(x))`) && await bis(`__k.some(x => /^wbtick/.test(x))`), "Weitergeben klingt, das Ticken läuft weiter: " + await ev(`__k.join()`));
   // Stadt-Land-Fluss: Zeilen erscheinen mit ihrem Ton, der Host darf vorher weiter
   await ev(`host("lobby")`); await bis(`!V.game`); await ev(`host("start", { game:"slf", opts:{ rounds:3 } })`); await bis(`V.game === "slf" && KLANG_EXTRA.slf.every(x => klangBufs[x])`);
-  await ev(`__k.length = 0; host("slfStop")`); await bis(`V.phase === "review"`); await sleep(300); const sicht = `[...document.querySelectorAll(".slf-row")].map(x => getComputedStyle(x).opacity > 0.9 ? 1 : 0).join("")`;
+  await ev(`__k.length = 0; host("slfStop")`); await bis(`V.phase === "review"`); await sleep(300); const sicht = `[...document.querySelectorAll(".blaettern .punkt")].map(x => getComputedStyle(x).opacity > 0.9 ? 1 : 0).join("")`;
   check(await ev(`__k.join()`) === "zeit,zeile1,zeile2,zeile3,zeile4,zeile5" && await ev(sicht) === "00000", "Durchgehen: erst Gong, Zeilen noch verdeckt: " + await ev(`__k.join()`));
   await sleep(2150); check(/^1+0+$/.test(await ev(sicht)), "Mittendrin sind die ersten Zeilen da: " + await ev(sicht));
   await sleep(1900); check(await ev(sicht) === "11111", "Danach steht die ganze Tabelle");

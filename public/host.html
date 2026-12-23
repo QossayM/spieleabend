@@ -523,7 +523,7 @@ html:not([data-aufl="enthuellung"]) .sch-treffer strong{color:var(--gold)}
   border-radius:var(--r-rund);background:color-mix(in srgb,var(--ink) 78%,transparent);color:var(--fg);font:800 min(1.75vw,3.1vh)/1.2 var(--body)}
 .stand-pille:not(:has(.striche)) b{color:var(--gold)}
 .stand-pille .striche{display:flex;gap:.45vw;max-width:28vw}
-.stand-pille .striche span{flex:none;width:min(3.7vw,26vw / var(--n));height:min(.95vw,1.7vh);border-radius:var(--r-rund);background:var(--line)}
+.stand-pille .striche span{flex:none;width:min(3.7vw,(26vw - .45vw * (var(--n) - 1)) / var(--n));height:min(.95vw,1.7vh);border-radius:var(--r-rund);background:var(--line)}
 .stand-pille .striche .fertig{background:var(--paper)}
 .aktionen .btn.neben{background:var(--raise);color:var(--fg);box-shadow:inset 0 .18vw color-mix(in srgb,var(--fg) 20%,transparent),0 .38vw var(--ink)}
 .aktionen .btn.link{background:none;border-color:transparent;box-shadow:none;color:var(--muted)}
@@ -548,6 +548,63 @@ html:not([data-aufl="enthuellung"]) .sch-treffer strong{color:var(--gold)}
 .inhalt .leo-zeilen .tile:hover:not(:disabled){box-shadow:inset 0 0 0 .18vw var(--gold),0 .3vh var(--ink)}
 .inhalt .leo-zeilen .tile.weg{opacity:1;background:color-mix(in srgb,var(--ink) 62%,var(--panel));color:var(--muted);box-shadow:none;
   font:700 min(1.15vw,2.1vh)/1.1 var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Visuell 14–16 · Stadt-Land-Fluss „Fahrkarte“, Bluff „Doppelreihe“, Wer bin ich „Im Rampenlicht“ */
+.inhalt .slf-fahrkarte{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:min(3.4vw,6vh);width:min(72vw,1400px);text-align:left}
+.slf-fahrkarte .slf-buchstabe{display:grid;justify-items:center;gap:1vh;padding-inline:1vw}
+.slf-buchstabe strong{font:900 min(13vw,23vh)/.9 var(--display);color:var(--ink)}
+.slf-etikett{font:900 min(1.3vw,2.3vh)/1.2 var(--body);text-transform:uppercase;letter-spacing:.13vw;color:var(--beere);white-space:nowrap}
+.slf-liste{list-style:none;margin:0;padding:1vh 0 1vh min(3.4vw,6vh);border-left:.22vw dashed color-mix(in srgb,var(--bg-hi) 55%,transparent);display:grid;gap:min(1vw,1.8vh)}
+.slf-liste li{display:flex;align-items:center;gap:1.2vw;font:800 min(2.45vw,4.35vh)/1.15 var(--body);color:var(--ink);min-width:0;overflow-wrap:anywhere}
+.slf-liste b{flex:none;display:grid;place-items:center;width:min(3.3vw,5.8vh);aspect-ratio:1.1;border:.16vw solid var(--bg-hi);border-radius:var(--r-ctl);
+  color:var(--bg-hi);font:800 min(1.45vw,2.6vh) var(--display)}
+.stand-pille .pille-text{color:var(--muted)}
+.inhalt .slf-titel{margin:0;font:900 min(4vw,7vh)/1.05 var(--display);letter-spacing:-.04em;color:var(--fg);text-shadow:0 .2vw var(--ink)}
+.slf-titel .trenner{color:var(--slf)}
+.inhalt .slf-gruppe{display:grid;grid-template-columns:repeat(var(--spalten),minmax(0,1fr));grid-template-rows:repeat(var(--zeilen),auto);grid-auto-flow:column;
+  gap:min(.8vw,1.4vh) min(1vw,1.8vh);width:86vw;text-align:left}
+.slf-zeile{display:grid;grid-template-columns:auto minmax(0,8vw) minmax(0,1fr) minmax(5vw,auto);align-items:center;gap:1vw;min-height:min(4.6vw,8.2vh);padding:.5vh 1.2vw;
+  border-radius:var(--r-ctl);border:.12vw solid var(--line);background:color-mix(in srgb,var(--ink) 82%,transparent);color:var(--fg);
+  font:700 min(1.45vw,2.6vh)/1.2 var(--body);text-align:left;box-shadow:0 .3vh var(--ink)}
+button.slf-zeile{cursor:pointer}
+button.slf-zeile:hover{border-color:var(--gold)}
+.slf-zeile .avatar{width:min(2.9vw,5.2vh);height:auto}
+.slf-zeile .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slf-zeile .wort{min-width:0;font:800 min(1.9vw,3.4vh)/1.15 var(--body);overflow-wrap:anywhere}
+.slf-zeile .wort small{display:block;margin-top:.2vh;font:600 min(1vw,1.8vh)/1.2 var(--body);color:var(--muted);text-decoration:none}
+.slf-zeile .wertung{font:800 min(1.5vw,2.7vh) var(--body);white-space:nowrap;text-align:right;color:var(--ok)}
+.slf-zeile.bad .wertung{color:var(--bad)}
+.slf-zeile.bad .wort{text-decoration:line-through;text-decoration-thickness:.08em}
+.slf-zeile:is(.empty,.pend) :is(.wort,.wertung){color:var(--muted)}
+.slf-gruppe:has(> :nth-child(11)) .slf-zeile{min-height:min(3.6vw,6.4vh)}
+.slf-gruppe.kommt,.blaettern .punkt.kommt{animation:slfKommt var(--dur-move) var(--ease-soft) var(--ab) backwards}
+.slf-regel{max-width:80vw}
+.leo-brett .inhalt > .muted,.leo-brett .inhalt .bluff-auftrag{color:var(--muted);text-shadow:0 .12vw var(--ink)}
+.blaettern{display:flex;align-items:center;gap:1.2vw;font:800 min(1.7vw,3vh) var(--body);color:var(--fg)}
+.blaettern .pfeil{display:grid;place-items:center;width:min(3.2vw,5.6vh);aspect-ratio:1;padding:0;border:0;border-radius:var(--r-ctl);background:var(--raise);
+  color:var(--fg);font:800 min(2vw,3.6vh)/1 var(--body);box-shadow:0 .3vh var(--ink)}
+.blaettern .pfeil:disabled{opacity:.35;box-shadow:none}
+.blaettern .punkte{display:flex;align-items:center;gap:.5vw}
+.blaettern .punkt{width:min(.9vw,1.6vh);height:min(.9vw,1.6vh);border-radius:var(--r-rund);background:var(--line);transition:width var(--dur-move) var(--ease-soft)}
+.blaettern .punkt.an{width:min(2.6vw,4.6vh);background:var(--paper)}
+.slf-stopp{position:fixed;inset:0;z-index:20;margin:auto;width:min(48vw,86vh);height:fit-content;display:grid;justify-items:center;gap:1.6vh;padding:4vh 3vw;
+  border:.4vw solid var(--gold);border-radius:var(--r-panel);background:var(--paper);color:var(--ink);
+  box-shadow:0 0 0 100vmax color-mix(in srgb,var(--ink) 55%,transparent);animation:slfStoppWeg var(--dur-move) var(--ease-soft) var(--ab) forwards}
+.slf-stopp strong{font:900 min(7vw,12vh)/1 var(--display);letter-spacing:-.04em}
+.slf-stopp p{margin:0;font:800 min(2vw,3.6vh)/1.2 var(--body);color:var(--bg-hi)}
+.slf-stopp .avatar{width:min(9vw,16vh);height:auto}
+@keyframes slfStoppWeg{to{opacity:0;visibility:hidden}}
+.leo-brett .inhalt .bluff-frage{color:var(--fg);text-shadow:0 .2vw var(--ink)}
+.inhalt .bopts.blf-doppel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:86vw;max-width:none;gap:min(.9vw,1.6vh) 1vw}
+.blf-doppel .bopt{align-items:center;min-height:min(5.2vw,9.2vh);padding:.6vh 1vw;border-width:.12vw;box-shadow:0 .3vh var(--ink)}
+.blf-doppel .let{display:grid;place-items:center;width:min(3.1vw,5.5vh);aspect-ratio:1;padding:0;background:var(--paper);font-size:min(1.9vw,3.4vh)}
+.stern.stage .inhalt .bopts.blf-doppel .t{font:800 min(1.9vw,3.4vh)/1.2 var(--body)}
+.inhalt .who-unten,.stern > .who-unten{display:grid;justify-items:center;gap:min(1vw,1.8vh);width:min(80vw,1500px);margin-top:min(1.4vw,2.5vh)}
+.who-hints{list-style:none;margin:0;padding:0;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:min(.8vw,1.4vh) 1vw;text-align:left}
+.who-hints li{display:flex;align-items:baseline;gap:1vw;min-width:0;padding:min(.8vw,1.4vh) 1.3vw;border-radius:var(--r-ctl);border:.12vw solid var(--line);
+  background:color-mix(in srgb,var(--ink) 82%,transparent);color:var(--fg);font:700 min(1.55vw,2.75vh)/1.3 var(--body);overflow-wrap:anywhere;box-shadow:0 .3vh var(--ink)}
+.who-hints b{flex:none;color:var(--muted);font:800 min(1.4vw,2.5vh) var(--display)}
+.who-unten .stand-pille{margin-top:0}
+@media (prefers-reduced-motion:reduce){.slf-gruppe.kommt,.blaettern .punkt.kommt{animation:none}.slf-stopp{display:none}.blaettern .punkt{transition:none}}
 /* Seitenbühne: Figur und Ansage links neben der Tafel */
 .show .stage.stern.seite{flex-direction:row;align-items:center;gap:3vw;padding-top:7vh}
 .seite .rundenkopf{height:auto;width:25vw;display:flex;flex-direction:column;align-items:center;gap:1.5vh}
@@ -676,44 +733,80 @@ function roomGone(){
 
 
 /* ---------- Stadt-Land-Fluss ---------- */
+// Blättern am TV statt Scrollen: „Kategorie 2 von 5“ bzw. „Seite 1 von 2“ mit Punkten, Pfeiltasten gehen auch.
+function blaettern(i, n, art, wohin){
+  const d = el("div", "blaettern"), punkte = el("span", "punkte");
+  const pfeil = (zeichen, ziel, name) => { const b = el("button", "pfeil", zeichen); b.setAttribute("aria-label", name); b.disabled = ziel < 0 || ziel >= n; b.onclick = () => wohin(ziel); return b; };
+  punkte.setAttribute("aria-hidden", "true");
+  for (let k = 0; k < n; k++) punkte.append(el("span", "punkt" + (k === i ? " an" : "")));
+  const text = el("b", null, art + " " + (i + 1) + " von " + n);
+  text.setAttribute("aria-live", "polite");
+  d.append(pfeil("‹", i - 1, art + " zurück"), text, punkte, pfeil("›", i + 1, art + " weiter"));
+  return d;
+}
+let slfBlatt = { key:"", i:0 }, blfBlatt = { key:"", i:0, hand:0 }, blfAuto = null;
+const BLF_SEITE = 8;
+function slfSeite(){
+  const key = V.code + "|" + V.round;
+  if (slfBlatt.key !== key) slfBlatt = { key, i:0 };
+  return slfBlatt.i = Math.max(0, Math.min(V.cats.length - 1, slfBlatt.i));
+}
+document.addEventListener("keydown", e => {
+  if (!V || !/^Arrow(Left|Right)$/.test(e.key) || e.target.closest("input,textarea,select")) return;
+  const d = e.key === "ArrowRight" ? 1 : -1;
+  if (V.game === "slf" && V.phase === "review"){ slfBlatt.i = slfSeite() + d; render(); }
+  else if (V.game === "bluff" && V.phase === "vote"){ blfBlatt.i += d; blfBlatt.hand = Date.now(); render(); }
+});
+// Visuell 14 · „Fahrkarte“: Buchstabe links, Kategorien rechts. Prüfen: je Kategorie die ganze Gruppe, geblättert.
 function renderSlf(st){
-  st.appendChild(el("p", "eyebrow", "Stadt-Land-Fluss, Runde " + (V.round + 1) + " von " + V.rounds));
+  const n = V.cats.length;
+  st.appendChild(el("p", "eyebrow", "Runde " + (V.round + 1) + " von " + V.rounds));
   if (V.phase === "write"){
-    const top = el("div", "slf-top");
-    top.append(el("div", "slf-letter", V.letter));
-    const cats = el("div", "slf-cats"); V.cats.forEach(c => cats.appendChild(el("span", "slf-cat", c))); top.appendChild(cats);
-    st.appendChild(top);
-    st.append(countdown(V.endAt), timebar(V.endAt, 120));
-    st.appendChild(el("p", "muted", "Wer als Erstes alle " + V.cats.length + " Kategorien richtig hat, stoppt die Runde für alle." + (V.ai && V.ai.enabled && V.ai.on ? " Die KI prüft jede Antwort." : "")));
-    const b = el("button", "btn", "Runde jetzt stoppen"); b.onclick = () => host("slfStop"); st.appendChild(b);
+    const karte = el("div", "slf-fahrkarte"), links = el("div", "slf-buchstabe"), liste = el("ol", "slf-liste");
+    links.append(el("span", "slf-etikett", "Buchstabe"), el("strong", null, V.letter));
+    V.cats.forEach((c, i) => { const li = el("li"); li.append(el("b", null, String(i + 1).padStart(2, "0")), el("span", null, c)); liste.append(li); });
+    karte.append(links, liste);
+    st.append(karte, countdown(V.endAt), timebar(V.endAt, 120));
+    st.append(el("p", "muted", "Wer zuerst alle " + n + " richtig hat, stoppt die Runde." + (V.ai && V.ai.enabled && V.ai.on ? " Die KI prüft jede Antwort." : "")));
+    const best = Math.max(0, ...V.prog.map(p => p.ok)), pille = fortschritt(best, n, "richtig");
+    pille.prepend(el("span", "pille-text", "Bester Stand"));
+    st.append(pille);
+    const b = el("button", "btn neben", "Runde stoppen"); b.onclick = () => host("slfStop"); st.appendChild(b);
     return;
   }
-  if (V.phase === "review"){
-    st.classList.add("top");
-    const v = el("p", "verdict aufl-wert"); v.append("Buchstabe " + V.letter + ": ", V.stopBy ? V.stopBy + " hat gestoppt!" : "Zeit um!"); st.appendChild(v);
-    const t = el("div", "slf-table");
-    V.cats.forEach((cat, ci) => {
-      const row = el("div", "slf-row"); row.appendChild(el("div", "slf-rowcat", cat));
-      if (zeilen.length){ row.classList.add("kommt"); row.style.setProperty("--ab", ZEILE_AB + ci * ZEILE_TAKT + "s"); }   // erscheint mit ihrem Ton (klang.js)
-      const cells = el("div", "slf-cells");
-      V.table[ci].forEach((x, pi) => {
-        if (x.st === "empty"){ const c = withAv(el("span", "slf-ans empty", x.name + ": –"), x); cells.appendChild(c); return; }
-        const c = el("button", "slf-ans " + x.st); c.style.setProperty("--c", PC[pi % PC.length]);
-        c.title = x.st === "ok" ? "Klicken, um zu streichen" : "Klicken, um gelten zu lassen";
-        c.append(...avs(x), el("b", null, x.name + ": "), x.t, el("span", "pts", x.st === "ok" ? " +" + x.pts : x.st === "pend" ? " …" : " ✗"));
-        if (x.hint && (x.st === "bad" || x.by === "auto")) c.appendChild(el("small", null, x.hint));
-        else if (x.info) c.appendChild(el("small", null, x.info));
-        c.onclick = () => host("slfToggle", { id:x.id, ci });
-        cells.appendChild(c);
-      });
-      row.appendChild(cells); t.appendChild(row);
-    });
-    st.appendChild(t);
-    st.appendChild(el("p", "muted", "Einzige gültige Antwort 20, eigene 10, doppelte 5. Antwort anklicken, um ein Urteil umzudrehen."));
-    const pend = V.table.some(r => r.some(x => x.st === "pend"));
-    if (pend) st.appendChild(el("p", "notice", "Die KI prüft noch Antworten, die beim Stopp im Feld standen. Bitte kurz warten, sonst zählen sie nicht."));
-    const n = el("button", "big", V.round + 1 >= V.rounds ? "Zum Ergebnis" : "Nächste Runde"); n.onclick = () => host("next"); st.appendChild(n);
+  const i = slfSeite(), zeilenAn = zeilen.length > 0;
+  const titel = el("p", "slf-titel aufl-wert");
+  titel.append(V.letter, el("span", "trenner", " · "), V.cats[i]);
+  const gruppe = el("div", "slf-gruppe aufl-wert"), rows = V.table[i];
+  gruppe.style.setProperty("--spalten", rows.length > 18 ? 4 : rows.length > 10 ? 3 : rows.length > 4 ? 2 : 1);
+  gruppe.style.setProperty("--zeilen", Math.ceil(rows.length / (rows.length > 18 ? 4 : rows.length > 10 ? 3 : rows.length > 4 ? 2 : 1)));
+  rows.forEach(x => {
+    const leer = x.st === "empty", z = el(leer ? "div" : "button", "slf-zeile " + x.st), wort = el("span", "wort", leer ? "Ausgelassen" : x.t);
+    const grund = x.hint && (x.st === "bad" || x.by === "auto") ? x.hint : x.info;
+    if (!leer && grund) wort.append(el("small", null, grund));
+    z.append(...avs(x), el("span", "name", x.name), wort,
+      el("span", "wertung", leer ? "" : x.st === "ok" ? "✓ +" + x.pts : x.st === "pend" ? "…" : "✗ Falsch"));
+    if (!leer){
+      z.title = x.st === "ok" ? "Klicken, um zu streichen" : "Klicken, um gelten zu lassen";
+      z.onclick = () => host("slfToggle", { id:x.id, ci:i });
+    }
+    gruppe.append(z);
+  });
+  const blatt = blaettern(i, n, "Kategorie", k => { slfBlatt.i = k; render(); });
+  if (zeilenAn){   // jede Kategorie meldet sich mit ihrem Ton (klang.js), die Gruppe kommt mit der ersten
+    blatt.querySelectorAll(".punkt").forEach((p, k) => { p.classList.add("kommt"); p.style.setProperty("--ab", ZEILE_AB + k * ZEILE_TAKT + "s"); });
+    gruppe.classList.add("kommt"); gruppe.style.setProperty("--ab", ZEILE_AB + "s");
+    const stopp = el("div", "slf-stopp"), wer = V.stopBy && rows.find(x => x.name === V.stopBy);
+    if (wer) stopp.append(...avs(wer, "stopp-av"));
+    stopp.append(el("strong", null, V.stopBy ? "Stopp!" : "Zeit um!"), el("p", null, V.stopBy ? V.stopBy + " hat alle " + n + " richtig." : "Gleich prüfen wir die Antworten."));
+    stopp.style.setProperty("--ab", ZEILE_AB - .25 + "s");
+    st.append(stopp);
   }
+  st.append(titel, gruppe, blatt);
+  const pend = V.table.some(r => r.some(x => x.st === "pend"));
+  st.append(el("p", "muted slf-regel", (V.stopBy ? "Gestoppt von " + V.stopBy + ". " : "Zeit um. ") + "Zum Korrigieren eine Antwort anklicken. Einzig gültig +20 · einmal genannt +10 · mehrfach genannt +5."));
+  if (pend) st.appendChild(el("p", "notice", "Die KI prüft noch Antworten, die beim Stopp im Feld standen. Bitte kurz warten, sonst zählen sie nicht."));
+  const nb = el("button", "big", V.round + 1 >= V.rounds ? "Zum Ergebnis" : "Nächste Runde"); nb.onclick = () => host("next"); st.appendChild(nb);
 }
 function updateSeen(d){
   const set = new Set(store.get("spieleabend-seen") || []);
@@ -779,7 +872,8 @@ function sternenbuehne(st, aktionen){
   tafel.append(inhalt);
   const links = el("div","spielname"), titel = el("div");
   const namen = {sch:"Schätz-Duell",leo:"Leopardy",act:"Teamduell",slf:"Stadt-Land-Fluss",bluff:"Bluff-Runde",who:"Wer bin ich?",spy:"Der Spion",mafia:"Mafia",stn:"Stirnraten",wb:"Wortbombe"};
-  const neu = ["sch","leo","act"].includes(key) && !!V.game;   // Visuell 11–13: Zeichen statt Medaille
+  const neu = ["sch","leo","act","slf","bluff","who"].includes(key) && !!V.game;   // Visuell 11–16: Zeichen statt Medaille
+  const zeichenId = key === "bluff" ? "blf" : key;
   const name = key === "act" && V.game && MODE_N[V.mode] || namen[key];
   titel.append(el("strong",null,setup && key !== "mafia" ? "Spieleabend" : name));
   const info = inhalt.querySelector(":scope > .eyebrow, .gd-who");
@@ -798,9 +892,9 @@ function sternenbuehne(st, aktionen){
     st.append(info);
   } else if (neu){
     const zeichen = el("span","zeichen");
-    zeichen.append(handySymbol(key));
+    zeichen.append(handySymbol(zeichenId));
     links.classList.add("neu");
-    links.style.setProperty("--spiel","var(--" + key + ")");
+    links.style.setProperty("--spiel","var(--" + zeichenId + ")");
     links.append(zeichen, titel);
   } else links.append(gameMedal(key), titel);
   const uhr = inhalt.querySelector(":scope > .clock, .dh-clock .clock");
@@ -824,8 +918,9 @@ function sternenbuehne(st, aktionen){
   // Knöpfe mit ihren bestehenden Aktionen verschieben. Interaktive Felder bleiben in der Tafel.
   for (const e of inhalt.querySelectorAll(":scope > button,:scope > .ctrl,:scope > .row,.gd-go")) aktionen.append(e);
   if (inhalt.querySelector(".leo-zeilen")) st.classList.add("leo-brett");
+  if (inhalt.querySelector(".slf-gruppe,.blf-doppel")) st.classList.add("leo-brett", "ohne-tafel");   // Visuell 14/15: Antworten direkt auf der Bühne
   if (inhalt.querySelector(".board-wrap")) st.classList.add("act-zeichnen");
-  if (inhalt.querySelector(".board,.board-wrap,.slf-table,.bopts,.stn-grid,.places,.glist,.podium,.dense,.slf-top,.maf-rollen")) st.classList.add("breit");
+  if (inhalt.querySelector(".board,.board-wrap,.slf-table,.bopts,.stn-grid,.places,.glist,.podium,.dense,.slf-fahrkarte,.maf-rollen")) st.classList.add("breit");
 }
 
 function fitStage(){
@@ -864,14 +959,23 @@ function fitStage(){
   const min = Math.max(links.offsetTop + links.offsetHeight, innerHeight * .18);
   // Was unter der Tafel steht (Fortschritt, Stufe), zählt zur Tafel. Die Seitenbühne stellt die Figur daneben.
   const unter = st.querySelector(":scope > .unter-tafel"), seite = st.classList.contains("seite");
-  const th = () => tafel.offsetHeight + (unter ? unter.offsetHeight + innerHeight * .02 : 0);
+  if (unter) unter.style.zoom = "";
+  const th = () => tafel.offsetHeight + (unter ? unter.getBoundingClientRect().height + innerHeight * .02 : 0);
   if (th() + min > frei) st.classList.add("kompakt");
   // Nur bei sehr vollen Tafeln nach den Abständen den Inhalt einpassen.
   for (let i=0, z=1; i<5 && th() + min > frei; i++){
-    const h = inhalt.getBoundingClientRect().height;
+    const h = inhalt.getBoundingClientRect().height, vor = th(), alt = inhalt.style.zoom;
     const platz = frei - min - (th() - h);
     z = Math.max(.25, Math.floor(z * platz / Math.max(1,h) * 1000)/1000);
     inhalt.style.zoom = z;
+    // Steht die Tafel auf ihrer Mindesthöhe, macht kleinere Schrift sie nicht kürzer: dann bei der alten Größe bleiben.
+    if (th() >= vor - .5){ inhalt.style.zoom = alt; break; }
+  }
+  // Was unter der Tafel steht (z. B. bisherige Hinweise), notfalls ebenfalls einpassen.
+  for (let i=0, z=1; unter && i<4 && th() + min > frei; i++){
+    const h = unter.getBoundingClientRect().height;
+    z = Math.max(.5, Math.floor(z * (frei - min - (th() - h)) / Math.max(1,h) * 1000)/1000);
+    unter.style.zoom = z;
   }
   const hoehe = seite ? Math.min(innerHeight * .36, innerWidth * .19) : Math.min(frei - th(), innerWidth * .213,
     innerHeight * (st.classList.contains("sch-aufloesung") ? .12 : .38));
@@ -1683,30 +1787,58 @@ function renderAct(st){
 }
 
 /* ---------- Bluff-Runde ---------- */
+// Visuell 15 · „Doppelreihe“: acht gleich gestaltete Antworten je Seite, blättert von selbst weiter, solange niemand klickt.
+function blfSeite(seiten){
+  const key = V.code + "|" + V.round;
+  if (blfBlatt.key !== key) blfBlatt = { key, i:0, hand:0 };
+  return blfBlatt.i = (blfBlatt.i % seiten + seiten) % seiten;
+}
+function blfAutoBlaettern(an){
+  if (!an){ clearInterval(blfAuto); blfAuto = null; return; }
+  if (blfAuto) return;
+  blfAuto = setInterval(() => {
+    if (!V || V.game !== "bluff" || V.phase !== "vote" || !V.opts || V.opts.length <= BLF_SEITE) return blfAutoBlaettern(false);
+    if (Date.now() - blfBlatt.hand < 15000) return;
+    blfBlatt.i++; render();
+  }, 8000);
+}
 function renderBluff(st){
-  const ey = el("p", "eyebrow"); ey.append((V.cat ? V.cat + " · " : "") + "Bluff-Runde · Frage "); ey.appendChild(el("b", null, (V.round + 1) + " / " + V.total)); st.appendChild(ey);
+  const ey = el("p", "eyebrow"); ey.append((V.cat ? V.cat + " · " : "") + "Frage "); ey.appendChild(el("b", null, (V.round + 1) + " von " + V.total)); st.appendChild(ey);
   st.appendChild(el("p", "bluff-frage", V.q));
+  const alle = V.prog.length;
   if (V.phase === "write"){
+    blfAutoBlaettern(false);
     st.appendChild(el("p", "bluff-auftrag", "Denkt euch eine glaubwürdige falsche Antwort aus!"));
     st.append(countdown(V.endAt), timebar(V.endAt, 75));
     const n = V.prog.filter(p => p.wrote).length;
-    const b = el("button", "btn", "Jetzt abstimmen (" + n + (n === 1 ? " Lüge)" : " Lügen)")); b.onclick = () => host("reveal"); st.appendChild(b);
+    st.append(fortschritt(n, alle, "Lügen"));
+    const b = el("button", n < alle ? "btn neben" : "big", "Jetzt abstimmen"); b.onclick = () => host("reveal");
+    if (n < alle) b.title = n + (n === 1 ? " Lüge" : " Lügen") + " geschrieben";
+    st.appendChild(b);
     return;
   }
   if (V.phase === "vote"){
-    st.appendChild(el("p", "bluff-auftrag", "Welche Antwort ist die echte? Tippt am Handy!"));
-    const g = el("div", "bopts");
+    const seiten = Math.max(1, Math.ceil(V.opts.length / BLF_SEITE)), s = blfSeite(seiten);
+    blfAutoBlaettern(seiten > 1);
+    st.appendChild(el("p", "bluff-auftrag", "Welche Antwort stimmt? Wählt am Handy!"));
+    const g = el("div", "bopts blf-doppel");
     V.opts.forEach((o, i) => {
+      if (Math.floor(i / BLF_SEITE) !== s) return;
       const d = el("div", "bopt"); const tx = el("div", "txt"); tx.appendChild(el("span", "t", o.text));
       d.append(el("span", "let", LETTER(i)), tx);
-      const x = el("button", "x", "×"); x.title = "Diese Antwort streichen (z. B. wenn sie unpassend ist)"; x.onclick = () => host("strike", { id:o.id }); d.appendChild(x);
+      const x = el("button", "x", "×"); x.title = "Diese Antwort streichen (z. B. wenn sie unpassend ist)"; x.setAttribute("aria-label", "Antwort " + LETTER(i) + " streichen");
+      x.onclick = () => host("strike", { id:o.id }); d.appendChild(x);
       g.appendChild(d);
     });
     st.appendChild(g);
+    if (seiten > 1) st.append(blaettern(s, seiten, "Seite", k => { blfBlatt.i = k; blfBlatt.hand = Date.now(); render(); }));
     st.append(countdown(V.endAt), timebar(V.endAt, 45));
-    const b = el("button", "btn", "Auflösen"); b.onclick = () => host("reveal"); st.appendChild(b);
+    const n = V.prog.filter(p => p.voted).length;
+    st.append(fortschritt(n, alle, "Tipps"));
+    const b = el("button", n < alle ? "btn neben" : "big", "Auflösen"); b.onclick = () => host("reveal"); st.appendChild(b);
     return;
   }
+  blfAutoBlaettern(false);
   // Auflösung: erst die Lügen mit ihren Opfern, die echte Antwort zum Schluss
   const g = el("div", "bopts");
   V.opts.slice().sort((a, b) => a.truth - b.truth || b.voters.length - a.voters.length).forEach(o => {
@@ -1727,36 +1859,42 @@ function renderBluff(st){
 }
 
 /* ---------- Wer bin ich? ---------- */
+// Visuell 16 · „Im Rampenlicht“: der neue Hinweis groß auf der Tafel, die bisherigen darunter in zwei Spalten.
 function renderWho(st){
-  st.append(el("p", "eyebrow", "Rätsel " + (V.round + 1) + " von " + V.total));
   const aktiv = V.phase === "hints", kategorie = WHO_CAT[V.cat] || "…";
+  st.append(el("p", "eyebrow", "Rätsel " + (V.round + 1) + " von " + V.total + " · " + kategorie.charAt(0).toUpperCase() + kategorie.slice(1)));
   const label = aktiv ? "Hinweis " + (V.hint + 1) + " von 5 · " + kategorie : "Die Lösung · " + kategorie;
   st.append(el("p","tafel-titel",label));
   const text = aktiv ? V.hints[V.hints.length-1] : V.answer;
   st.append(el("p", "raetsel" + (aktiv ? "" : " aufl-wert") + (text.length > 25 ? " lang" : ""), text));
-  const alt = aktiv ? V.hints.slice(0,-1) : V.hints;
+  const alt = aktiv ? V.hints.slice(0,-1) : V.hints, unten = el("div", "unter-tafel who-unten");
   if (alt.length){
-    const ol = el("ol", "hints");
-    alt.forEach((h,i) => { const li = el("li"); li.append(el("b",null,i+1), h); ol.append(li); });
-    st.append(ol);
+    const ol = el("ol", "who-hints");
+    alt.forEach((h,i) => { const li = el("li"); li.append(el("b",null,String(i+1).padStart(2,"0")), el("span",null,h)); ol.append(li); });
+    unten.append(ol);
   }
   if (aktiv){
     const stern = el("div","punktestern");
     stern.append(el("strong",null,V.pts), V.pts === 1 ? "Punkt" : "Punkte");
     if (!V.probe) st.append(stern);
     if (V.endAt) st.append(countdown(V.endAt), timebar(V.endAt, V.tempo));
+    const pille = fortschritt(V.prog.filter(p => p.solved).length, V.prog.length, "gelöst");
+    pille.classList.remove("unter-tafel");
+    unten.append(pille);
+    st.append(unten);
     const ct = el("div", "ctrl");
-    const rv = el("button", V.hint < 4 ? "btn" : "big", "Auflösen"); rv.onclick = () => host("reveal"); ct.append(rv);
+    const rv = el("button", V.hint < 4 ? "btn neben" : "big", "Auflösen"); rv.onclick = () => host("reveal"); ct.append(rv);
     if (V.hint < 4){ const nx = el("button", "big", "Nächster Hinweis →"); nx.onclick = () => host("next"); ct.append(nx); }
     st.append(ct);
     return;
   }
   const fehler = V.prog.filter(p=>p.guesses.some(x=>x.ok===false));
   if (fehler.length){
-    const list = el("div", "chips");
+    const list = el("div", "chips aufl-punkte");
     for (const p of fehler) list.append(el("span","chip",p.name + ": " + p.guesses.filter(x=>x.ok===false).map(x=>x.text).join(", ")));
-    st.append(list);
+    unten.append(list);
   }
+  if (unten.children.length) st.append(unten);
   const n = el("button", "big", V.round + 1 >= V.total ? "Zum Ergebnis" : "Nächstes Rätsel"); n.onclick = () => host("next"); st.appendChild(n);
 }
 

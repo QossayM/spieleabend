@@ -3,7 +3,7 @@
 
 // Phasen mit Zeitdruck: hier tickt es zum Schluss. Mafia und Wortbombe haben eigene Uhren.
 const KLANG_UHR = { sch:["guess"], leo:["all"], act:["run"], slf:["write"], bluff:["write", "vote"], who:["hints"], spy:["talk", "vote", "last"], stn:["play"] };
-const KLANG_AUFL = { sch:"reveal", leo:"result", bluff:"reveal", who:"reveal", spy:"reveal", stn:"reveal" };
+const KLANG_AUFL = { sch:"reveal", leo:"result", bluff:"reveal", who:"reveal", spy:"reveal", stn:"reveal", slf:"review" };   // Auflösungen mit eigenem Klang (vgl. AUFL in common.js)
 const KLANG_RUNDE = { sch:"guess", act:"run", slf:"write", bluff:"write", who:"hints", spy:"talk" };   // hier geht es los (Wortbombe tickt selbst, Leopardy klingt je nach Feld)
 const klangUhr = v => !!v && !!v.endAt && (KLANG_UHR[v.game] || []).includes(v.phase);
 // Eigene Klangfarbe pro Spiel: Datei „name-spiel“, sonst der gemeinsame Klang. Bei Spion und Mafia nur Auftakt (und Runde), nie Abgaben.
@@ -108,6 +108,7 @@ function klangDiff(a, b){
     }
     if (g === "leo") return [[b.cur.ok ? "richtig" : "falsch", 0]];
     if (g === "who") return [[b.prog.some(p => p.solved) ? "aufloesung" : "falsch", 0]];
+    if (g === "slf") return [["zeit", 0], ...b.cats.map((_, i) => ["zeile" + (i === b.cats.length - 1 ? 5 : i % 4 + 1), ZEILE_AB + i * ZEILE_TAKT])];   // Gong, dann Kategorie für Kategorie
     if (g === "bluff"){
       const n = f => b.opts.filter(f).reduce((s, o) => s + o.voters.length, 0), alle = n(() => true), gut = n(o => o.truth);
       return [[alle && !gut ? "reingefallen" : gut >= 2 && gut * 2 >= alle ? "durchschaut" : "aufloesung", 0]];
@@ -118,7 +119,6 @@ function klangDiff(a, b){
   if (neu && g !== "mafia" && letzteRunde(b) && !letzteRunde(a)) return [["finale", 0]];   // einmal einläuten; bei Mafia redet der Erzähler
   if (neu){
     if (g === "leo" && b.phase === "all") return [["feld" + (b.cur.value <= 300 ? 1 : b.cur.value <= 600 ? 2 : 3), 0]];
-    if (g === "slf" && b.phase === "review") return [["zeit", 0], ...b.cats.map((_, i) => ["zeile" + (i === b.cats.length - 1 ? 5 : i % 4 + 1), ZEILE_AB + i * ZEILE_TAKT])];
     if ((g === "act" && a.phase === "run") || (g === "slf" && a.phase === "write") || (g === "spy" && b.phase === "vote")) return [["zeit", 0]];
     if ((g === "bluff" && b.phase === "vote") || (g === "stn" && a.phase === "write")) return [["fertig", 0]];
     if (KLANG_RUNDE[g] === b.phase) return [["runde", 0]];
