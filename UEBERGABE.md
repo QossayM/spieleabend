@@ -3,10 +3,9 @@
 Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter ~200 Zeichen). Ältere Einträge kommen nach `UEBERGABE-ARCHIV.md`; das wird nur bei Bedarf gelesen.
 
 ## In Arbeit
-- Claude – Einbau Visuell 14–16 (slf A, blf A, who A) im Worktree `../Spieleabend-v1416` (Zweig visuell-14-16): player/host.html, style.css, ggf. common.js, klang.js.
 
 ## Stand und offene Punkte
-- **Remote/live:** `origin/main` und `fork/main` mit Visuell-Paketen 1–7, 9, 10 (23.12.); 8 und 11–13 lokal.
+- **Remote/live:** `origin/main` und `fork/main` mit Visuell-Paketen 1–19 (23.12., 70323f7), live auf Render geprüft. Worktrees `../Spieleabend-v1416`/`-v1719` können weg.
 - **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo.
 - **TV-Spiel-Linie (Visuell-Paket 2, 22.12.):** Nutzer wählt Entwurf **A „Sternenbühne“** aus `Designideen/TV-Spiel/Vergleich.html` (dunkle Nachtbühne, Sterne, Gold, wie Live-Lobby); B „Spielkarten“ verworfen.
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 481 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
@@ -16,6 +15,8 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 - **Sounddesign:** Staffeln 1–3 live, vom Nutzer an Box/Handys angehört (22.12.): passt. Vierte Staffel 13 Nachtmodus, 14 schneller laden, 15 Stille vor Auflösungen eingebaut (lokal, 23.12.); 13, 14 offen.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 23.12. Claude – Einbau Visuell 17–19 (spy Ortsakte, stn Doppelliste, wb Am Zug) im Worktree `../Spieleabend-v1719` (als 70323f7 auf main, gepusht und live geprüft, mit 14–16 als e60946b): host/player.html, style.css, common.js (`wbBombe`, wb `boom` in `AUFL`), measure.js (Spion halten). measure + Gruppen + randfaelle + Reihe 18/18 grün. Offen: echte Geräte.
+- 23.12. Claude – Einbau Visuell 14–16 (slf Fahrkarte, blf Doppelreihe, who Rampenlicht) im Worktree `../Spieleabend-v1416` (Zweig visuell-14-16, nicht committet); 11–13 vorher als b5453f4 committet. host/player.html, style.css, klang.js (slf in KLANG_AUFL), tests/klang.js. measure grün, Reihe 17/18 (wortbombe wackelig, einzeln grün).
 - 23.12. Claude+Codex – Visuell 17–19 Entwürfe (Codex): `Designideen/Visuell/Paket-17-19/` spy A Ortsakte/B Register, stn A Kartenrunde/B Doppelliste, wb A Am Zug/B Wort im Licht, 56 PNG. Gewählt (Codex, auf Wunsch): spy A (halten, loslassen, verdeckt bestätigen), stn B (Person am Zug oben), wb A (TV nur geprüfte Person). Keine Tests. Offen: Einbau im Worktree (Paket 8 fertig: Platzhalter durch `auflEmpfang`/`.aufl-*` ersetzen, wb `boom` in `AUFL`).
 - 23.12. Claude – Einbau Visuell 11–13 (sch A, leo B, act A): Spielzeichen im TV-Kopf, „x von n Tipps“, Leopardy-Zeilenbrett + Seitenbühne, Feldwahl mit Bestätigung am Handy, act-Karte in der Spielansicht (Halten), act in `AUFL`. host/player.html, style.css, common.js, tests/layout/measure.js (Seitenbühne, neuer Zustand Pantomime). Gruppen + measure + Reihe 18/18 grün. Lokal, nicht committet. Offen: echte Geräte.
 - 23.12. Claude+Codex – Visuell 14–16 Entwürfe (Codex): `Designideen/Visuell/Paket-14-16/` slf A Fahrkarte/B Fahrplan, blf A Doppelreihe/B Leseliste, who A Rampenlicht/B Notizbuch, 58 PNG. Gewählt: slf A, blf A (Tipp mit Taste bestätigen), who A, keine Figurenrunde. Keine Tests. Offen: Einbau im Worktree (Paket 8 fertig; nach oder abgestimmt mit Einbau 11–13).
