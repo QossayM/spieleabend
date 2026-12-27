@@ -42,8 +42,15 @@ async function handyNacht(){
   const G = await partie(1, "Alle wählen am Handy", "Ali Bea Cem Dana Emre Fatma Gregor Hilde Ines Jan Kaan Lena Mo".split(" "), ["boss", "sab", "bomber", "blackmail", "mayor", "vig", "witch", "cupid", "seer", "judge", "wild"], "phone"), { P, wer, ok, schritt } = G;
   try {
     ok((await wer("witch").t.ev("T.halte()")).startsWith("Hexe"), "Rollenkarte zeigt die Rolle nur beim Halten"); ok(!(await wer("witch").t.ev("T.aussen()")).includes("Hexe"), "losgelassen steht sie nirgends");
-    await wer("cit").t.ev(`T.taste("Auswahl")`); let t = await schritt(wer("cit"), null, "Niemand"); ok(/Keine Aufgabe/.test(t), "Bürger haben unter „Auswahl“ keine Aufgabe: " + t); await wer("cit").t.ev(`T.taste("Rolle")`);
+    await wer("cit").t.ev(`T.taste("Auswahl")`);
+    const c = wer("cit").t, markiert = () => c.ev(`[...document.querySelectorAll(".maf-name[aria-pressed=true]")].map(b => b.textContent).join()`);
+    await c.ev(`T.tippe("Bea")`); ok(await markiert() === "Bea", "der angetippte Name ist sofort markiert: " + await markiert());
+    await c.ev(`T.tippe("Niemand")`); ok(await markiert() === "Niemand", "nur eine Markierung: " + await markiert());
+    let t = await schritt(wer("cit"), null, "Niemand"); ok(/Keine Aufgabe/.test(t), "Bürger haben unter „Auswahl“ keine Aufgabe: " + t); await wer("cit").t.ev(`T.taste("Rolle")`);
     await Promise.all(P.map(p => p.t.ev(`T.taste("Ich bin bereit")`))); ok(await G.phase("night"), "alle bereit: Nacht beginnt"); await Promise.all(P.map(p => p.t.bis(`V.phase === "night" && document.querySelector(".maf-reiter")`)));
+    const dk = wer("doc"); await dk.t.ev(`T.tippe(${JSON.stringify(dk.name)}); 1`); await dk.t.ev(`T.taste("Auswahl bestätigen")`);
+    ok(await dk.t.bis("!!V.mine.act", 3000), "bestätigen geht ohne vorheriges Halten");
+    ok(await dk.t.bis(`[...document.querySelectorAll("button")].some(b => b.textContent === "✓ Bestätigt") && !!document.querySelector(".maf-name[aria-pressed=true]")`, 3000), "danach steht „✓ Bestätigt“, der Name bleibt markiert");
     const opfer = wer("judge").name, sab = wer("sab"), hexe = wer("witch"), amor = wer("cupid"), seher = wer("seer"), det = wer("det");
     t = await schritt(sab, 0, wer("boss").name); ok(/Ungültige Wahl/.test(t) && !(await sab.t.ev("V.mine.act")), "Mafia kann keinen Partner wählen: " + t);
     for (const r of ["boss", "sab", "bomber", "blackmail"]){ t = await schritt(wer(r), 0, opfer); ok(new RegExp("Bestätigt · " + opfer).test(t), r + " wählt das Opfer"); }

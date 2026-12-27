@@ -314,7 +314,7 @@ function verdecken(){
   if (text) text.scrollTop = 0;
   gehalten = null;
   if (V && V.game === "spy" && spyPick) spyGeprueft = true;
-  if (V && V.game === "mafia"){ mafWahl.geprueft = !!(mafWahl.wahl || [])[mafWahl.s]; if (V.mine && V.mine.act) mafWahl.gesehen = true; }   // erst nach dem Prüfen lässt sich die Auswahl bestätigen
+  if (V && V.game === "mafia"){ if (V.mine && V.mine.act) mafWahl.gesehen = true; }   // Detektiv und Seher haben ihr Ergebnis gesehen
   render();
 }
 function halteTaste(klasse = "haupttaste", texte){
@@ -1893,12 +1893,13 @@ function mafPrivat(a, s){
 }
 async function mafSenden(aufgabe, s){
   const w = mafWahl, id = w.wahl[s];
-  if (gehalten !== null || !w.geprueft || !id) return;
+  if (gehalten !== null || !id) return;
   const a = aufgabe();
-  if (a.starr || a.pruef(id)) return;
-  w.wahl[s] = null; w.geprueft = false;
+  if (a.starr || a.pruef(id)){ w.fehler = true; return render(); }   // den Grund zeigt nur das gehaltene Feld
+  w.wahl[s] = null;
   if (a.nurLokal) w.lokal[s] = id;
   else if (!(a.ohne && id === "skip")) await a.senden(id);
+  w.zuletzt[s] = id;
   render();
 }
 // Alle echten Entscheidungen getroffen: dem Server Bescheid geben. Detektiv und Seher erst, nachdem sie ihr Ergebnis gesehen haben.
@@ -1916,20 +1917,23 @@ function mafMelden(){
   w.fertig = true; act("mafDone");
 }
 function mafListe(ids){
-  const liste = el("div", "maf-liste"), namen = ids.map(mafName);
+  const liste = el("div", "maf-liste"), namen = ids.map(mafName), gewaehlt = mafGewaehlt();
   ids.forEach((id, i) => {
     const p = V.prog.find(x => x.id === id), b = el("button", "maf-name"), n = namen[i];
     b.type = "button";
     b.append(...avs(p), el("span", null, n));
     if (n.length > 10 && namen.some((x, j) => j !== i && x.slice(0, 8) === n.slice(0, 8))) b.append(el("small", null, i + 1));   // gekürzt sonst nicht zu unterscheiden
+    b.setAttribute("aria-pressed", id === gewaehlt);
     b.onclick = () => mafTipp(id);
     liste.append(b);
   });
   return liste;
 }
+const mafGewaehlt = () => mafWahl.wahl[mafWahl.s] || mafWahl.zuletzt[mafWahl.s];   // bleibt nach dem Bestätigen markiert
 function mafTipp(id){
   if (gehalten !== null) return;
-  mafWahl.wahl[mafWahl.s] = id; mafWahl.geprueft = false;
+  mafWahl.wahl[mafWahl.s] = id; mafWahl.fehler = false;
+  render();
 }
 const mafTaste = (text, tun, klasse = "nebentaste") => { const b = el("button", klasse, text); b.type = "button"; b.onclick = tun; return b; };
 const mafHalten = () => halteTaste("haupttaste", ["Halten zum Ansehen", "Loslassen zum Verdecken"]);
@@ -1938,16 +1942,17 @@ function mafReiter(namen, wahl){
   namen.forEach((t, i) => { const b = mafTaste(t, () => wahl(i), ""); b.setAttribute("aria-pressed", i === mafWahl.s); n.append(b); });
   return n;
 }
-// Verdecktes Feld, Namen, „Niemand“ und Hinweis: überall gleich gebaut
+// Verdeckte Aufgabe, Namen, „Niemand“ und Hinweis: überall gleich gebaut
 function mafAuswahl(mitte, fuss, { ids, aufgabe, niemand = "Niemand", hinweis, taste = "Auswahl bestätigen" }){
-  const s = mafWahl.s, offen = gehalten !== null, [a, b] = offen ? mafPrivat(aufgabe(), s) : ["Auswahl verdeckt", "Antippen, halten, bestätigen."];
-  const feld = el("div", "maf-privat"), keiner = el("button", "maf-name niemand"), hilfe = el("p", "maf-hinweis", hinweis);
+  const s = mafWahl.s, offen = gehalten !== null, [a, b] = offen ? mafPrivat(aufgabe(), s) : ["Aufgabe verdeckt", "Halten zum Ansehen."];
+  const feld = el("div", "maf-privat"), keiner = el("button", "maf-name niemand"), hilfe = el("p", "maf-hinweis", mafWahl.fehler ? "Das geht nicht. Halte zum Ansehen." : hinweis);
   feld.id = "kartentext"; hilfe.id = "kartenhilfe"; keiner.type = "button";
   feld.append(handySymbol("verdeckt"), el("b", null, a), el("small", null, b));
   keiner.append(handySymbol("verdeckt"), el("span", null, niemand));
+  keiner.setAttribute("aria-pressed", mafGewaehlt() === "skip");
   keiner.onclick = () => mafTipp("skip");
   mitte.append(feld, mafListe(ids), keiner, hilfe);
-  fuss.append(mafTaste(taste, () => mafSenden(aufgabe, s)), mafHalten());
+  fuss.append(mafTaste(!mafWahl.wahl[s] && mafWahl.zuletzt[s] ? "✓ Bestätigt" : taste, () => mafSenden(aufgabe, s)), mafHalten());
 }
 // Öffentliche Nachricht nach der Freigabe: wer, Titel, Satz und was danach noch kam
 function mafMeldung(){
@@ -1979,7 +1984,7 @@ function mafAbschluss(fuss, text, klein){ const d = el("div", "maf-abschluss", t
 const mafHaelt = () => V.game === "mafia" && V.mine && V.mine.role && !V.hold && (["roles", "day", "vote"].includes(V.phase) || (V.phase === "night" && V.step !== "sleep") || (V.phase === "morning" && mafWahl.geheim) || !!V.mine.hunting);
 function mafStand(){   // Vormerkungen gelten bis zum nächsten gemeinsamen Abschnitt
   const key = [V.code, V.you.id, V.round, V.night, V.phase, V.step].join("|");
-  if (mafWahl.key !== key) mafWahl = { key, s:0, wahl:[null, null], lokal:[null, null], geprueft:false, gesehen:false, fertig:false, geheim:false };
+  if (mafWahl.key !== key) mafWahl = { key, s:0, wahl:[null, null], lokal:[null, null], zuletzt:[null, null], fehler:false, gesehen:false, fertig:false, geheim:false };
 }
 function mafNotiz(){   // öffentliche Hinweise für den Tag
   return [V.clown && "🤡 Der Clown hat " + V.clown.name + " aufgedeckt: " + V.clown.role + "!", V.mayor && "👑 " + V.mayor + " ist Bürgermeister, die Stimme zählt doppelt.", V.muted && "🤐 " + V.muted + " wurde erpresst: kein Wort und keine Stimme."].filter(Boolean);
@@ -1993,7 +1998,7 @@ function renderMafia(c){
     const info = el("div", "sch-info"); info.append(el("span", null, "Partie " + (V.round + 1) + "/" + V.total + " · " + abschnitt));
     if (uhr && V.endAt){ const z = el("span", "sch-zeit"); z.append(handySymbol("uhr"), countdown(V.endAt)); info.append(z); }
     mitte.append(info, handyAufgabe(aufgabe)); };
-  const tag = "Tag " + V.night, nacht = "Nacht " + V.night, nochDa = leben.length + " von " + alle.length + " sind noch im Spiel.", geheimTaste = () => mafTaste("Geheime Aktion", () => { w.geheim = true; w.s = 1; w.wahl[1] = null; w.geprueft = false; gehalten = null; render(); });
+  const tag = "Tag " + V.night, nacht = "Nacht " + V.night, nochDa = leben.length + " von " + alle.length + " sind noch im Spiel.", geheimTaste = () => mafTaste("Geheime Aktion", () => { w.geheim = true; w.s = 1; w.wahl[1] = w.zuletzt[1] = null; w.fehler = false; gehalten = null; render(); });
   if (!me.role){
     kopf(V.night ? tag : "Rollen", "Schau zu.", false);
     mafSzene(mitte, { titel:"Du bist gerade erst dazugekommen.", text:"In der nächsten Partie bekommst du eine Rolle." }, true);
@@ -2008,7 +2013,7 @@ function renderMafia(c){
   }
   if (V.phase === "roles"){
     kopf("Rollen", me.ready ? "Warte auf die anderen." : "Lies heimlich deine Rolle.");
-    mitte.append(mafReiter(["Rolle", "Auswahl"], i => { w.s = i; w.geprueft = false; gehalten = null; render(); }));
+    mitte.append(mafReiter(["Rolle", "Auswahl"], i => { w.s = i; w.fehler = false; gehalten = null; render(); }));
     if (w.s) return mafAuswahl(mitte, fuss, { ids:alle.map(p => p.id), hinweis:"Danach unter „Rolle“ bereit melden.",
       aufgabe:() => me.mentorPick ? mafZiel(["Dein Vorbild", MAF_ANDERE], me.mentorPick, me.mentor && mafId(me.mentor), id => act("mafMentor", { id })) : mafLeer() });
     c.classList.add("kartenseite");
@@ -2023,7 +2028,7 @@ function renderMafia(c){
       mafAbschluss(fuss, "Lass die Augen zu.", "Warte, bis deine Rolle aufgerufen wird."); return;
     }
     kopf(nacht, augen ? "Hör auf den Erzähler." : "Erledige deine Nachtaufgabe.", !augen);
-    mitte.append(mafReiter(["Schritt 1", "Schritt 2"], i => { w.s = i; w.geprueft = false; gehalten = null; render(); }));
+    mitte.append(mafReiter(["Schritt 1", "Schritt 2"], i => { w.s = i; w.fehler = false; gehalten = null; render(); }));
     mafAuswahl(mitte, fuss, { ids:alle.map(p => p.id), aufgabe:() => mafAufgabe(mafWahl.s), hinweis:augen ? "Nur die aufgerufene Rolle schaut hin." : "Prüfe beide Schritte durch Halten." });
     return;
   }
@@ -2040,7 +2045,7 @@ function renderMafia(c){
   if (w.geheim && ["morning", "day", "vote"].includes(V.phase)){
     const zurueck = V.phase === "vote" ? "Zurück führt zur Abstimmung." : "Zurück führt zum Tag.";
     kopf(V.phase === "vote" ? tag + " · Abstimmung" : V.phase === "day" ? tag + " · Diskussion" : "Morgen " + V.night, "Geheime Aktion");
-    mitte.append(mafReiter(["Zurück", "Aktion"], i => { if (i) return; w.geheim = false; w.s = 0; w.geprueft = false; gehalten = null; render(); }));
+    mitte.append(mafReiter(["Zurück", "Aktion"], i => { if (i) return; w.geheim = false; w.s = 0; w.fehler = false; gehalten = null; render(); }));
     mafAuswahl(mitte, fuss, { ids:alle.map(p => p.id), aufgabe:mafTagAufgabe, hinweis:zurueck }); return;
   }
   if (V.phase === "day"){

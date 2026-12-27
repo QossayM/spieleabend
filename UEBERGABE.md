@@ -5,7 +5,7 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 ## In Arbeit
 
 ## Stand und offene Punkte
-- **Remote/live:** `origin/main` und `fork/main` mit Visuell-Paketen 1–19 (23.12., 70323f7), live auf Render geprüft.
+- **Remote/live:** `origin/main` und `fork/main` mit 27.12.: Mafia-Auswahl am Handy markiert; davor 68e4f5d (Visuell 20), live auf Render per Dateivergleich geprüft.
 - **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo.
 - **TV-Spiel-Linie (Visuell-Paket 2, 22.12.):** Nutzer wählt Entwurf **A „Sternenbühne“** aus `Designideen/TV-Spiel/Vergleich.html` (dunkle Nachtbühne, Sterne, Gold, wie Live-Lobby); B „Spielkarten“ verworfen.
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 481 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
@@ -15,6 +15,7 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 - **Sounddesign:** Staffeln 1–3 live, vom Nutzer an Box/Handys angehört (22.12.): passt. Vierte Staffel 13 Nachtmodus, 14 schneller laden, 15 Stille vor Auflösungen eingebaut (lokal, 23.12.); 13, 14 offen.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 27.12. Claude – Mafia am Handy: angetippter Name ist markiert, Bestätigen ohne Halten (player.html, style.css, mafwahl). Volle Reihe + measure mafia grün (rollen/randfaelle je 1 Wackler, allein grün). Gepusht.
 - 27.12. Claude+Codex – Mafia: Rollen ohne mögliche Aufgabe werden nicht mehr aufgerufen (`mafSteps`/`mafStep`: Kugel/Tränke/Geist weg, keine Toten, Heiltrank ohne Opfer), unpassende Erzählersätze fallen weg (`mafUnpassendFuer`). server.js, host/player.html, mafzufall, mafbild. Alle 23 Gruppen grün. Lokal. Offen: Hexensatz „Der Kessel blubbert.“ fehlt im Stimmpaket, anhören.
 - 27.12. Claude – Mafia vollständig auf Spielfehler geprüft (neu: mafzufall = Zufallspartien nachgerechnet, mafbild = Bildschirme/Erzählertexte). Behoben in server.js/host.html: letzter Schuss doppelt angesagt, „Verzichten“, Verrat vor der Ansage (Punkte, Bürgermeister, Rollenwechsel, Aufstellung), zwei Narren, Rauswurf (`mafRauswurf`), Hexe/Geist in der Nacht, „Keiner ist raus“, Mujahid statt Vigilante. Alle 23 Gruppen grün. Lokal. Offen: Box, echte Handys.
 - 27.12. Claude+Codex – Einbau Visuell 20 Mafia A „Über den Dächern“ (TV-Bühne `.maf-tv`, Handy außen für alle Rollen gleich, `img/mafia.svg`). host/player.html, common/style/sterne, server.js (`g.open`, `wach`), neu tests/mafwahl.js + tests/layout/mafia.js. measure grün, Reihe 20/21 (stirn unter Last 1× rot, einzeln 3× grün, ohne Bezug). Lokal. Offen: echte Handys, Box.
