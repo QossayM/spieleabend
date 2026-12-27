@@ -35,6 +35,7 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
 - `public/host.html` (~2400 Z.): CSS oben (`<style>` bis ~Z. 400, dazu `public/sterne.css`), dann `render()` → `renderTop/Stage/Scores`,
   pro Spiel `renderSch/Leo/Act/Slf/Bluff/Who/Spy/Mafia/End`, `renderLobby`, `renderGamePage`.
   `fitStage()` zoomt die Bühne, damit der TV nie scrollt. Mafia-Erzähler: `mafNarration`, `narrate`, `browserSay`, `ttsFetch`.
+- Mafia-Bild (Visuell 20): TV baut die Bühne selbst (`.maf-tv`, `renderMafia`, Fußleiste `mafFuss`, CSS am Ende von `sterne.css`), Kulisse `public/img/mafia.svg` über `mafBild`. Am Handy sehen alle Rollen außen gleich aus: Aufgabe, Wahl und Ergebnis nur im gehaltenen Feld (`mafAufgabe`, `mafPrivat`, `mafAuswahl`).
 - `public/player.html` (~1300 Z.): Handy, gleiche `render<Spiel>(c)`-Struktur.
 - `public/sfx/`: Erzähler-Geräusche (CC0, Quellen in `QUELLEN.md`), in host.html `sfx`, `narrFxOf`. Sätze wählt `pickV` mit Verlauf (`pickHist`, keine Wiederholungen). Running Gags pro Name: `mafGag`, Bilanz `mafBilanz` (localStorage am TV).
 - `public/klang.js`: Spielgeräusche am TV (`klangDiff` = welcher Wechsel klingt wie, Countdown, Siegerehrung; `klangReakt`/`reaktSpielen` = Reaktionen 👏😂😱🥁 vom Handy, Server `react`/`reactOk`; `klangPunkte`/`zaehlAn` = Punkte zählen hoch, Führungswechsel). Klänge baut `klang/effekte.py`, alles in C-Dur. Lautheit misst `python3 klang/pegel.py` (Erzähler-Geräusche: Ausgleich `SFX_DB` in host.html).
@@ -50,10 +51,14 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
 
 ## Tests
 `tests/run.sh` startet die nötigen Server selbst und gibt pro Test eine Zeile aus (Details nur bei Fehlern).
-`tests/run.sh roles e2e` für einzelne. Tests: klang musik dran fanus roles rollen mafia eyes narrsync tag full avtest stirn wortbombe randfaelle waketest endtest e2e.
+`tests/run.sh roles e2e` für einzelne. Tests: klang musik dran fanus roles rollen mafia eyes narrsync mafton mafwahl mafzufall mafbild passt tag full avtest stirn wortbombe randfaelle waketest endtest e2e.
 `randfaelle` (~3 Min.) spielt seltene Abläufe aller Spiele außer Mafia: Neuladen, Handy weg, Rauswurf, Doppelklick, 1–2 Personen, Geheimnisse; einzeln z. B. `node tests/randfaelle.js wortbombe stirnraten`.
+`mafton` spielt sechs Mafia-Partien gleichzeitig am echten TV-Bildschirm und prüft, dass Töne, Musik, Bild und Handys dem Erzähler nie vorauslaufen (`MAFTON_NR=0 MAFTON_LOG=1` = eine Partie mit Ablauf).
+`mafwahl` bedient Mafia mit echten Handy-Tabs (antippen, halten, bestätigen) in beiden Nachtmodi mit den Sonderrollen.
+`mafzufall` spielt Tausende zufällige Mafia-Partien ohne Netz mit künstlicher Uhr und rechnet Tote, Urteile, Sieger, Punkte und Geheimnisse nach (`node tests/mafzufall.js 900 5`, `MAFZ_LOG=1` = Ablauf). `mafbild` zeigt Spielstände daraus an TV und Handy und prüft Texte, Überlauf und Erzählersätze (`MAFB_BILD=<ordner>` = Bilder).
+`passt` spielt die neun anderen Spiele mit echtem TV und zwei Handys in schiefen Lagen (keiner antwortet, alle falsch, Gleichstand) und prüft Texte, zu frühe Lösungen und Scrollen (`PASST_LOG=1 node tests/passt.js sch` = alle Bildschirme zum Lesen).
 Browser-Tests nutzen Headless-Chrome über CDP, immer mit `--mute-audio`.
-Layout: `node tests/layout/measure.js` (Überlauf je Zustand/Viewport), `node tests/layout/audit.js` (Screenshots aller Spiele nach `$TMPDIR/spieleabend-tests/audit/`, `AUDIT_KURZ=1` = nur TV 1920 + Handy 390).
+Layout: `node tests/layout/measure.js` (Überlauf je Zustand/Viewport; drei Teile gleichzeitig, `MEASURE_TEIL=mafia` = nur Mafia: alle Zustände und Rollen aus `tests/layout/mafia.js`, `MAF_BILDER=1` = mit Bildern), `node tests/layout/audit.js` (Screenshots aller Spiele nach `$TMPDIR/spieleabend-tests/audit/`, `AUDIT_KURZ=1` = nur TV 1920 + Handy 390).
 Bots für einen echten Raum: `BOTS=6 node tests/bots.js RAUMCODE` (Standard: Render-Server, sonst `BOTS_SERVER=http://...`).
 
 ## Regeln beim Ändern

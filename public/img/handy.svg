@@ -115,17 +115,6 @@
  <use href="#zirkus" transform="translate(390 45) scale(-.75 .75)"/>
  <path fill="var(--bg)" d="M0 180q83 18 174 5t216-3v38H0z"/>
 </symbol>
-<symbol id="nacht" viewBox="0 0 390 300">
- <use href="#sterne" y="12"/>
- <circle cx="195" cy="106" r="95" fill="var(--gold)" opacity=".08"/>
- <path fill="var(--licht)" d="M216 53a54 54 0 1 0 30 81 49 49 0 0 1-30-81Z"/>
- <use href="#glanz" x="226" y="90"/><use href="#glanz" x="245" y="65"/>
- <path fill="var(--panel)" d="M0 182q48-47 169-2t221-33v138H0z"/>
- <path fill="var(--raise)" d="M0 216q115-70 210-31t180 2v88H0z"/>
- <g fill="var(--bg)"><path d="M6 266v-57h-6l35-36 36 36h-7v56zm53-25v-23l31-31 31 31v32zm65 16v-62h-9l44-36 44 36h-8v62zm83 0v-90h-6l25-56 26 56h-6v90zm42 0v-53h-9l34-29 34 29h-10v53zm59 0v-67l36-43 45 43v67z"/></g>
- <g fill="var(--licht)" opacity=".7"><path d="M33 209h7v10h-7zm50 13h7v9h-7zm57-14h7v10h-7zm18 0h7v10h-7zm107-1h8v9h-8zm72-17h8v11h-8zm17 0h8v11h-8z"/><circle cx="226" cy="181" r="7"/></g>
- <path fill="var(--nacht)" d="M0 216q93 34 206 13t184 2v38q-94-16-194 4T0 245z"/>
-</symbol>
 <symbol id="lupe" viewBox="0 0 100 100" fill="none" stroke-linecap="round"><path d="M75 66 96 92" stroke="var(--ink)" stroke-width="13"/><path d="M75 66 96 92" stroke="var(--gold)" stroke-width="7"/>
  <circle cx="62" cy="53" r="18" stroke="var(--ink)" stroke-width="7" fill="var(--paper)" fill-opacity=".09"/>
  <circle cx="62" cy="53" r="18" stroke="var(--gold)" stroke-width="3.3"/><path d="M50 51q1-8 9-10" stroke="var(--paper)" stroke-width="2.5"/></symbol>

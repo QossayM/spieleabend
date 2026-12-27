@@ -19,6 +19,8 @@ const WHO = load("werbinich.json");
 const WB = load("wortbombe.json");                 // {themen:[], teile:[[anfang|ende|mit, Silbe]]}
 const STN = load("stirn.json");                    // [Personen/Figuren für Stirnraten-Vorschläge]
 const SPY = load("spion.json");                    // [{o:Ort, r:[Rollen]}]                // [{a, alt:[], cat, h:[5 Hinweise, vage → eindeutig]}]
+// Ohne Einheit ist entweder ein Jahr gesucht oder eine bloße Zahl (Sure, Ordnungszahl, Notrufnummer): nur beim Jahr gilt ±5 als Volltreffer
+const schJahr = Q => Q[2] === "" && /\bJahr\b|^Wann\b/i.test(Q[0]);
 const SCH_CATS = [...new Set(SCH.map(q => q[3]))];
 const LEO_VALUES = [100,200,300,400,500,600,700,800];
 const TEAM_NAMES = ["Team Rot","Team Grün","Team Blau","Team Lime"];
@@ -119,7 +121,7 @@ function schReveal(r){
   const g = r.g; if (g.phase !== "guess") return;
   if (g.probe) return probeBeenden(r);
   clearTimer(r);
-  const qi = g.order[g.round], Q = SCH[qi], a = Q[1], year = Q[2] === "";
+  const qi = g.order[g.round], Q = SCH[qi], a = Q[1], year = schJahr(Q);
   const ids = Object.keys(g.guesses).filter(id => r.players.some(p => p.id === id));
   const d = Object.fromEntries(ids.map(id => [id, Math.abs(g.guesses[id] - a)]));
   const min = ids.length ? Math.min(...Object.values(d)) : null;
@@ -924,7 +926,7 @@ function mafNarrDone(r){
 }
 // Aufdecken im Takt des Erzählers: Die Handys erfahren Opfer, Urteil und Sieger erst, wenn der Fernseher-Erzähler
 // sie ausspricht (der Fernseher meldet „narrShow“: Stufe 1 = Opfer/Urteil, 2 = auch der Schuss des Vigilanten,
-// 3 = auch Sieger, 9 = alles).
+// 3 = auch Sieger, 9 = alles). 0.5 = „Augen auf“ gesagt: noch keine Nachricht, aber die Handys werden hell (wach).
 // Ohne Meldung (Fernseher zu, Erzähler aus) gibt es alles spätestens nach MAF_REVEAL_MAX.
 const MAF_REVEAL_MAX = 45000;
 function mafShown(r, key, stage){
@@ -957,6 +959,7 @@ const mafHidden = t => t === "boss" || t === "spy";                         // e
 const mafStepOf = t => mafBad(t) ? "mafia" : t;                            // alle Mafiosi wachen gemeinsam auf
 const mafIn = (r, id) => !!(id && r.g.alive[id] && r.players.some(p => p.id === id));   // lebt und ist noch im Raum
 const mafLiving = r => r.players.filter(p => r.g.alive[p.id]);
+const mafNochMafia = r => mafLiving(r).some(p => mafBad(r.g.roles[p.id]));
 const mafWho = (r, t) => mafLiving(r).find(p => r.g.roles[p.id] === t);
 function mafStart(r, o){
   const total = [1,3,5].includes(+o.rounds) ? +o.rounds : 3;
@@ -998,7 +1001,9 @@ function mafRound(r){
     const opts = Object.keys(g.roles).filter(x => x !== id && !mafBad(g.roles[x]) && !["jester", "exe", "killer"].includes(g.roles[x]));
     if (opts.length) g.exeTarget[id] = pickRand(opts); else g.roles[id] = "jester";
   });
-  g.news = null; g.verdict = null; g.winner = null; g.last = null;
+  g.news = null; g.verdict = null; g.winner = null; g.last = null; g.said = false; g.neu = {}; g.punkteVor = null;
+  // Aufstellung vom Start: Wechselt später jemand die Rolle (Wolfskind, Henker), darf die Zählung das nicht verraten
+  g.aufstellung = Object.values(g.roles); g.namen = {}; pl.forEach(p => g.namen[p.id] = p.name);
   g.phase = "roles"; g.step = null;
   mafTimed(r, MAF_ROLES_MS, 25000, () => mafNight(r), 180000);   // in der 1. Runde erklärt der Erzähler die Rollen: dafür länger warten
 }
@@ -1016,16 +1021,20 @@ function mafMentor(r, p, id){
 }
 function mafNight(r){
   const g = r.g; if (g.phase !== "roles" && g.phase !== "verdict" && g.phase !== "hunt") return;
+  if (mafEntschieden(r)) return;
   if (g.night === 0) mafWildPick(r);
-  g.night++; g.acts = {}; g.acts2 = {}; g.ready = {}; g.news = null; g.verdict = null; g.hunt = null; g.closing = false; g.pending = null; g.phase = "night"; g.step = null;
+  g.night++; g.acts = {}; g.acts2 = {}; g.ready = {}; g.news = null; g.verdict = null; g.hunt = null; g.closing = false; g.open = {}; g.pending = null; g.phase = "night"; g.step = null;
   g.healNow = false; g.ghostCall = null; g.muted = null; g.clownNews = null;
   if (g.nightMode === "eyes"){
     g.steps = mafSteps(r); g.ghost = mafGhosts(r);
     g.ghost.forEach(t => { g.mocked[t] = true; });   // jede tote Rolle wird nur einmal verarscht
     mafStep(r, 0); return;
   }
+  const hexe = mafWho(r, "witch"); if (hexe && g.witch.heal && !g.witch.poison && mafNochMafia(r)) g.open[hexe.id] = true;   // muss kein Ziel wählen, darf aber noch heilen: auf ihr „fertig“ warten
   mafTimed(r, MAF_NIGHT_MS, MAF_NIGHT_MS, () => mafMorning(r));
 }
+// Der gerufene Geist hat noch keinen Verdacht genannt (und ist da)
+const mafGeistOffen = r => { const c = r.g.ghostCall; return !!c && !c.tip && r.players.some(p => p.id === c.ghost && p.conns > 0); };
 function mafWildPick(r){
   const g = r.g, w = Object.keys(g.roles).find(id => g.roles[id] === "wild");
   if (w && !g.mentor){ const opts = Object.keys(g.roles).filter(x => x !== w); if (opts.length) g.mentor = pickRand(opts); }
@@ -1033,17 +1042,36 @@ function mafWildPick(r){
 // Wer nachts aufgerufen wird: alle Rollen der Partie. Ist eine Rolle schon raus (dann ist sie ohnehin aufgedeckt), wird sie
 // in der ersten Nacht danach noch einmal aufgerufen, nur damit der Erzähler sich über sie lustig macht („ghost“): kurz,
 // ohne auf jemanden zu warten. Danach fällt ihr Schritt ganz weg (g.mocked).
-// Amor nur in der ersten Nacht.
+// Amor nur in der ersten Nacht. Wer nichts mehr tun kann (Kugel weg, beide Tränke weg, Geist schon gerufen oder noch niemand tot),
+// wird gar nicht aufgerufen, auch nicht zum Spott.
 const MAF_NIGHT_ORDER = ["mafia", "killer", "witch", "guard", "doc", "det", "seer", "tracker", "medium", "vig"];
 function mafSteps(r){
   const g = r.g, has = t => Object.values(g.roles).includes(t);
   const dead = t => t !== "mafia" && !mafWho(r, t), old = t => dead(t) && (g.mocked || {})[t];
-  return ["sleep", ...(has("cupid") && !g.lovers ? ["cupid"] : []), ...MAF_NIGHT_ORDER.filter(t => (t === "mafia" || has(t)) && !old(t))];
+  const mafia = mafNochMafia(r);
+  function kann(t){
+    if (t === "vig") return !g.shotUsed;
+    if (t === "witch") return g.witch.poison || (g.witch.heal && mafia);
+    if (t === "medium") return !g.mediumUsed && r.players.some(p => g.roles[p.id] && !g.alive[p.id]);
+    return true;
+  }
+  return ["sleep", ...(has("cupid") && !g.lovers ? ["cupid"] : []), ...MAF_NIGHT_ORDER.filter(t => t === "mafia" ? mafia : has(t) && kann(t) && !old(t))];
 }
 const mafGhosts = r => mafSteps(r).filter(t => !["sleep", "mafia", "cupid"].includes(t) && !mafWho(r, t));
 function mafStep(r, i){
   const g = r.g; if (g.phase !== "night") return;
   if (g.step === "cupid") mafLoveSeal(r);
+  // Aus der Reihenfolge streichen, damit der Erzähler danach die richtige Rolle schlafen schickt.
+  while (i < g.steps.length){
+    const t = g.steps[i];
+    if (t === "sleep" || g.ghost.includes(t)) break;
+    if (t === "witch" && !g.witch.poison && mafWho(r, t)){
+      g.stepI = i;
+      mafSettle(r);
+      if (mafIn(r, g.pending.victim)) break;   // nur Heiltrank: braucht ein Opfer
+    } else if (t === "mafia" ? mafNochMafia(r) : mafWho(r, t)) break;
+    g.steps.splice(i, 1);
+  }
   if (i >= g.steps.length){ g.step = null; mafMorning(r); return; }
   g.stepI = i; g.step = g.steps[i]; g.done = {}; g.stepEnd = false; mafSettle(r);
   const extra = g.step === "mafia" && g.night === 1 ? 6000 : 0;   // in der 1. Nacht erkennt sich die Mafia erst
@@ -1077,7 +1105,7 @@ function mafBlocked(r){
   return out;
 }
 const mafShows = t => MAF_NAMES[mafHidden(t) ? "cit" : t];   // was der Seher sieht
-function mafAct(r, p, target){
+function mafAct(r, p, target, mehr){
   const g = r.g, role = g.roles[p.id];
   const skip = target === "skip" && ((role === "vig" && !g.shotUsed) || (role === "witch" && g.witch.poison) || (role === "medium" && !g.mediumUsed));
   if (g.phase !== "night" || !mafIn(r, p.id) || role === "cupid" || !(skip || mafTargets(r, p.id).includes(target))) return;
@@ -1087,6 +1115,7 @@ function mafAct(r, p, target){
   if (role === "det") (g.checks[p.id] = g.checks[p.id] || []).push({ night:g.night, id:target, blocked, mafia:!blocked && mafBad(g.roles[target]) && !mafHidden(g.roles[target]) });
   if (role === "seer") (g.visions[p.id] = g.visions[p.id] || []).push({ night:g.night, id:target, blocked, role:blocked ? null : mafShows(g.roles[target]) });
   if (role === "medium" && target !== "skip") g.ghostCall = { medium:p.id, ghost:target, tip:null };
+  g.open[p.id] = !!mehr && g.nightMode !== "eyes" && !(role === "witch" && !mafNochMafia(r));   // Handy-Nacht: Schritt 2 steht noch aus, mafDone meldet ihn fertig
   g.acts[p.id] = target;                            // die anderen dürfen bis zum Morgen umentscheiden
   mafAuto(r);
 }
@@ -1108,6 +1137,7 @@ function mafHeal(r, p){
 // Augen zu: „Fertig, weiter“ – sind alle Aufgerufenen fertig, geht es gleich zur nächsten Rolle (statt auf den Timer zu warten)
 function mafDone(r, p){
   const g = r.g, role = g.roles[p.id];
+  if (g.phase === "night" && g.nightMode !== "eyes"){ if (g.open[p.id]){ g.open[p.id] = false; mafAuto(r); } return; }
   if (g.phase !== "night" || g.nightMode !== "eyes" || !mafIn(r, p.id) || g.step !== mafStepOf(role) || g.stepEnd) return;
   g.done = g.done || {}; g.done[p.id] = !g.done[p.id];
   mafAuto(r); broadcast(r);
@@ -1124,14 +1154,14 @@ function mafLove(r, p, id){
 function mafLoveSeal(r){
   const g = r.g; if (g.lovers || !Object.values(g.roles).includes("cupid")) return;
   const pick = g.love.filter(id => g.alive[id]), opts = shuffle(mafLiving(r).map(p => p.id).filter(id => !pick.includes(id)));
-  while (pick.length < 2 && opts.length) pick.push(opts.shift());
+  while (pick.length < 2 && opts.length) pick.push(opts.shift());   // (g.love kennt nur Leute, die noch da sind)
   if (pick.length === 2) g.lovers = pick;
 }
 // Totenbeschwörer: der gerufene Geist nennt einen Verdacht
 function mafTip(r, p, id){
   const g = r.g, c = g.ghostCall;
   if (g.phase !== "night" || !c || c.ghost !== p.id || c.tip || !mafIn(r, id)) return;
-  c.tip = id; broadcast(r);
+  c.tip = id; mafAuto(r); broadcast(r);
 }
 // Richter: bricht einmal pro Partie die Abstimmung ab
 function mafJudge(r, p){
@@ -1151,7 +1181,7 @@ function mafDecree(r, p, target){
 function mafClown(r, p, target){
   const g = r.g;
   if (!["morning", "day", "vote"].includes(g.phase) || g.roles[p.id] !== "clown" || !mafIn(r, p.id) || g.clownUsed || target === p.id || !mafIn(r, target) || g.exposed[target]) return;
-  g.clownUsed = true; g.exposed[target] = true; g.clownNews = { by:p.id, target }; broadcast(r);
+  g.clownUsed = true; g.exposed[target] = g.roles[target]; g.clownNews = { by:p.id, target }; broadcast(r);
 }
 function mafVictim(r){
   const g = r.g, blk = mafBlocked(r), maf = mafLiving(r).filter(p => mafBad(g.roles[p.id]) && !blk.includes(p.id));
@@ -1177,10 +1207,11 @@ function mafCascade(r, dead, more){
 }
 // Nach Todesfällen: Wolfskind wechselt zur Mafia, Henker ohne Ziel wird zum Narren
 function mafAfterDeaths(r){
-  const g = r.g;
+  const g = r.g, alt = { ...g.roles }; g.neu = {};
   Object.keys(g.roles).forEach(id => {
     if (g.roles[id] === "wild" && g.alive[id] && g.mentor && !g.alive[g.mentor]){ g.roles[id] = "mafia"; g.turned = id; }
-    if (g.roles[id] === "exe" && g.exeTarget[id] && !g.alive[g.exeTarget[id]]) g.roles[id] = "jester";
+    if (g.roles[id] === "exe" && g.alive[id] && g.exeTarget[id] && !g.alive[g.exeTarget[id]]) g.roles[id] = "jester";
+    if (g.roles[id] !== alt[id]) g.neu[id] = alt[id];
   });
 }
 // Was am Morgen herauskommt, nach jetzigem Stand (auch für die Vorschau des Erzählers).
@@ -1256,6 +1287,7 @@ function mafMorning(r){
 }
 function mafDay(r){
   const g = r.g; if (g.phase !== "morning" && g.phase !== "hunt") return;
+  if (mafEntschieden(r)) return;
   g.phase = "day"; g.step = null; g.ready = {}; mafTimed(r, 0, g.time * 1000, () => mafVote(r));
 }
 // Mujahid: Ist er gestorben und hat noch nicht geschossen, nimmt er jetzt jemanden mit
@@ -1269,8 +1301,10 @@ function mafHuntStart(r, then){
 }
 function mafShoot(r, p, target){
   const g = r.g, h = g.hunt; if (g.phase !== "hunt" || g.step !== "aim" || (p && p.id !== h.id)) return;
-  if (p && !(mafIn(r, target) && target !== h.id)) return;
+  if (p && target === "skip") target = null;             // „Verzichten“
+  else if (p && !(mafIn(r, target) && target !== h.id)) return;
   clearTimer(r); g.narr = null;
+  g.neu = {};
   if (target){ const dead = mafCascade(r, [target], h.more); dead.forEach(x => g.alive[x] = false); h.target = target; mafAfterDeaths(r); }
   g.step = "shot"; g.ann = "hunt"; mafRevealLater(r);
   mafTimed(r, 3000, 4000, () => mafHuntDone(r));
@@ -1308,6 +1342,7 @@ function mafTally(r){
   const g = r.g; if (g.phase !== "vote") return;
   if (g.probe) return probeBeenden(r);
   clearTimer(r); g.narr = null;
+  g.neu = {};
   const { skip, max, top } = mafCount(r), cancel = g.judgeCancel, decree = g.decree; g.judgeCancel = false; g.decree = null;
   const out = decree || (cancel ? null : mafCount(r).out), fool = !!out && g.roles[out] === "fool" && !g.foolHit[out], more = [];
   const role = out ? g.roles[out] : null, exe = out && Object.keys(g.exeTarget).find(e => g.exeTarget[e] === out && g.roles[e] === "exe" && g.alive[e]);
@@ -1315,8 +1350,8 @@ function mafTally(r){
   else if (out){ mafCascade(r, [out], more).forEach(x => g.alive[x] = false); }
   g.verdict = { out, tie:!cancel && !decree && top.length > 1, skip, max, fool, cancel:!!cancel, decree:!!decree, more };
   g.phase = "verdict"; g.ann = "verdict"; g.endAt = null; mafRevealLater(r);
-  if (out && !fool && role === "jester"){ mafWin(r, "jester"); return; }   // genau das wollte der Narr
-  if (exe && !fool){ mafWin(r, "exe"); return; }                           // der Henker hat sein Ziel
+  if (out && !fool && role === "jester"){ mafWin(r, "jester", out); return; }   // genau das wollte der Narr
+  if (exe && !fool){ mafWin(r, "exe", exe); return; }                           // der Henker hat sein Ziel
   mafAfterDeaths(r);
   if (mafHunter(r)){ mafTimed(r, 0, 3000, () => mafHuntStart(r, "night")); }
   else if (mafWin(r)) return;
@@ -1354,12 +1389,12 @@ function mafPreview(r){
 // er gewinnt, wenn höchstens noch einer neben ihm lebt.
 function mafWinner(r, gone = []){
   const g = r.g, liv = mafLiving(r).filter(p => !gone.includes(p.id)), ids = liv.map(p => p.id), m = liv.filter(p => mafBad(g.roles[p.id])).length;
-  if (g.lovers && liv.length === 2 && g.lovers.every(x => ids.includes(x)) && mafBad(g.roles[g.lovers[0]]) !== mafBad(g.roles[g.lovers[1]])) return "lovers";
+  if (g.lovers && g.lovers.length === 2 && liv.length === 2 && g.lovers.every(x => ids.includes(x)) && mafBad(g.roles[g.lovers[0]]) !== mafBad(g.roles[g.lovers[1]])) return "lovers";
   if (liv.some(p => g.roles[p.id] === "killer")) return liv.length <= 2 ? "killer" : null;
   return m === 0 ? "town" : m >= liv.length - m ? "mafia" : null;
 }
 const mafSide = t => mafBad(t) ? "mafia" : ["jester", "exe", "killer", "survivor"].includes(t) ? t : "town";
-function mafWin(r, force){
+function mafWin(r, force, allein){
   const g = r.g, w = force || mafWinner(r);
   if (!w) return false;
   if (g.probe){ probeBeenden(r); return true; }
@@ -1369,16 +1404,46 @@ function mafWin(r, force){
   Object.keys(g.roles).forEach(id => {
     const t = g.roles[id];
     if (w === "lovers"){ if (g.lovers.includes(id)) pts[id] = 3; }
-    else if (mafSide(t) === w) pts[id] = ["jester", "exe", "killer"].includes(w) ? 3 : 2 + (g.alive[id] ? 1 : 0);
+    else if (mafSide(t) === w && (!allein || id === allein)) pts[id] = ["jester", "exe", "killer"].includes(w) ? 3 : 2 + (g.alive[id] ? 1 : 0);
     if (t === "survivor" && g.alive[id]) pts[id] = (pts[id] || 0) + 2;
   });
+  g.punkteVor = { ...g.scores };
   Object.entries(pts).forEach(([id, n]) => g.scores[id] = (g.scores[id] || 0) + n);
-  g.winner = w; g.last = pts; g.phase = "over"; g.step = null; g.endAt = null; mafRevealLater(r);
+  g.said = g.phase === "hunt" || !g.ann;   // die Nachricht ist schon durch, es fehlt nur noch der Sieger
+  g.winner = w; g.last = pts; g.phase = "over"; g.step = null; g.endAt = null;
+  if (g.said) g.shown = { key:mafKey(g), stage:2 };
+  mafRevealLater(r);
   const nm = id => (r.players.find(x => x.id === id) || {}).name || "?";
   const WT = { town:"Die Stadt hat alle Mafiosi gefunden und gewinnt.", mafia:"Die Mafia hat die Stadt übernommen und gewinnt.",
     jester:"Die Stadt hat den Narren rausgewählt, genau das wollte er: Der Narr gewinnt allein.", exe:"Die Stadt hat genau das Ziel des Henkers rausgewählt: Der Henker gewinnt allein.",
     killer:"Der Serienmörder hat alle anderen überlebt und gewinnt allein.", lovers:"Nur noch das Liebespaar lebt: Die beiden Verliebten gewinnen zusammen." };
   return true;
+}
+// Vom Host aus dem Raum geworfen: zählt ab jetzt als ausgeschieden. Was an der Person hing, wird gelöst; ist die Partie
+// damit entschieden, endet sie gleich (nachts am Morgen, bei einer laufenden Ansage direkt danach).
+function mafRauswurf(r){
+  const g = r.g; if (!g || g.kind !== "mafia" || g.phase === "over") return;
+  const weg = Object.keys(g.roles).filter(id => g.alive[id] && !r.players.some(p => p.id === id)); if (!weg.length) return;
+  weg.forEach(id => { g.alive[id] = false; if (!mafBad(g.roles[id]) && !mafWho(r, g.roles[id])) g.mocked[g.roles[id]] = true; });   // ist nicht tot, sondern weg: kein Spott
+  if (g.phase === "roles" && weg.includes(g.mentor)) g.mentor = null;      // vor der ersten Nacht: neu wählen
+  g.love = g.love.filter(id => g.alive[id]);
+  if (g.lovers && g.lovers.some(id => weg.includes(id))) g.lovers = [];    // kein Liebeskummer, aber auch kein neues Paar
+  Object.keys(g.bomb).forEach(id => { if (weg.includes(g.bomb[id])) delete g.bomb[id]; });
+  if (g.ghostCall && !r.players.some(p => p.id === g.ghostCall.ghost)) g.ghostCall.tip = null;
+  mafAfterDeaths(r); g.neu = {};
+  if (g.phase === "night" && g.nightMode !== "eyes" && !mafNochMafia(r)){
+    const hexe = mafWho(r, "witch");
+    if (hexe && !g.witch.poison) g.open[hexe.id] = false;
+  }
+  if (g.phase === "hunt" && g.step === "aim" && weg.concat(g.hunt.id).some(id => id === g.hunt.id && !r.players.some(p => p.id === id))) mafShoot(r, null, null);
+  else if (["roles", "day", "vote"].includes(g.phase)) mafEntschieden(r);
+  else if (g.phase === "night" && g.step === "mafia" && !mafLiving(r).some(p => mafBad(g.roles[p.id]))){ clearTimer(r); g.narr = null; mafStep(r, g.stepI + 1); }
+}
+// Sieg ohne neue Nachricht (nach einem Rauswurf)
+function mafEntschieden(r){
+  const g = r.g; if (g.probe || !mafWinner(r)) return false;
+  g.ann = null; g.news = null; g.verdict = null; g.hunt = null;
+  return mafWin(r);
 }
 // Alle fertig? Dann automatisch weiter (auch nach Verbindungsabbruch oder Rauswurf)
 function mafAuto(r){
@@ -1390,11 +1455,11 @@ function mafAuto(r){
     const on = mafLiving(r).filter(p => p.conns > 0), maf = on.filter(p => mafBad(g.roles[p.id]));
     const agree = maf.every(p => g.acts[p.id]) && new Set(maf.map(p => g.acts[p.id])).size <= 1;   // Mafia muss sich einig sein
     // Alle fertig: noch 3 Sekunden, damit z. B. der Detektiv sein Ergebnis in Ruhe sieht
-    if (on.length && on.every(p => g.acts[p.id] || !mafTargets(r, p.id).length) && agree && !g.closing){ g.closing = true; mafSettle(r); g.endAt = Date.now() + 3000; setTimer(r, 3000, () => mafMorning(r)); }
+    if (on.length && on.every(p => g.acts[p.id] || !mafTargets(r, p.id).length) && !on.some(p => g.open[p.id]) && !mafGeistOffen(r) && agree && !g.closing){ g.closing = true; mafSettle(r); g.endAt = Date.now() + 3000; setTimer(r, 3000, () => mafMorning(r)); }
   } else if (g.phase === "night" && g.step && g.step !== "sleep" && !g.stepEnd && !(g.ghost || []).includes(g.step)){
     const on = mafLiving(r).filter(p => p.conns > 0 && mafStepOf(g.roles[p.id]) === g.step), d = g.done || {};
     const agree = g.step !== "mafia" || (on.every(p => g.acts[p.id]) && new Set(on.map(p => g.acts[p.id])).size <= 1);
-    if (on.length && on.every(p => d[p.id]) && agree){
+    if (on.length && on.every(p => d[p.id]) && agree && !(g.step === "medium" && mafGeistOffen(r))){
       const i = g.stepI; g.stepEnd = true; mafSettle(r); g.endAt = Date.now() + 1500; setTimer(r, 1500, () => mafStep(r, i + 1));
     }
   } else if (g.phase === "day"){
@@ -1593,12 +1658,12 @@ function view(r, me, host){
     return v;
   }
   if (g.teamScores) v.teamScores = g.teamScores;
-  const nameOf = id => (r.players.find(p => p.id === id) || {}).name || "?";
+  const nameOf = id => (r.players.find(p => p.id === id) || {}).name || ((r.g && r.g.namen) || {})[id] || "?";   // namen: auch wer inzwischen aus dem Raum geworfen wurde
 
   if (g.kind === "sch"){
     const Q = SCH[g.order[g.round]], show = g.phase !== "guess";
     Object.assign(v, { mode:g.mode, round:g.round, total:g.order.length, time:g.time,
-      q:{ text:Q[0], unit:Q[2], cat:Q[3], year:Q[2] === "" },
+      q:{ text:Q[0], unit:Q[2], cat:Q[3], year:schJahr(Q) },
       answer: show ? { value:Q[1], note:Q[4] || "" } : null,
       scores:g.scores,
       guesses: r.players.map(p => ({ id:p.id, name:p.name, team:p.team, submitted:g.guesses[p.id] != null,
@@ -1702,21 +1767,29 @@ function view(r, me, host){
     const annMore = ann === "news" ? [g.news.shot, ...g.news.more.map(m => m.id)] : ann === "verdict" ? g.verdict.more.map(m => m.id) : ann === "hunt" ? g.hunt.more.map(m => m.id) : [];
     const fresh = [...(hideMain ? annMain : []), ...(hideShot ? annMore : [])].filter(Boolean);
     const alive = id => !!g.alive[id] || fresh.includes(id);
-    const over = g.phase === "over" && !hold, role = me ? g.roles[me.id] : null, isMaf = mafBad(role);
+    const rolle = id => (hideShot && ann && g.neu[id]) || g.roles[id];   // Wolfskind/Henker erfahren den Wechsel erst mit der Nachricht
+    const depp = hideMain && ann === "verdict" && g.verdict.fool ? g.verdict.out : null;   // gerade entlarvt, aber noch nicht verkündet
+    const over = g.phase === "over" && !hold, role = me ? rolle(me.id) : null, isMaf = mafBad(role);
     const showVotes = (g.phase === "verdict" || (g.phase === "over" && g.verdict)) && !(hideMain && ann === "verdict");
-    const roleCount = t => Object.values(g.roles).filter(x => x === t).length;
-    const setup = { mafia:Object.values(g.roles).filter(mafBad).length }; Object.keys(MAF_NAMES).forEach(t => { if (t !== "mafia") setup[t] = roleCount(t); });
+    // Erst wenn ein übergelaufenes Wolfskind raus ist (dann als Mafia bekannt), zählt es öffentlich zur Mafia
+    const auf = g.aufstellung.slice(); if (g.turned && !alive(g.turned)) auf[auf.indexOf("wild")] = "mafia";
+    const roleCount = t => auf.filter(x => x === t).length;
+    const setup = { mafia:auf.filter(mafBad).length }; Object.keys(MAF_NAMES).forEach(t => { if (t !== "mafia") setup[t] = roleCount(t); });
     const rn = id => MAF_NAMES[g.roles[id]], mores = (list, hide) => hide ? [] : list.map(m => ({ name:nameOf(m.id), role:/Saved$/.test(m.how) ? null : rn(m.id), how:m.how }));
     const newsMain = !(hideMain && ann === "news"), newsMore = !(hideShot && ann === "news");
     const mineOf = me && mafIn(r, me.id), night = g.phase === "night", myTurn = night && mineOf && (g.nightMode !== "eyes" || g.step === mafStepOf(role));
     const call = g.ghostCall, list = (o, f) => (o[me.id] || []).map(f);
-    Object.assign(v, { round:g.round, total:g.total, time:g.time, night:g.night, scores:g.scores, closing:!!g.closing && night, nightMode:g.nightMode,
+    Object.assign(v, { round:g.round, total:g.total, time:g.time, night:g.night, scores:hold && g.punkteVor ? g.punkteVor : g.scores, closing:!!g.closing && night, nightMode:g.nightMode,
       narrating:!!g.narr, narrKey:host ? mafKey(g) : undefined, preview:host ? mafPreview(r) : undefined,
       step: (night && g.nightMode === "eyes") || g.phase === "hunt" ? g.step : null, steps: g.nightMode !== "eyes" ? null : ["night","morning"].includes(g.phase) ? g.steps || null : mafSteps(r),   // sonst: die kommende Nacht
+      // Für passende Sätze: keine Mafia mehr da (nur noch der Serienmörder), und nur am Fernseher: Kugel weg, übrige Tränke
+      mafiaWeg: (host || ["night", "day", "vote"].includes(g.phase)) && g.phase !== "over" && !mafLiving(r).some(p => mafBad(g.roles[p.id])),
+      lage: host ? { kugelWeg:g.shotUsed, traenke:+(g.witch.heal && mafNochMafia(r)) + +g.witch.poison } : undefined,
       ghost: g.nightMode !== "eyes" ? null : ["night","morning"].includes(g.phase) ? g.ghost || [] : mafGhosts(r),
       roundPts: over ? g.last : null, winner: over ? g.winner : null, ann: g.phase === "over" ? g.ann : null,
-      clown: g.clownNews && g.alive[g.clownNews.target] ? { by:nameOf(g.clownNews.by), name:nameOf(g.clownNews.target), role:rn(g.clownNews.target) } : null,
-      setup, hold, mayor: g.mayor && g.alive[g.mayor] ? nameOf(g.mayor) : null, muted: g.muted && !["night"].includes(g.phase) && newsMore ? nameOf(g.muted) : null,
+      said: g.phase === "over" ? !!g.said : undefined,
+      clown: g.clownNews && alive(g.clownNews.target) ? { by:nameOf(g.clownNews.by), name:nameOf(g.clownNews.target), role:MAF_NAMES[g.exposed[g.clownNews.target]] } : null,
+      setup, hold, wach:!host && hold === 1 && st > 0, mayor: g.mayor && alive(g.mayor) ? nameOf(g.mayor) : null, muted: g.muted && !["night"].includes(g.phase) && newsMore ? nameOf(g.muted) : null,
       news: g.news && newsMain ? { victim:g.news.victim ? nameOf(g.news.victim) : null, victimRole:g.news.victim ? rn(g.news.victim) : null,
                        saved:g.news.saved, savedBy:g.news.savedBy, suspect:g.news.suspect ? nameOf(g.news.suspect) : null, sus:g.news.sus,
                        shot:g.news.shot && newsMore ? nameOf(g.news.shot) : null, shotRole:g.news.shot && newsMore ? rn(g.news.shot) : null,
@@ -1729,20 +1802,21 @@ function view(r, me, host){
       prog: r.players.map(p => ({ id:p.id, name:p.name, online:p.conns > 0, inGame:!!g.roles[p.id], alive:alive(p.id),
         ready:!!g.ready[p.id], acted: night && g.nightMode !== "eyes" && !!g.acts[p.id], voted: g.phase === "vote" && !!g.votes[p.id],
         // Rollen sind geheim, außer bei Ausgeschiedenen, dem gezeigten Bürgermeister, dem entlarvten Dorfdepp und am Ende der Partie
-        role: g.roles[p.id] && (over || !alive(p.id) || g.mayor === p.id || g.foolHit[p.id] || g.exposed[p.id]) ? rn(p.id) : null, mayor:g.mayor === p.id, exposed:!!g.exposed[p.id],
-        noVote: !!g.noVote[p.id], muted: g.muted === p.id && !night && newsMore,
+        // (vom Clown aufgedeckt: die Rolle von damals, ein späterer Wechsel bleibt geheim)
+        role: !g.roles[p.id] ? null : over || !alive(p.id) || g.mayor === p.id || (g.foolHit[p.id] && p.id !== depp) ? rn(p.id) : g.exposed[p.id] ? MAF_NAMES[g.exposed[p.id]] : null, mayor:g.mayor === p.id, exposed:!!g.exposed[p.id],
+        noVote: !!g.noVote[p.id] && p.id !== depp, muted: g.muted === p.id && !night && newsMore,
         voteFor: showVotes && g.votes[p.id] ? (g.votes[p.id] === "skip" ? "niemanden" : nameOf(g.votes[p.id])) : null })),
       // Geheim: nur das eigene Handy
       mine: me ? { role, roleName:role ? MAF_NAMES[role] : null, alive:alive(me.id), ready:!!g.ready[me.id],
         act: night ? g.acts[me.id] || null : null, act2: night ? g.acts2[me.id] || null : null, vote: g.phase === "vote" ? g.votes[me.id] || null : null,
         myStep: night && g.nightMode === "eyes" && g.step === mafStepOf(role) && mineOf, done: night && !!(g.done || {})[me.id], stepEnd: night && !!g.stepEnd,
         targets: myTurn ? mafTargets(r, me.id) : [], targets2: myTurn ? mafTargets2(r, me.id) : [],
-        bullet: role === "vig" ? !g.shotUsed : undefined, canShow: role === "mayor" && !g.mayor && ["morning", "day", "vote"].includes(g.phase) && mineOf,
+        bullet: role === "vig" ? !g.shotUsed : undefined, canShow: role === "mayor" && !g.mayor && ["morning", "day", "vote"].includes(g.phase) && newsMore && mineOf,
         canVote: mafCanVote(r, me.id), canJudge: role === "judge" && g.phase === "vote" && !g.judgeUsed && mineOf, judgeUsed: role === "judge" ? g.judgeUsed : undefined,
         canDecree: role === "judge" && ["day", "vote"].includes(g.phase) && !g.judgeDecreeUsed && mineOf, decreeUsed: role === "judge" ? g.judgeDecreeUsed : undefined,
-        canClown: role === "clown" && ["morning", "day", "vote"].includes(g.phase) && !g.clownUsed && mineOf, clownUsed: role === "clown" ? g.clownUsed : undefined,
-        dayTargets: mineOf && (role === "judge" || role === "clown") ? mafLiving(r).map(x => x.id).filter(x => x !== me.id && !(role === "clown" && g.exposed[x])) : [],
-        mates: isMaf ? r.players.filter(p => mafBad(g.roles[p.id]) && p.id !== me.id).map(p => ({ id:p.id, name:p.name, boss:g.roles[p.id] === "boss", roleName:rn(p.id), alive:!!g.alive[p.id],
+        canClown: role === "clown" && ["morning", "day", "vote"].includes(g.phase) && newsMore && !g.clownUsed && mineOf, clownUsed: role === "clown" ? g.clownUsed : undefined,
+        dayTargets: mineOf && (role === "judge" || role === "clown") ? r.players.map(x => x.id).filter(x => g.roles[x] && alive(x) && x !== me.id && !(role === "clown" && g.exposed[x])) : [],
+        mates: isMaf ? r.players.filter(p => mafBad(rolle(p.id)) && p.id !== me.id).map(p => ({ id:p.id, name:p.name, boss:g.roles[p.id] === "boss", roleName:rn(p.id), alive:alive(p.id),
           pick: night && g.acts[p.id] ? nameOf(g.acts[p.id]) : null, done: night && !!(g.done || {})[p.id] })) : null,
         checks: role === "det" ? list(g.checks, c => ({ night:c.night, name:nameOf(c.id), mafia:c.mafia, blocked:c.blocked })) : null,
         visions: role === "seer" ? list(g.visions, c => ({ night:c.night, name:nameOf(c.id), role:c.role, blocked:c.blocked })) : null,
@@ -1757,7 +1831,7 @@ function view(r, me, host){
         lover: g.lovers && g.lovers.includes(me.id) ? nameOf(g.lovers.find(x => x !== me.id)) : null,
         twin: role === "twin" ? Object.keys(g.roles).filter(x => x !== me.id && g.roles[x] === "twin").map(nameOf)[0] || null : null,
         exeTarget: role === "exe" && g.exeTarget[me.id] ? nameOf(g.exeTarget[me.id]) : null, wasExe: role === "jester" && !!g.exeTarget[me.id],
-        mentor: role === "wild" && g.mentor ? nameOf(g.mentor) : null, turned: g.turned === me.id,
+        mentor: role === "wild" && g.mentor ? nameOf(g.mentor) : null, turned: g.turned === me.id && isMaf,
         mentorPick: role === "wild" && g.phase === "roles" ? Object.keys(g.roles).filter(x => x !== me.id) : null,
         bomb: role === "bomber" && g.bomb[me.id] ? nameOf(g.bomb[me.id]) : null, sabUsed: role === "sab" ? g.sabUsed : undefined,
         ghostCall: !g.alive[me.id] && night && call && call.ghost === me.id ? { tip:call.tip ? nameOf(call.tip) : null, targets:mafLiving(r).map(p => p.id) } : null,
@@ -2004,14 +2078,14 @@ const server = http.createServer(async (req, res) => {
       case "teams":   r.teamCount = Math.min(4, Math.max(2, +b.n || 2)); shuffleTeams(r); break;
       case "shuffle": shuffleTeams(r); break;
       case "rename":  if (b.team >= 0 && b.team < 4) r.teamNames[b.team] = cleanName(b.name) || TEAM_NAMES[b.team]; break;
-      case "kick":    r.players = r.players.filter(p => p.id !== b.id); if (g) autoAdvance(r); break;
+      case "kick":    r.players = r.players.filter(p => p.id !== b.id); if (g){ mafRauswurf(r); autoAdvance(r); } break;
       case "addBot": {   // Platzhalter zum Testen: nimmt einen Platz ein, tut selbst nichts (zählt als offline)
         if (r.players.length >= 30) return json(res, 400, { error:"Der Raum ist voll." });
         let n = 1; while (r.players.some(x => x.name === "Bot " + n)) n++;
         const bp = { id:rid(5), token:rid(16), name:"Bot " + n, team:0, conns:0, av:freeAvatar(r), bot:true };
         assignTeam(r, bp); r.players.push(bp); break;
       }
-      case "clearBots": r.players = r.players.filter(p => !p.bot); if (g) autoAdvance(r); break;
+      case "clearBots": r.players = r.players.filter(p => !p.bot); if (g){ mafRauswurf(r); autoAdvance(r); } break;
       case "start": {
         if (!Object.hasOwn(SPIELSTART, b.game) || (g && b.einstieg)) break;
         const fehler = startFehler(r, b.game);
@@ -2070,7 +2144,7 @@ const server = http.createServer(async (req, res) => {
       case "spyVote":  if (k === "spy") spyCast(r, p, String(b.id)); break;
       case "spyGuess": if (k === "spy") spyGuess(r, p, String(b.place)); break;
       case "mafReady": if (k === "mafia") mafReady(r, p); break;
-      case "mafAct":   if (k === "mafia") mafAct(r, p, String(b.id)); break;
+      case "mafAct":   if (k === "mafia") mafAct(r, p, String(b.id), b.mehr); break;
       case "mafVote":  if (k === "mafia") mafCast(r, p, String(b.id)); break;
       case "mafMayor": if (k === "mafia") mafMayor(r, p); break;
       case "mafAct2":  if (k === "mafia") mafAct2(r, p, String(b.id)); break;

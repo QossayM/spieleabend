@@ -200,18 +200,19 @@ body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}
   box-shadow:0 2px var(--papierkante),0 5px var(--paper),0 7px var(--papierkante),0 12px 0 var(--ink),0 20px 36px var(--schatten);
   touch-action:pan-y pinch-zoom;
 }
-.ruecken,.vorn{position:absolute;inset:2.6cqw;border-radius:var(--r-ctl);overflow:hidden}
+/* immer mit .geheimkarte davor: „vorn“ heißt am Fernseher auch die Punktzahl der neuen Führung */
+.ruecken,.geheimkarte .vorn{position:absolute;inset:2.6cqw;border-radius:var(--r-ctl);overflow:hidden}
 .ruecken{background:radial-gradient(ellipse at center,var(--bg-hi),var(--bg));color:var(--druck)}
 .ruecken .handy-symbol{width:100%;height:100%;stroke:none;fill:currentColor}
-.vorn{
+.geheimkarte .vorn{
   display:grid;justify-items:center;padding:15cqw 4cqw;
   border:2px solid var(--praegung);text-align:center;color:var(--ink);
   outline:1px solid var(--praegung);outline-offset:-6px;
   background:radial-gradient(ellipse at center,var(--paper) 60%,var(--licht));
 }
-.vorn:before,.vorn:after{content:"";position:absolute;inset:6cqw auto auto;width:22cqw;height:8cqw;
+.geheimkarte .vorn:before,.geheimkarte .vorn:after{content:"";position:absolute;inset:6cqw auto auto;width:22cqw;height:8cqw;
   background:var(--praegung);clip-path:polygon(0 48%,36% 45%,46% 35%,50% 0,54% 35%,64% 45%,100% 48%,100% 52%,64% 55%,54% 65%,50% 100%,46% 65%,36% 55%,0 52%)}
-.vorn:after{inset:auto auto 6cqw}
+.geheimkarte .vorn:after{inset:auto auto 6cqw}
 .kartentext{width:100%;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
   display:flex;flex-direction:column;gap:4cqw;padding-inline:2cqw;overflow-wrap:anywhere;hyphens:auto;text-wrap:balance}
 .kartentext>*{flex:none}
@@ -270,7 +271,7 @@ body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}
 
 /* Warten am Handy */
 .handy.warteseite{--flaeche:color-mix(in srgb,var(--panel) 76%,var(--bg));background:var(--bg)}
-.warteseite .handy-fuss,.dorfseite .handy-fuss{border-top:1px solid var(--rand)}
+.warteseite .handy-fuss{border-top:1px solid var(--rand)}
 .warte-frage{background:linear-gradient(var(--nacht),var(--bg));padding-bottom:10px}
 .warte-buehne{position:relative;display:grid;place-items:center;height:clamp(152px,26cqh,65cqw);background:radial-gradient(ellipse at 50% 108%,var(--muted),var(--line) 45%,var(--bg) 72%)}
 .warte-himmel,.warte-requisit{width:100%;height:100%;position:absolute;inset:0;overflow:visible}
@@ -302,15 +303,6 @@ body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}
 .warte-person{min-width:0}
 .warte-person b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .warte-person .avatar{width:34px;height:34px}
-.dorfseite .handy-mitte{background:radial-gradient(ellipse at 50% 45%,var(--panel),var(--nacht) 72%);text-align:center}
-.dorfseite .dorf{width:100%;aspect-ratio:1.3;margin:auto 0 5cqh}
-.dorfseite .handy-mitte .aufgabe{font:800 8cqw/1.3 var(--display)}
-.dorfseite .handy-mitte .wait{margin:12px var(--abstand) auto;padding-bottom:4cqh}
-.dorfseite .meldung{color:var(--muted);font-size:18px}
-.dorfseite .handy-fuss{display:grid;justify-items:center;gap:8px}
-.dorfseite .handy-kopf{min-height:calc(65px + env(safe-area-inset-top))}
-.dorfseite .handy-fuss .kartenwechsel{padding-inline:16px;min-height:44px;background:var(--panel);color:var(--fg);font-weight:800}
-.dorfseite .clock.low{animation:none}
 .warte-inhalt .wb-score{justify-content:center}
 .warte-inhalt .rank,.warte-inhalt .hintlist,.warte-inhalt .stnlist{text-align:left}
 .warte-inhalt .sch-aendern:only-of-type{margin-block:0}
@@ -645,3 +637,75 @@ body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}
 .paarkarte .art+strong{margin-top:-2cqw}
 .paarkarte .notiz{margin-top:2cqw;color:var(--bg-hi)}
 @container (height < 700px){.handy button.spy-ort{min-height:40px}.handy button.spy-person{min-height:52px}}
+
+/* Visuell 20 · Mafia „Über den Dächern“ am Handy: außen für alle Rollen gleich, Geheimes nur im gehaltenen Feld */
+.handy.maf-seite{
+  --silber:color-mix(in srgb,var(--maf) 48%,var(--paper));--tinte:color-mix(in srgb,var(--maf) 18%,var(--ink));
+  --druck:color-mix(in srgb,var(--gold) 34%,var(--paper));--praegung:color-mix(in srgb,var(--gold) 58%,var(--ink));
+  --papierkante:color-mix(in srgb,var(--paper) 76%,var(--ink));--schatten:color-mix(in srgb,var(--ink) 70%,transparent);
+}
+.maf-seite .handy-mitte{display:flex;flex-direction:column;gap:12px;padding-block:14px 8px}
+.maf-seite .handy-mitte > *{flex:none}
+.maf-seite .sch-info{margin:0 var(--abstand);min-height:22px}
+.maf-seite .handy-mitte > .aufgabe{margin-block:0}
+.maf-seite:has(.maf-privat) .handy-mitte{overflow:hidden}
+.maf-reiter{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 var(--abstand)}
+.handy .maf-reiter button{min-height:44px;background:var(--nacht);color:var(--muted);font:800 17px var(--body);box-shadow:none}
+.handy .maf-reiter button[aria-pressed=true]{color:var(--maf);box-shadow:inset 0 0 0 2px var(--maf)}
+.maf-privat{height:111px;margin:0 var(--abstand);padding:9px;display:grid;grid-template-columns:100%;place-content:center;justify-items:center;gap:5px;text-align:center;
+  border:2px solid var(--rand);border-radius:var(--r-panel);background:var(--nacht);color:var(--licht);user-select:none;-webkit-user-select:none}
+.maf-privat .handy-symbol{width:28px;height:28px;color:var(--maf)}
+.maf-privat :is(b,small){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.maf-privat b{font:800 21px/1.2 var(--body)}
+.maf-privat small{font:650 16px/1.2 var(--body);color:var(--muted)}
+.maf-seite .handy-mitte > .maf-liste{flex:1 1 0;min-height:59px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:10px 12px;padding:0 var(--abstand) 5px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.handy button.maf-name{justify-content:flex-start;gap:10px;min-height:50px;padding:0 10px;background:var(--panel);color:var(--fg);font:780 clamp(16px,4.9cqw,19px) var(--body);box-shadow:0 3px var(--ink),inset 0 0 0 1px var(--rand)}
+.handy button.maf-name:active:enabled{transform:none;box-shadow:0 3px var(--ink),inset 0 0 0 1px var(--rand)}
+.maf-name :is(.avatar,.handy-symbol){margin:0;flex:none;width:min(39px,10cqw);height:min(39px,10cqw)}
+.maf-name span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.maf-name small{margin-left:auto;color:var(--muted);font:700 14px var(--body)}
+.handy button.maf-name.niemand{justify-content:center;min-height:44px;margin:0 var(--abstand)}
+.niemand .handy-symbol{width:24px;height:24px}
+.handy .maf-hinweis{margin:0 var(--abstand);text-align:center;color:var(--muted);font:650 15px/1.25 var(--body)}
+.maf-seite .kartenplatz{flex:1 0 auto;padding-block:6px 14px}
+.maf-seite .geheimkarte{width:min(66cqw,clamp(170px,45cqh - 122px,255px))}
+.maf-seite .kartenhilfe{padding-bottom:0}
+/* Szene: Mond, Sonne oder Porträt über der Nachricht, unten die Dächer */
+.maf-szene{display:grid;justify-items:center;align-content:center;gap:16px;padding:0 var(--abstand);text-align:center}
+.maf-seite .handy-mitte > .maf-szene{flex:1 0 auto}
+.maf-himmel{width:min(148px,20cqh);height:min(148px,20cqh)}
+.maf-seite .maf-portrait{width:min(118px,17cqh);height:min(118px,17cqh);margin:9px;box-shadow:0 0 0 5px var(--ink),0 0 0 9px var(--gold)}
+.maf-meldung{display:grid;gap:10px;justify-items:center;text-align:center;overflow-wrap:anywhere;text-wrap:balance}
+.maf-meldung strong{font:800 clamp(22px,7.4cqw,29px)/1.16 var(--display);letter-spacing:-.035em;color:var(--licht)}
+.maf-meldung span{font:700 19px/1.3 var(--body)}
+.maf-meldung.ergebnis{margin:14px var(--abstand) 0}
+.maf-meldung.ergebnis strong{font-size:clamp(21px,6.4cqw,25px)}
+.maf-mehr{display:grid;gap:7px;padding:0 var(--abstand)}
+.maf-szene .maf-mehr{padding:0}
+.handy .maf-mehr p{text-align:center;font:650 17px/1.3 var(--body);color:var(--muted);text-wrap:balance;overflow-wrap:anywhere}
+.maf-horizont{width:100%;height:min(114px,13cqh);margin-bottom:-8px}
+.maf-kollektiv{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;padding:0 var(--abstand)}
+.maf-kollektiv .avatar{margin:0;width:40px;height:40px}
+.maf-kollektiv:has(:nth-child(17)) .avatar{width:30px;height:30px}
+.maf-auszug{display:grid;gap:7px;padding:6px var(--abstand)}
+.maf-auszug > div{display:flex;align-items:center;gap:10px;min-width:0;font:750 17px var(--body)}
+.maf-auszug .avatar{margin:0;flex:none;width:42px;height:42px}
+.maf-auszug span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.maf-auszug i{color:var(--maf);font-style:normal}
+.maf-auszug small{margin-left:auto;color:var(--muted);font:650 16px var(--body);white-space:nowrap}
+.maf-auszug b{min-width:36px;text-align:right;font:800 16px var(--display);color:var(--gold)}
+.maf-abschluss{display:grid;place-content:center;min-height:56px;text-align:center;font:750 18px var(--body);color:var(--licht)}
+.maf-abschluss small{margin-top:5px;font:650 15px var(--body);color:var(--muted)}
+@container (height < 745px){
+  .maf-seite .handy-mitte{gap:8px;padding-block:8px}
+  .maf-seite .handy-fuss{padding-top:10px;gap:9px}
+  .maf-privat{height:92px;gap:2px}
+  .maf-privat .handy-symbol{width:22px;height:22px}
+  .handy button.maf-name{min-height:49px}
+  .maf-seite .geheimkarte{width:min(58cqw,clamp(138px,45cqh - 122px,220px))}
+  .maf-szene{gap:10px}
+  /* Drei Tasten: Geheime Aktion und die zweite Taste nebeneinander */
+  .maf-drei .handy-fuss{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .maf-drei .handy-fuss > :last-child{grid-column:1/-1}
+  .maf-drei .handy-fuss .nebentaste{padding:0 6px;font-size:15px}
+}

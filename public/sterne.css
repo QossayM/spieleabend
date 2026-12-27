@@ -255,15 +255,6 @@ body.show{
 .mafia-setup .maf-gruppe button{flex:none;padding-inline:.83vw}
 .mafia-setup .maf-gruppe button[aria-pressed=false]{background:#fffc;box-shadow:0 .12vw #37163338}
 .mafia-setup .maf-gruppe button:hover{outline:.13vw solid var(--beere)}
-.maf-rollen{width:100%;font-size:min(1.48vw,2.7vh);line-height:1.3}
-.maf-rollen .maf-gruppe{gap:1vw;padding:.7vw 1vw;background:#48203e0e;border-radius:1vw}
-.maf-rollen .maf-gruppe + .maf-gruppe{margin-top:.55vw}
-.maf-gruppe strong{display:flex;align-items:center;gap:.65vw;color:var(--beere);font-weight:850}
-.maf-gruppe strong b{display:grid;place-items:center;min-width:2.6vw;aspect-ratio:1;border-radius:50%;background:var(--beere);color:white}
-.maf-namen{display:flex;flex-wrap:wrap;column-gap:1.25vw;font-weight:700;overflow:hidden}
-.maf-namen span{white-space:nowrap;position:relative}
-.maf-namen span + span::before{content:"·";position:absolute;left:-.87vw;color:var(--beere)}
-.maf-bereit{font-size:1.55vw;font-weight:800;color:var(--beere)}
 
 /* Bei großen Runden lassen die gestapelten Aktionen Platz für vier Spielerzeilen. */
 .maf-liste:has(.sc:nth-child(16)){grid-template-columns:repeat(8,minmax(0,1fr));gap:.6vh .55vw}
@@ -271,7 +262,76 @@ body.show{
 .maf-liste:has(.sc:nth-child(16)) + .aktionen .gd-go{display:grid;grid-template-columns:auto auto}
 .maf-liste:has(.sc:nth-child(16)) + .aktionen .gd-go .btn{font-size:1.3vw;padding:.8vw 1vw}
 .maf-liste:has(.sc:nth-child(16)) + .aktionen .start{grid-column:1/-1}
-.maf-figur{display:flex;position:relative}
-.maf-status{position:absolute;bottom:-.2vw;right:-.28vw;background:var(--ok);color:var(--ink);border-radius:50%;width:1.3vw;text-align:center;font:900 1vw/1.3vw var(--body);box-shadow:0 0 0 .11vw var(--ink)}
-.maf-liste .bereit .n{color:var(--ok)}
-.maf-liste .offline{opacity:.65}
+
+/* Visuell 20 · Mafia „Über den Dächern“. --u = ein Pixel im Entwurf (1920 × 1080). Nachts wie tags dieselbe Kulisse. */
+.show:has(.maf-tv){
+  --u:min(100vw / 1920,100vh / 1080);
+  --licht:color-mix(in srgb,var(--gold) 13%,var(--paper));--rand:color-mix(in srgb,var(--muted) 24%,transparent);
+  --kante:color-mix(in srgb,var(--gold) 48%,var(--ink));--silber:color-mix(in srgb,var(--maf) 48%,var(--paper));
+  --nacht:color-mix(in srgb,var(--ink) 75%,var(--bg));--tinte:color-mix(in srgb,var(--maf) 18%,var(--ink));
+  background:radial-gradient(ellipse at 50% 52%,transparent,color-mix(in srgb,var(--ink) 69%,transparent) 95%),
+    url("/img/sternenbuehne.svg") center/100% 100% no-repeat,
+    radial-gradient(ellipse at 50% 43%,var(--line),var(--bg-hi) 36%,var(--panel) 64%,var(--ink));
+}
+.show .stage.maf-tv{width:100%;gap:0;flex:1 1 0;display:block;isolation:isolate;overflow:clip}
+.maf-stadt{position:absolute;left:0;bottom:0;width:100%;height:calc(410 * var(--u));z-index:-1}
+.maf-tv.dicht .maf-stadt{opacity:.48;bottom:calc(-71 * var(--u))}
+.maf-tv:has(.maf-ereignisse,.maf-rollen) .maf-stadt{opacity:.34}   /* Text liegt über den Häusern */
+.maf-thema{position:absolute;left:0;right:0;margin:auto;width:calc(1640 * var(--u));display:grid;gap:calc(22 * var(--u));justify-items:center;align-content:center;text-align:center}
+.maf-thema > *{margin:0;max-width:100%;min-width:0;overflow-wrap:anywhere;text-wrap:balance}
+.maf-himmel{width:calc(242 * var(--u));height:calc(242 * var(--u))}
+.maf-portrait{width:calc(205 * var(--u));height:calc(205 * var(--u));box-shadow:0 0 0 calc(8 * var(--u)) var(--ink),0 0 0 calc(15 * var(--u)) var(--gold)}
+.maf-thema > .maf-portrait{margin-block:calc(16 * var(--u)) calc(20 * var(--u))}
+.dicht .maf-himmel{width:calc(160 * var(--u));height:calc(160 * var(--u))}
+.dicht .maf-portrait{width:calc(152 * var(--u));height:calc(152 * var(--u))}
+.maf-kicker{display:flex;align-items:center;justify-content:center;gap:calc(20 * var(--u));font:900 calc(30 * var(--u))/1.2 var(--body);text-transform:uppercase;letter-spacing:.09em;color:var(--silber)}
+.maf-kicker::before,.maf-kicker::after{content:"";width:calc(65 * var(--u));height:calc(3 * var(--u));background:currentColor;opacity:.5}
+.maf-thema h2{font:900 calc(81 * var(--u))/1.18 var(--display);letter-spacing:-.05em;color:var(--licht);text-shadow:0 calc(5 * var(--u)) var(--ink)}
+.dicht .maf-thema h2{font-size:calc(72 * var(--u))}
+.maf-thema .maf-info{max-width:calc(1120 * var(--u))}
+.maf-info{font:750 calc(39 * var(--u))/1.25 var(--body);color:var(--fg)}
+.maf-besetzung{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(12 * var(--u)) calc(34 * var(--u));font:750 calc(34 * var(--u)) var(--body)}
+.maf-besetzung b{color:var(--gold)}
+.maf-gruppenbild{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(20 * var(--u)) calc(36 * var(--u))}
+.maf-gruppenbild span{display:grid;justify-items:center;align-content:start;gap:calc(12 * var(--u));max-width:calc(210 * var(--u));font:780 calc(30 * var(--u))/1.2 var(--body)}
+.maf-gruppenbild b{max-width:100%;font-weight:780;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.maf-gruppenbild small{font:700 calc(24 * var(--u))/1.15 var(--body);color:var(--gold)}
+.maf-gruppenbild .avatar{width:calc(110 * var(--u));height:calc(110 * var(--u));box-shadow:0 0 0 calc(5 * var(--u)) var(--ink)}
+.maf-gruppenbild.viele span{max-width:calc(172 * var(--u));gap:calc(8 * var(--u));font-size:calc(27 * var(--u))}
+.maf-gruppenbild.viele .avatar{width:calc(84 * var(--u));height:calc(84 * var(--u))}
+.maf-gruppenbild.eng{gap:calc(12 * var(--u)) calc(18 * var(--u))}
+.maf-gruppenbild.eng span{width:calc(142 * var(--u));gap:calc(5 * var(--u));font-size:calc(25 * var(--u))}
+.maf-gruppenbild.eng .avatar{width:calc(62 * var(--u));height:calc(62 * var(--u))}
+.maf-raus{font:650 calc(26 * var(--u))/1.25 var(--body);color:var(--muted)}
+.maf-stimmen .von{flex:none;max-width:46%}
+.maf-stimmen{display:grid;grid-template-columns:repeat(4,minmax(0,auto));gap:calc(10 * var(--u)) calc(44 * var(--u));font:700 calc(29 * var(--u)) var(--body)}
+.maf-stimmen > span{display:flex;align-items:center;gap:calc(12 * var(--u));min-width:0}
+.maf-stimmen .avatar{margin:0;flex:none;width:calc(53 * var(--u));height:calc(53 * var(--u))}
+.maf-stimmen .handy-symbol{flex:none;width:calc(28 * var(--u));height:calc(28 * var(--u));color:var(--maf)}
+.maf-stimmen.viele{row-gap:calc(5 * var(--u));grid-template-columns:repeat(5,minmax(0,auto));font-size:calc(25 * var(--u));column-gap:calc(26 * var(--u))}
+.maf-stimmen.viele .avatar{width:calc(42 * var(--u));height:calc(42 * var(--u))}
+.maf-tv .wer{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.maf-ereignisse{display:grid;gap:calc(12 * var(--u))}
+.maf-ereignisse p{display:flex;align-items:center;justify-content:center;gap:calc(16 * var(--u));margin:0;font:750 calc(32 * var(--u))/1.25 var(--body)}
+.maf-ereignisse .avatar{flex:none;width:calc(62 * var(--u));height:calc(62 * var(--u));box-shadow:0 0 0 calc(4 * var(--u)) var(--ink)}
+.maf-bilanz{display:grid;grid-template:repeat(var(--zeilen),auto)/repeat(var(--spalten),minmax(0,1fr));grid-auto-flow:column;gap:calc(12 * var(--u)) calc(60 * var(--u));width:calc(1230 * var(--u));text-align:left}
+.maf-bilanz:not([style*="spalten: 2"]){width:100%;column-gap:calc(36 * var(--u))}
+.maf-bilanz > div{display:flex;align-items:center;gap:calc(17 * var(--u));min-width:0;padding:calc(9 * var(--u)) 0;border-bottom:calc(2 * var(--u)) solid var(--rand);font:700 calc(33 * var(--u)) var(--body)}
+.maf-bilanz .avatar{flex:none;width:calc(72 * var(--u));height:calc(72 * var(--u))}
+.maf-bilanz small{color:var(--muted);font:650 calc(28 * var(--u)) var(--body);white-space:nowrap}
+.maf-bilanz b{flex:none;margin-left:auto;font:800 calc(30 * var(--u)) var(--display);color:var(--gold)}
+.maf-rollen{width:100%;font:700 calc(30 * var(--u))/1.3 var(--body)}
+.maf-rollen .maf-gruppe{grid-template-columns:calc(300 * var(--u)) 1fr;gap:calc(19 * var(--u));padding:calc(12 * var(--u)) calc(19 * var(--u));background:color-mix(in srgb,var(--ink) 58%,transparent);border-radius:var(--r-panel)}
+.maf-rollen .maf-gruppe + .maf-gruppe{margin-top:calc(10 * var(--u))}
+.maf-gruppe strong{display:flex;align-items:center;gap:calc(12 * var(--u));color:var(--silber);font-weight:850}
+.maf-gruppe strong b{display:grid;place-items:center;min-width:calc(50 * var(--u));aspect-ratio:1;border-radius:50%;background:var(--maf);color:var(--ink)}
+.maf-namen{display:flex;flex-wrap:wrap;column-gap:calc(26 * var(--u));overflow:hidden}
+.maf-namen span{white-space:nowrap;position:relative}
+.maf-namen span + span::before{content:"·";position:absolute;left:calc(-18 * var(--u));color:var(--maf)}
+.show .scores:has(.maf-fusstext){width:100%;min-height:calc(162 * var(--u));padding:calc(22 * var(--u)) 4vw;background:var(--ink);border-top:calc(3 * var(--u)) solid var(--rand)}
+.maf-fusstext{display:grid;gap:calc(6 * var(--u));text-align:left;min-width:0;max-width:64%;font:750 calc(31 * var(--u))/1.25 var(--body)}
+.maf-fusstext b{font-weight:750}
+.maf-fusstext small{font:650 calc(26 * var(--u))/1.25 var(--body);color:var(--muted)}
+.maf-spricht{display:flex;align-items:center;gap:calc(22 * var(--u));margin-left:auto;color:var(--silber);font:750 calc(28 * var(--u)) var(--body);white-space:nowrap}
+.maf-spricht .handy-symbol{width:calc(54 * var(--u));height:calc(54 * var(--u))}
+.maf-fusstext ~ .aktionen .btn.neben{background:var(--raise);color:var(--fg);box-shadow:inset 0 calc(3 * var(--u)) var(--rand),0 calc(6 * var(--u)) var(--bg)}

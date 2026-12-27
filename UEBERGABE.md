@@ -5,7 +5,7 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 ## In Arbeit
 
 ## Stand und offene Punkte
-- **Remote/live:** `origin/main` und `fork/main` mit Visuell-Paketen 1–19 (23.12., 70323f7), live auf Render geprüft. Worktrees `../Spieleabend-v1416`/`-v1719` können weg.
+- **Remote/live:** `origin/main` und `fork/main` mit Visuell-Paketen 1–19 (23.12., 70323f7), live auf Render geprüft.
 - **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo.
 - **TV-Spiel-Linie (Visuell-Paket 2, 22.12.):** Nutzer wählt Entwurf **A „Sternenbühne“** aus `Designideen/TV-Spiel/Vergleich.html` (dunkle Nachtbühne, Sterne, Gold, wie Live-Lobby); B „Spielkarten“ verworfen.
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 481 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
@@ -15,6 +15,15 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 - **Sounddesign:** Staffeln 1–3 live, vom Nutzer an Box/Handys angehört (22.12.): passt. Vierte Staffel 13 Nachtmodus, 14 schneller laden, 15 Stille vor Auflösungen eingebaut (lokal, 23.12.); 13, 14 offen.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
+- 27.12. Claude+Codex – Mafia: Rollen ohne mögliche Aufgabe werden nicht mehr aufgerufen (`mafSteps`/`mafStep`: Kugel/Tränke/Geist weg, keine Toten, Heiltrank ohne Opfer), unpassende Erzählersätze fallen weg (`mafUnpassendFuer`). server.js, host/player.html, mafzufall, mafbild. Alle 23 Gruppen grün. Lokal. Offen: Hexensatz „Der Kessel blubbert.“ fehlt im Stimmpaket, anhören.
+- 27.12. Claude – Mafia vollständig auf Spielfehler geprüft (neu: mafzufall = Zufallspartien nachgerechnet, mafbild = Bildschirme/Erzählertexte). Behoben in server.js/host.html: letzter Schuss doppelt angesagt, „Verzichten“, Verrat vor der Ansage (Punkte, Bürgermeister, Rollenwechsel, Aufstellung), zwei Narren, Rauswurf (`mafRauswurf`), Hexe/Geist in der Nacht, „Keiner ist raus“, Mujahid statt Vigilante. Alle 23 Gruppen grün. Lokal. Offen: Box, echte Handys.
+- 27.12. Claude+Codex – Einbau Visuell 20 Mafia A „Über den Dächern“ (TV-Bühne `.maf-tv`, Handy außen für alle Rollen gleich, `img/mafia.svg`). host/player.html, common/style/sterne, server.js (`g.open`, `wach`), neu tests/mafwahl.js + tests/layout/mafia.js. measure grün, Reihe 20/21 (stirn unter Last 1× rot, einzeln 3× grün, ohne Bezug). Lokal. Offen: echte Handys, Box.
+- 27.12. Claude – Alle Spiele auf Unpassendes geprüft (neuer Test passt): Schätz-Duell wertete Zahlen als Jahr (`schJahr`), „ca.“ vor der Lösung, `.vorn`-Kollision (TV scrollte), Einzahl/Texte. server.js, common/style, host/player, tests. Gruppen grün; measure nur an der Mafia-Rollenseite rot (Paket 20 im Umbau). Lokal.
+- 27.12. Claude – Mafia Ton/Erzähler: Tagesmusik erst mit „Augen auf“, Schlussmusik erst mit dem Sieger (`mafTonStand`), Browserstimme deckt nach Trommel/Gruß auf. host/player.html, musik.js, neuer Test mafton. Betroffene Gruppen grün. Lokal. Offen: an der Box anhören.
+- 27.12. Claude+Codex – Visuell 20 Mafia Entwürfe (Codex): `Designideen/Visuell/Paket-20/` A „Über den Dächern“/B „Turmuhr“, 56 PNG. Gewählt (Codex-Empfehlung, auf Wunsch): A, Sonderrollen mit gleichem zweitem Schritt für alle. Keine Tests. Offen: Einbau, Sonderrollen-Entwurf.
+- 27.12. Claude+Codex – Mafia-Entwürfe in `Designideen/Visuell/Paket-20/`, 56 PNGs. A „Über den Dächern“ empfohlen, B „Turmuhr“. Keine Spieltests. Offen: Wahl und Sonderrollen.
+- 27.12. Claude – Mafia-Morgen: Vögel erst nach „Augen auf“ (`<wach>`, `pauseVor`), 1,8 s Nacht davor, 2 s danach. host.html, tests/klang.js. klang/narrsync/eyes grün. Lokal. Offen: an der Box anhören.
+- 23.12. Claude – Aufräumen: ✓ für Visuell 14–16 in visuell/PLAN.md, Worktrees v1416/v1719 und Zweige entfernt (Code = main). Nur Doku, keine Tests. Lokal.
 - 23.12. Claude – Einbau Visuell 17–19 (spy Ortsakte, stn Doppelliste, wb Am Zug) im Worktree `../Spieleabend-v1719` (als 70323f7 auf main, gepusht und live geprüft, mit 14–16 als e60946b): host/player.html, style.css, common.js (`wbBombe`, wb `boom` in `AUFL`), measure.js (Spion halten). measure + Gruppen + randfaelle + Reihe 18/18 grün. Offen: echte Geräte.
 - 23.12. Claude – Einbau Visuell 14–16 (slf Fahrkarte, blf Doppelreihe, who Rampenlicht) im Worktree `../Spieleabend-v1416` (Zweig visuell-14-16, nicht committet); 11–13 vorher als b5453f4 committet. host/player.html, style.css, klang.js (slf in KLANG_AUFL), tests/klang.js. measure grün, Reihe 17/18 (wortbombe wackelig, einzeln grün).
 - 23.12. Claude+Codex – Visuell 17–19 Entwürfe (Codex): `Designideen/Visuell/Paket-17-19/` spy A Ortsakte/B Register, stn A Kartenrunde/B Doppelliste, wb A Am Zug/B Wort im Licht, 56 PNG. Gewählt (Codex, auf Wunsch): spy A (halten, loslassen, verdeckt bestätigen), stn B (Person am Zug oben), wb A (TV nur geprüfte Person). Keine Tests. Offen: Einbau im Worktree (Paket 8 fertig: Platzhalter durch `auflEmpfang`/`.aufl-*` ersetzen, wb `boom` in `AUFL`).
@@ -39,6 +48,3 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 - 22.12. Claude+Codex – Visuell-Paket 1: audit.js fotografiert alle 10 Spiele (`AUDIT_KURZ=1`), 70 Bilder in `Designideen/Visuell/Bestand-Bilder/`, Mängelliste (Codex) `Bestand.md`. Nur Audit-Lauf. Offen: Mafia nur Startphase. Lokal.
 - 22.12. Claude – Visuell-Paket 2: TV-Spiel-Entwurf A „Sternenbühne“ vom Nutzer gewählt, in Stand + visuell/PLAN.md vermerkt. Nur Doku, keine Tests. Lokal.
 - 22.12. Claude – Plan visuelle Linie `visuell/PLAN.md`, Turnier-Idee notiert, Verweis in CLAUDE.md. Nur Doku, keine Tests. Lokal.
-- 22.12. Claude – Sound-Paket 9: Reaktionen 👏😂😱🥁 vom Handy (nur Lobby/Auflösung/Ende, nie Spion/Mafia; 3 s Sperre, max. 3), TV Ton + Emoji. server.js, player/host.html, klang.js, effekte.py, sfx, tests/klang.js. measure + Reihe 18/18 grün. Offen: Box/Handy. Lokal.
-- 22.12. Claude – Gesamtprüfung Pakete 7, 8, 10–12: volle Reihe 18/18 grün, Syntax ok. Paket 9 danach fertig (siehe oben). Lokal, nicht committet.
-- 22.12. Claude – Sound-Paket 11: Motiv pro Figur `sig1–30` bei Beitritt, Führungswechsel, Sieg (nie Spion/Mafia/Teams). effekte.py, klang.js, sfx, QUELLEN, tests/klang.js. klang 81/81 grün. Offen: Box. Lokal.

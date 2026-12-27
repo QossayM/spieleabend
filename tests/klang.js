@@ -210,5 +210,16 @@ setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 120000);
   await ev(`__k.length = 0; voiceOn = true; host("start", { game:"mafia", opts:{ rounds:1, time:120, extra:[] } })`); await bis(`V.game === "mafia"`);
   check((await post("react", { room, token:P[4], e:"klatsch" })).ok === false, "Reaktion bei Mafia gesperrt");
   check(await bis(`__fx.length > 0`, 27000) && await ev(`__fx.join()`) === "auftakt:2.9" && !await ev(`__k.includes("start")`), "Mafia: Auftakt vor dem Erzähler, nur einmal: " + await ev(`__fx.join() + " / " + __k.join()`));
+  // Morgen: letzte Rolle „Augen zu“ → Pause → „Augen auf“ → Vögel → Neuigkeiten
+  await bis(`sfxBufs.voegel && sfxBufs.voegel2`);
+  const mo = await ev(`(async () => { const log = [], f0 = sfx, r0 = revealAt, t0 = ttsFetch;
+    sfx = (k, a) => { log.push([k, a, a]); return 0; }; revealAt = (p, a, d) => log.push([p.t, a, a + d]);
+    ttsFetch = () => Promise.resolve(actx.createBuffer(1, 2400, 24000));
+    const S = { ...V, voice:"x", phase:"morning", nightMode:"eyes", night:1, step:null, steps:["sleep", "mafia", "det"], ghost:[], news:{ more:[] } }, v0 = V;
+    V = S; const text = mafNarration(S); sagen(text, narrFxOf(S)); V = v0; await wait(300); stopNarr();
+    sfx = f0; revealAt = r0; ttsFetch = t0; return JSON.stringify(log); })()`), ml = JSON.parse(mo || "[]");
+  const vi = ml.findIndex(x => x[0] === "birds");
+  check(vi === 2 && /Augen (zu|wieder zu)/.test(ml[0][0]) && /Augen auf/.test(ml[1][0]) && ml[1][1] - ml[0][2] > 1.5 && ml[2][1] >= ml[1][2] && ml[3] && ml[3][1] - ml[1][2] > 1.5,
+    "Morgen: Augen zu, Pause, Augen auf, Vögel, Neuigkeiten: " + mo);
   check(!errs.length, "Keine Fehler auf der Seite " + errs.join(" | ").slice(0, 300)); done();
 })().catch(e => { check(false, "ABBRUCH " + e.message); done(); });

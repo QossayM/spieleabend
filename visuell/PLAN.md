@@ -63,13 +63,13 @@ Je Spiel ein Paket: Regelblatt und Bausteine aus 3–9 anwenden, TV und Handy zu
 - 11 Schätz-Duell (`sch`) ✓ (23.12., A „Mitte frei“: Einheit auf der Tafel, „3 von 6 Tipps“ darunter, Auflösen nachrangig)
 - 12 Leopardy (`leo`) ✓ (23.12., B „Seitenbühne“: Themen zeilenweise auf TV und Handy, Feldwahl erst mit der Taste unten)
 - 13 Erklären/Pantomime/Zeichnen (`act`) ✓ (23.12., A „Mitte frei“: große Karte in der Spielansicht, Halten deckt auf; Rundenende in `AUFL`)
-- 14 Stadt-Land-Fluss (`slf`)
-- 15 Bluff (`blf`)
-- 16 Wer bin ich (`who`)
+- 14 Stadt-Land-Fluss (`slf`) ✓ (23.12., A „Fahrkarte“: Kategorie-Blätter am TV)
+- 15 Bluff (`blf`) ✓ (23.12., A „Doppelreihe“: Tipp mit Taste bestätigen)
+- 16 Wer bin ich (`who`) ✓ (23.12., A „Im Rampenlicht“)
 - 17 Spion (`spy`) ✓ (23.12., A „Ortsakte“: Orte auf heller Tafel, am Handy halten, loslassen, verdeckt bestätigen; gleiche Tasten für alle Rollen)
 - 18 Stirnraten (`stn`) ✓ (23.12., B „Doppelliste“: zwei Spalten am TV, Handy-Liste beginnt bei der Person am Zug)
 - 19 Wortbombe (`wb`) ✓ (23.12., A „Am Zug“: Bombe bei Person und Team, WEITER/EINSPRUCH einzeilig, Knall in `AUFL`)
-- 20 Mafia (`maf`), zuletzt, weil am größten
+- ✓ 20 Mafia (`maf`): A „Über den Dächern“ eingebaut (27.12., lokal), Sonderrollen mit gleichem zweitem Schritt für alle Handys. Offen: echte Handys.
 - 21 Lobby und Ende/Siegerehrung angleichen (Lobby „Sternenbühne“ ist schon live)
 
 ## Danach (nicht visuell, eigene Pläne)

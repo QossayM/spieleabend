@@ -1,6 +1,12 @@
 // Gemeinsame Helfer für Host und Handy
 const $ = id => document.getElementById(id);
 function el(tag, cls, txt){ const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+// Punkte einer Runde: „Kein Punkt“, „+1 Punkt“, „+3 Punkte“
+const punkteText = n => !n ? "Kein Punkt" : "+" + n + (n === 1 ? " Punkt" : " Punkte");
+// Namen aufzählen: „Ali“, „Ali & Bea“, „Ali, Bea & Cem“
+const namenListe = l => l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " & " + l[l.length - 1];
+// Schätz-Duell: „ca.“ gehört vor die Lösung, nicht als einsames Wort darunter. note = was sonst noch zu sagen bleibt
+const schNotiz = n => { const m = /^ca\.(?:$|,\s*)/.exec(n || ""); return { ca:!!m, note:m ? n.slice(m[0].length) : n || "" }; };
 const TC = i => `var(--t${i})`;
 const PC = ["#ff6f59","#43e5a6","#6fd3ff","#c6f04a","#ffc53d","#ff8fd6","#ffa94d","#b9f2e8"];
 const fmt = n => Number(n).toLocaleString("de-AT", { maximumFractionDigits:3 });
@@ -335,6 +341,18 @@ function handySymbol(id){
   svg.append(use);
   return svg;
 }
+// Mafia (Visuell 20): Stadt, Mond und Sonne aus einer Datei, für TV und Handy. sicht = Ausschnitt der Stadt.
+function mafBild(id, klasse, sicht){
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), use = document.createElementNS(ns, "use"), [w, h] = id === "stadt" ? [1920, 410] : [270, 270];
+  svg.setAttribute("class", klasse);
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("viewBox", sicht || "0 0 " + w + " " + h);
+  use.setAttribute("href", "/img/mafia.svg#" + id);
+  use.setAttribute("width", w);
+  use.setAttribute("height", h);
+  svg.append(use);
+  return svg;
+}
 function handyKopf(spiel, ich, online){
   const kopf = el("header", "handy-kopf"), titel = el("h1", "spiel"), person = el("div", "ich");
   titel.append(handySymbol(spiel.id), spiel.name);
@@ -427,13 +445,13 @@ function rundenwechsel(v, tv){
     Object.assign(rahmen.style, { top:oben+"px", height:(unten-oben)+"px", left:rect.left+"px", width:rect.width+"px" });
     if (alt) rahmen.append(alt);
     const id = ({ bluff:"blf", mafia:"maf" })[game] || game;
-    const name = { sch:"Schätz-Duell", leo:"Leopardy", act:MODE_N[v.mode] || "Erklären / Pantomime / Zeichnen",
+    const name = { sch:"Schätz-Duell", leo:"Leopardy", act:!(phase === "end" && v.modes?.length > 1) && MODE_N[v.mode] || "Erklären / Pantomime / Zeichnen",
       slf:"Stadt-Land-Fluss", blf:"Bluff", who:"Wer bin ich?", spy:"Spion", stn:"Stirnraten", wb:"Wortbombe", maf:"Mafia" };
     rahmen.style.setProperty("--spiel", "var(--" + id + ")");
     const motiv = el("div","licht-motiv"), titel = el("div","licht-spiel");
     titel.append(handySymbol(id), name[id]);
-    const text = Number.isInteger(round) ? "Runde " + (round + (game === "wb" ? 0 : 1))
-      : ({ board:"Spielbrett", all:"Frage", result:"Auflösung", reveal:"Auflösung", end:"Ergebnis",
+    const text = phase === "end" ? "Ergebnis" : Number.isInteger(round) ? (game === "mafia" ? "Partie " : "Runde ") + (round + (game === "wb" ? 0 : 1))
+      : ({ board:"Spielbrett", all:"Frage", result:"Auflösung", reveal:"Auflösung", write:"Personen ausdenken", play:"Los geht’s!",
            who:"Wer ist dran?", choose:"Auswahl", ready:"Bereit?", run:"Los!" })[phase] || "Weiter geht’s";
     const zier = el("div","licht-zier");
     zier.innerHTML = '<svg viewBox="0 0 32 32"><path d="M16 0Q18 14 32 16Q18 18 16 32Q14 18 0 16Q14 14 16 0"/></svg>';
@@ -481,4 +499,20 @@ function auflEmpfang(alt, v, zeigen, vorher){
     auflPhase("enthuellung"); zeigen(n);
     auflUhr = [setTimeout(() => auflPhase("punkte"), AUFL_PUNKTE), setTimeout(() => { auflUhr = []; auflPhase(null); }, AUFL_AUS)];
   }, AUFL_STILLE);
+}
+// Mafia: Den Moment gibt der Erzähler vor (Freigabe am TV, hold am Handy), nie die feste Stille von auflEmpfang.
+// stufe 0 = verdeckt, 1 = Nachricht genannt, 2 = Sieger genannt. Nur ein Sprung nach oben im selben Abschnitt bewegt etwas.
+let mafAuflStand = null;
+function mafAufl(v, stufe){
+  const offen = v.game === "mafia" && (["morning", "verdict", "over"].includes(v.phase) || v.step === "shot");
+  const key = offen ? [v.code, v.round, v.night, v.phase, v.step].join("|") : "", alt = mafAuflStand;
+  mafAuflStand = { key, stufe };
+  if (!alt || alt.key !== key){
+    if (alt && alt.key && auflUhr.length){ auflUhr.forEach(clearTimeout); auflUhr = []; auflPhase(null); }
+    return;
+  }
+  if (!key || stufe <= alt.stufe) return;
+  auflUhr.forEach(clearTimeout);
+  auflPhase("enthuellung");
+  auflUhr = [setTimeout(() => auflPhase("punkte"), AUFL_PUNKTE), setTimeout(() => { auflUhr = []; auflPhase(null); }, AUFL_AUS)];
 }

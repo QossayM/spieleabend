@@ -13,9 +13,12 @@ function musikSpuren(v, left){
   return Math.min(4, n + (v.game !== "spy" && letzteRunde(v) ? 1 : 0));
 }
 // Welches Stück passt? left = Sekunden bis zum Ende der Uhr. Mafia hat eigene Stücke für Nacht und Abstimmung (erst wenn die Uhr läuft, also nach der Ansage), die Wortbombe nie Zeitdruck (verriete den Knall).
-function musikWahl(v, left){
+// stand = wie weit der Mafia-Erzähler ist (mafTonStand in host.html): 0 = noch vor „Augen auf“ bzw. dem Urteil, 1 = Morgengruß läuft, 3 = Sieger genannt.
+// Die Musik wechselt erst mit seinen Worten: bis zum Gruß bleibt es Nacht, die muntere Schlussmusik wartet auf den Sieger.
+function musikWahl(v, left, stand = 3){
   if (!v || !v.game || ["end","einstieg","probeEnde"].includes(v.phase)) return "lobby";
-  if (v.game === "mafia") return v.phase === "over" ? "lobby" : v.phase === "night" ? "nacht" : v.phase === "vote" && left > 0 ? "urteil" : "denken";
+  if (v.game === "mafia" && !stand && (v.phase === "morning" || (v.phase === "over" && v.ann === "news"))) return "nacht";
+  if (v.game === "mafia") return v.phase === "over" ? stand < 3 ? "denken" : "lobby" : v.phase === "night" ? "nacht" : v.phase === "vote" && left > 0 ? "urteil" : "denken";
   if (!(MUSIK_DENKEN[v.game] || []).includes(v.phase)) return "lobby";
   return v.endAt && v.game !== "wb" && left > 0 ? "wachsen" : v.game !== "spy" && letzteRunde(v) ? "finale" : "denken";   // Spion: minutenlanges Reden, da bleibt es ruhig
 }
@@ -65,7 +68,7 @@ function musikSync(){
   if (!actx) audioCtx();                                            // ohne Klick bleibt der Ton gesperrt, dann startet der erste Klick (unten)
   if (!actx || actx.state !== "running") return;
   musikWeg();
-  const left = V && V.endAt ? (V.endAt - Date.now() - clockOffset) / 1000 : 0, name = musikWahl(V, left), key = MUSIK[name].einmal || MUSIK[name].spuren ? name + V.endAt : name;
+  const left = V && V.endAt ? (V.endAt - Date.now() - clockOffset) / 1000 : 0, name = musikWahl(V, left, typeof mafTonStand === "function" ? mafTonStand() : 3), key = MUSIK[name].einmal || MUSIK[name].spuren ? name + V.endAt : name;
   if (name !== musArt){ musArt = name; musDran[name] = musikFassung(name, musDran[name], Math.random()); }   // Musik aus und wieder an: dieselbe Fassung
   const datei = musDran[name], spuren = MUSIK[name].spuren, dateien = spuren ? MUSIK_SPUREN : [datei];
   dateien.forEach(musikLaden);                                      // nur, was dran ist (je 1 MB); danach das, was gleich pünktlich einsetzen muss

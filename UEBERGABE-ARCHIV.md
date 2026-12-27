@@ -3,6 +3,9 @@
 Langfassung älterer Einträge (Stand 16.12.2026). Nur bei Bedarf gezielt lesen (grep), nicht zu Beginn jeder Aufgabe.
 
 ## Verlauf 17.–19.12.2026 (Langfassung)
+- 22.12. Claude – Sound-Paket 9: Reaktionen 👏😂😱🥁 vom Handy (nur Lobby/Auflösung/Ende, nie Spion/Mafia; 3 s Sperre, max. 3), TV Ton + Emoji. server.js, player/host.html, klang.js, effekte.py, sfx, tests/klang.js. measure + Reihe 18/18 grün. Offen: Box/Handy. Lokal.
+- 22.12. Claude – Gesamtprüfung Pakete 7, 8, 10–12: volle Reihe 18/18 grün, Syntax ok. Paket 9 danach fertig (siehe oben). Lokal, nicht committet.
+- 22.12. Claude – Sound-Paket 11: Motiv pro Figur `sig1–30` bei Beitritt, Führungswechsel, Sieg (nie Spion/Mafia/Teams). effekte.py, klang.js, sfx, QUELLEN, tests/klang.js. klang 81/81 grün. Offen: Box. Lokal.
 - 19.12. Claude – Fehlersuche, nur lesend, nichts geändert: Syntax, tote Verweise, volle Testreihe, measure.js (keine JS-Fehler, alle Größen). Einziger Fund: tests/avtest.js wackelte (~10 %), weil zufällige Figuren der Mitspieler die Figur 7 belegen konnten; jetzt wählt der Test eine garantiert freie Figur (6 Läufe 16/16 grün). Spiele selbst ohne Fehler gefunden.
 - 19.12. Claude – KI-Moderator entfernt (aiComment, Satz im Spiel, „Moderator an“-Knopf, v.comment, aiLine, CSS); KI-Prüfung der Antworten bleibt. server.js, host.html, player.html, common.js, style.css, ANLEITUNG.md. Lokal, ohne Commit.
 - 19.12. Claude – Neues Teamspiel Wortbombe (`wb…`): laut rufen, Halter tippt „Weiter“ (1 s Sperre), Bombe wechselt Teams, Einspruch der Gegenseite in 4 s, geheime Zündschnur, Knall = +1 für alle anderen, Ziel 3/5/7; TV-Ticken, Leertaste. server.js, host.html (Regal 10 Spalten), player.html, common.js, data/wortbombe.json, tests/wortbombe.js, run.sh, measure.js, CLAUDE.md. Volle Testreihe + measure grün. Lokal, ohne Commit.

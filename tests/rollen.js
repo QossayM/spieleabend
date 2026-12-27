@@ -20,7 +20,7 @@ async function room(n, extra){
   await until(() => V().phase === "roles" && P.every(p => me(p).game === "mafia" && me(p).mine && me(p).mine.role));
   const by = r => P.filter(p => role(p) === r), one = r => by(r)[0];
   // Nacht im Handy-Modus: wer noch nichts getippt hat und muss, tippt irgendein gültiges Ziel (Verdacht)
-  const rest = async () => { for (const p of P){ const m = me(p).mine; if (m.alive && !m.act && m.targets.length && m.role !== "cupid") await act(p, "mafAct", { id:["vig","witch","medium"].includes(m.role) ? "skip" : m.targets[0] }); } };
+  const rest = async () => { await sleep(200); for (const p of P){ const m = me(p).mine; if (m.alive && !m.act && m.targets.length && m.role !== "cupid") await act(p, "mafAct", { id:["vig","witch","medium"].includes(m.role) ? "skip" : m.targets[0] }); } };
   const night = async () => { for (const p of P) await act(p, "mafReady"); await until(() => V().phase === "night" && P.every(p => me(p).phase === "night")); };
   const count = () => { const c = {}; P.forEach(p => { const r = role(p); c[r] = (c[r] || 0) + 1; }); return JSON.stringify(Object.keys(c).sort().map(k => k + ":" + c[k])); };
   return { host, P, act, V, me, id, role, by, one, rest, night, count, stop:() => clearInterval(iv) };
@@ -163,6 +163,7 @@ async function room(n, extra){
     await g.rest();
     ok(await until(() => V().phase === "morning"), "Morgen");
     ok(V().news.victim === victim.name && V().muted === MD.name && !me(MD).mine.canVote, "Erpresser bringt " + MD.name + " zum Schweigen");
+    await until(() => me(W).mine.turned);   // erfährt es erst, wenn der Erzähler es verkündet hat
     ok(me(W).mine.role === "mafia" && me(W).mine.turned && me(BM).mine.mates.some(m => m.name === W.name), "Wolfskind wechselt zur Mafia, als sein Vorbild stirbt");
     await host("next"); await until(() => V().phase === "day"); await host("next"); await until(() => V().phase === "vote");
     ok(!me(MD).mine.canVote, "Erpresste dürfen nicht abstimmen");

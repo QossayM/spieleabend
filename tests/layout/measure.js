@@ -1,11 +1,19 @@
 // Layoutprüfung für Lobby, Spielauswahl und Spielphasen auf Host und Handy.
 const ROOT = require("path").resolve(__dirname, __dirname.endsWith("layout") ? "../.." : ".."), S = require("path").join(require("os").tmpdir(), "spieleabend-tests"); require("fs").mkdirSync(S, { recursive:true });
 const { spawn } = require("child_process"), fs = require("fs");
-const PORT = 9347, SP = 3027, B = "http://localhost:" + SP, OUT = S + "/audit/";
+// Ohne MEASURE_TEIL laufen alle drei Teile gleichzeitig, jeder mit eigenem Server und Browser: spiele, mafia12, mafia30.
+const TEILE = ["spiele", "mafia12", "mafia30"], TEIL = process.env.MEASURE_TEIL, NR = TEILE.indexOf(TEIL);
+if (NR < 0){
+  const nur = TEILE.filter(t => !TEIL || t.startsWith(TEIL));   // MEASURE_TEIL=mafia = beide Mafia-Teile
+  Promise.all(nur.map(t => new Promise(ok => { let o = ""; const k = spawn(process.execPath, [__filename], { env:{ ...process.env, MEASURE_TEIL:t } });
+    k.stdout.on("data", d => o += d); k.stderr.on("data", d => o += d); k.on("close", c => { console.log("== " + t + "\n" + o); ok(c); }); }))).then(l => { console.log(nur.map((t, i) => t + (l[i] ? " ROT" : " ok")).join(", ")); process.exit(Math.max(...l)); });
+  return;
+}
+const PORT = 9351 + NR, SP = 3031 + NR, B = "http://localhost:" + SP, OUT = S + "/audit/";
 fs.mkdirSync(OUT, { recursive:true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const srv = spawn(process.execPath, [ROOT + "/server.js"], { env:{ ...process.env, PORT:SP, VOICE_KEY:"", AI_MOCK:"1" }, stdio:"ignore" });
-const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=" + PORT, "--user-data-dir=" + S + "/chrome-measure",
+const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=" + PORT, "--user-data-dir=" + S + "/chrome-measure-" + TEIL,
   "--no-first-run", "--mute-audio", "--hide-scrollbars", "about:blank"], { stdio:"ignore" });
 let bots = null;
 const done = c => { try { chrome.kill(); srv.kill(); bots && bots.kill(); } catch(e){} process.exit(c); };
@@ -27,7 +35,8 @@ async function tab(url, w, h, mobile){
   await sleep(1500);
   const SIZES = [[1920,1080,"tv"],[1366,768,"lap"],[1280,720,"720"],[1474,1001,"desk"]];
   const hs = [];
-  for (const [w,h,n] of SIZES) hs.push([await tab(B + "/host", w, h), n]);
+  hs.push([await tab(B + "/host", ...SIZES[0]), SIZES[0][2]]);
+  hs.push(...await Promise.all(SIZES.slice(1).map(async ([w,h,n]) => [await tab(B + "/host", w, h), n])));
   // Alle Hostgrößen zeigen denselben Raum.
   const h = hs[0][0];
   const code = await h.ev("V.code"), H = await h.ev("JSON.stringify(H)");
@@ -35,7 +44,7 @@ async function tab(url, w, h, mobile){
   await sleep(2500);
   let failed = false;
   const M = `(() => { const de = document.documentElement, W = innerWidth, bad = [];
-  document.querySelectorAll("body *").forEach(e => { const r = e.getBoundingClientRect(); if (!r.width) return;
+  document.querySelectorAll("body *:not(svg *)").forEach(e => { const r = e.getBoundingClientRect(); if (!r.width) return;
     if (r.right > W + 1 || r.left < -1) bad.push("x:" + (e.className || e.tagName).toString().slice(0, 30));
     const cs = getComputedStyle(e); if ((cs.overflow === "hidden" || cs.overflowX === "hidden") && cs.textOverflow !== "ellipsis" && e.scrollWidth > e.clientWidth + 2 && !e.querySelector("svg")) bad.push("clip:" + (e.className || e.tagName).toString().slice(0, 30)); });
   if (de.scrollWidth > W + 1) bad.push("Seitenbreite");
@@ -80,7 +89,17 @@ async function tab(url, w, h, mobile){
           [r.left+1,r.right-1].some(x => [r.top+1,r.bottom-1].some(y => document.elementFromPoint(x,y) !== qr)))
         bad.push("QR-Code verdeckt oder verzerrt");
     }
-    if (!lobby && (V.game || openGame)){
+    const maf = stage.classList.contains("maf-tv") && stage.querySelector(".maf-thema");
+    if (maf){   // Mafia baut ihre Bühne selbst: Szene mittig zwischen Kopf und Fußleiste
+      const r = maf.getBoundingClientRect(), leiste = document.querySelector("#scores").getBoundingClientRect(), kopf = stage.querySelector(".spielname").getBoundingClientRect(), zeit = stage.querySelector(".spielzeit")?.getBoundingClientRect();
+      if (Math.abs(r.left + r.width/2 - W/2) > 2) bad.push("Mitte:maf-thema");
+      if (r.top < 0 || r.bottom > leiste.top + 1) bad.push("Szene:" + Math.round(r.top) + "–" + Math.round(r.bottom) + "/" + Math.round(leiste.top));
+      const teile = [...maf.querySelectorAll("*")].map(e => e.getBoundingClientRect()).filter(q => q.width), trifft = k => k && teile.some(q => q.left < k.right && q.right > k.left && q.top < k.bottom && q.bottom > k.top);
+      if (trifft(kopf)) bad.push("Szene über dem Spielnamen"); if (trifft(zeit)) bad.push("Szene über der Uhr");
+      if (teile.some(q => q.bottom > leiste.top + 1 || q.left < 0 || q.right > W)) bad.push("Szenenteil außerhalb");
+      if (Math.min(...[...maf.querySelectorAll("*")].filter(e => !e.children.length && e.textContent.trim() && !e.closest("svg")).map(e => e.getBoundingClientRect().height)) < innerHeight * .015) bad.push("Schrift zu klein");
+    }
+    if (!lobby && !maf && (V.game || openGame)){
       const rect = sel => document.querySelector(sel)?.getBoundingClientRect();
       const figur = rect(".rundenkopf .fanus-figur,.rundenkopf .kopf-figur"), tafel = rect(".tafel"), name = rect(".spielname");
       if (!figur || !tafel || !name) bad.push("Bühne fehlt");
@@ -117,7 +136,7 @@ async function tab(url, w, h, mobile){
   const mobileBase = "http://127.0.0.1:" + SP;
   const phones = [[390,844,"390"],[360,640,"360"],[320,640,"320"]];
   const ps = [];
-  for (const [w,hh,n] of phones){ const p = await tab(mobileBase + "/?r=" + code, w, hh, true); ps.push([p, n]); }
+  ps.push(...await Promise.all(phones.map(async ([w,hh,n]) => [await tab(mobileBase + "/?r=" + code, w, hh, true), n])));
   for (const [p, n] of ps) console.log("02 beitritt ph" + n, await measure(p));
   for (const [p, n] of ps){
     // Jedes Handy braucht eine eigene freie Figur, sonst misst der Test weiter den Beitritt.
@@ -130,6 +149,12 @@ async function tab(url, w, h, mobile){
   await sleep(800);
   for (const [p, n] of ps) console.log("03 lobby ph" + n, await measure(p));
   await all("04-lobby-voll"); await h.shot("lobby-tv.png");
+  const shotAll = async name => { await sleep(1800); await all(name); for (const [p, n] of ps) console.log(name.padEnd(18), "ph" + n, await measure(p)); };
+  const start = async (g, opts) => { await h.ev(`host("start", { game:"${g}", opts:${JSON.stringify(opts || {})} }); 1`); };
+  const next = async () => { await h.ev(`host("next"); 1`); };
+  const lobby = async () => { await h.ev(`host("lobby"); 1`); await sleep(800); };
+  const mafiaPruefen = (tag, extra) => require("./mafia.js")({ hs, ps, h, start, next, lobby, sleep, measure, post, tokens, extra, tag, bilder:+process.env.MAF_BILDER || 0 }).then(ok => { if (!ok) failed = true; });
+  if (TEIL === "spiele"){
   const games = ["sch","leo","act","slf","bluff","who","spy","mafia","stn","wb"];
   for (const g of games){
     await h.ev(`openGame = "${g}"; render(); 1`);
@@ -137,10 +162,6 @@ async function tab(url, w, h, mobile){
     await sleep(400); await all("05-seite-" + g);
   }
   for (const [x] of hs) await x.ev(`openGame = null; render(); 1`);
-  const shotAll = async name => { await sleep(1800); await all(name); for (const [p, n] of ps) console.log(name.padEnd(18), "ph" + n, await measure(p)); };
-  const start = async (g, opts) => { await h.ev(`host("start", { game:"${g}", opts:${JSON.stringify(opts || {})} }); 1`); };
-  const next = async () => { await h.ev(`host("next"); 1`); };
-  const lobby = async () => { await h.ev(`host("lobby"); 1`); await sleep(800); };
   for (const g of ["sch","leo","act","slf","bluff","who","spy","mafia","stn","wb"]){
     await start(g, g === "wb" ? { fuse:"kurz" } : undefined); await shotAll("10-" + g + "-a");
     for (const [page,n] of [...hs,...ps]) if (await page.ev("V?.game") !== g) throw Error("Spiel fehlt auf " + n + " – " + g);
@@ -204,10 +225,13 @@ async function tab(url, w, h, mobile){
   for (const action of ["claim","diff","go"]) await post("act", {token:token2, do:action, level:2});
   await shotAll("10-act-vorspielen");
   await lobby();
+  }
+  const extra = await h.ev("Object.keys(MAF_EXTRA)");
+  if (TEIL === "mafia12") await mafiaPruefen("12", extra);
+  else {
   // Volle Mafia-Runde mit sämtlichen Sonderrollen, wie am TV mit eingerichtetem Erzähler.
   for (let i=names.length + ps.length; i<30; i++) await post("join", {name:"Bot " + (i+1)});
   await sleep(500);
-  const extra = await h.ev("Object.keys(MAF_EXTRA)");
   for (const [x] of hs) await x.ev('openGame = "mafia"; V.voice = true; opts.mafia.extra = Object.keys(MAF_EXTRA); render(); 1');
   await all("11-mafia-optionen");
   for (const [x,n] of hs){
@@ -220,11 +244,9 @@ async function tab(url, w, h, mobile){
   await ps[0][0].ev('act("mafReady").then(() => 1)');
   await shotAll("11-mafia-rollen");
   for (const [x,n] of hs){
-    if (!await x.ev(`document.querySelectorAll(".maf-liste .sc").length === 30 && !document.querySelector(".inhalt .chips")
-      && document.querySelector(".maf-liste .bereit .n")?.textContent === "Test-390"
-      && document.querySelector(".maf-bereit")?.textContent === "1 von 30 bereit"
-      && [...document.querySelectorAll(".maf-gruppe b")].reduce((n,b) => n + Number(b.textContent),0) === 30`))
-      throw Error("Mafia-Aufstellung fehlerhaft: " + n);
+    if (!await x.ev(`document.querySelector(".maf-fusstext").textContent.startsWith("1 von 30 bereit") && !document.querySelector("#stage").innerText.includes("Test-390")
+      && [...document.querySelectorAll(".maf-rollen .maf-gruppe strong b")].reduce((n,b) => n + Number(b.textContent),0) === 30`))
+      throw Error("Mafia-Aufstellung fehlerhaft: " + n + " " + await x.ev(`document.querySelector(".maf-fusstext").textContent + " · " + [...document.querySelectorAll(".maf-rollen .maf-gruppe strong")].map(b => b.textContent)`));
   }
   // Abbruch vor der ersten Nacht: alle 30 haben null Punkte, niemand gewinnt allein.
   await h.ev('host("finish"); 1');
@@ -247,6 +269,8 @@ async function tab(url, w, h, mobile){
   for (const [x,n] of hs){
     if (!await x.ev(`document.querySelector(".last b")?.textContent === "Unentschieden" && !document.querySelector(".pav.winner")`))
       throw Error("Lobby zeigt bei Gleichstand einen Einzelsieg: " + n);
+  }
+  if (TEIL === "mafia30") await mafiaPruefen("30", extra);
   }
   for (const [x, n] of hs) console.log("Fehler Host " + n + ":", x.errs.length ? x.errs : "keine");
   for (const [p, n] of ps) console.log("Fehler Handy " + n + ":", p.errs.length ? p.errs : "keine");
