@@ -710,3 +710,63 @@ body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}
   .maf-drei .handy-fuss > :last-child{grid-column:1/-1}
   .maf-drei .handy-fuss .nebentaste{padding:0 6px;font-size:15px}
 }
+
+/* Sternenpodest – gemeinsame Auszeichnung, einmaliges Licht bei der Freigabe. */
+.end-bild{position:relative;display:flex;justify-content:center;align-items:center;isolation:isolate;width:var(--av);height:var(--av);margin-inline:auto}
+.end-bild .avatar{width:var(--av);height:var(--av);box-shadow:0 0 0 var(--ring) var(--paper),0 0 0 calc(2 * var(--ring)) var(--ink)}
+:is(.platz1,.gewonnen) .end-bild .avatar{box-shadow:0 0 0 var(--ring) var(--paper),0 0 0 calc(2 * var(--ring)) var(--gold),0 0 calc(var(--av) * .36) var(--gold)}
+.siegKrone{position:absolute;top:-34%;width:58%;rotate:-7deg;filter:drop-shadow(0 3px var(--ink));z-index:2}
+.siegKranz{position:absolute;width:187%;height:151%;z-index:-1;overflow:visible;color:var(--gold)}
+@media(prefers-reduced-motion:no-preference){
+  :is(.finale,.handy-ende):has(.aufl-wert)::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:repeating-conic-gradient(from -5deg at 50% 42%,var(--gold) 0deg 10deg,transparent 10deg 20deg);
+    animation:aufl-licht var(--dur-big) var(--ease-soft) both}
+  :is(.finale,.handy-ende) .aufl-wert{animation:aufl-zeigen var(--dur-big) var(--ease-soft) both}
+  .spielwahl .gd,.podeste .auf,.handy-lobby .handy-mitte{animation:aufl-ein var(--dur-move) var(--ease-soft)}
+}
+
+/* Handy – Lobby, Regelkarte und eigener Platz */
+.handy.sternseite{position:relative;background:radial-gradient(ellipse at 50% 24%,var(--bg-hi),var(--bg) 62%);text-align:center;font:700 18px/1.23 var(--body)}
+.sternseite::before{content:"";position:absolute;inset:0 0 auto;height:50%;background:url(/img/sternenbuehne.svg) center/cover;mask-image:linear-gradient(var(--ink) 70%,transparent);z-index:-1}
+.sternseite .handy-kopf{background:none;border:none;justify-content:space-between;font-size:16px;min-height:72px}
+.sternseite .handy-mitte{padding:10px var(--abstand) 16px;overflow-wrap:anywhere;gap:18px}
+.sternseite .handy-fuss{display:flex;align-items:center;justify-content:center;gap:10px;padding-top:12px;background:none;color:var(--muted);font-size:16px}
+.sternseite .handy-fuss:empty{display:none}
+.sternseite h2,.sternseite h3{margin:0;font:850 min(6.8cqw,28px)/1.2 var(--display);letter-spacing:-.04em}
+.sternseite .handy-mitte>:first-child{margin-top:auto}
+.sternseite .handy-mitte>:last-child{margin-bottom:auto}
+.handy-lobby .logoimg{width:min(33cqw,140px);margin:0}
+.handy-lobby .handy-kopf strong,.teamband{background:var(--bg);border:2px solid var(--rand);padding:8px 14px;border-radius:var(--r-rund)}
+.beitritt,.mein-bild,.mein-platz,.end-warten{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;gap:12px}
+.beitritt{font-size:16px;gap:10px}
+.beitritt :is(label,strong){justify-self:start}
+.beitritt .builder{width:100%}
+.beitritt .err:empty{display:none}
+.mein-bild .avatar{width:115px;height:115px;box-shadow:0 0 0 4px var(--paper),0 8px var(--ink);margin-bottom:8px}
+.handy-lobby .teamband{align-self:center;background:var(--c);color:var(--ink);font-size:18px}
+.mein-team{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 10px;padding-block:12px}
+.mein-team>div{display:grid;justify-items:center;gap:9px}
+.mein-team .avatar{width:58px;height:58px;box-shadow:0 0 0 3px var(--paper)}
+.handy.einstieg.sternseite .handy-mitte{background:none;gap:16px}
+.regelkarte{color:var(--ink);background:var(--paper);outline:5px solid var(--gold);border-radius:var(--r-panel);padding:16px 4px;margin:6px}
+.handy.einstieg .regelkarte .einstiegsbild{width:min(60cqw,35cqh);padding:0;color:var(--gold)}
+.regeltakt{display:flex;gap:8px;justify-content:center}
+.regeltakt i{width:32px;height:5px;border-radius:var(--r-rund);background:var(--rand)}
+.regeltakt .an{background:var(--gold)}
+.end-warten .handy-symbol{color:var(--gold);width:100px;height:100px;rotate:-6deg}
+.handy-ende .handy-mitte{gap:12px;padding-top:0}
+.mein-platz{--av:96px;--ring:4px;gap:8px;min-height:234px;padding-top:16px}
+.mein-platz h2{margin-top:13px}
+.mein-platz.gewonnen h2,.handy-ende .erster{color:var(--gold)}
+.handy-ende .rank{padding:7px 12px;box-shadow:0 5px var(--nacht);border-radius:var(--r-panel);background:var(--panel);border:2px solid var(--rand)}
+.rank>div{display:flex;align-items:center;min-height:47px;gap:min(2.6cqw,12px);padding:5px 8px;text-align:left}
+.rank>div+div{border-top:1px solid var(--rand)}
+.rank .nummer{flex:none;color:var(--muted);min-width:1em;text-align:right}
+.rank .erster .nummer{color:inherit}
+.rank .avatar{width:30px;height:30px;box-shadow:0 0 0 1px var(--paper)}
+.rank strong{margin-left:auto;white-space:nowrap}
+.rank .eigene{background:var(--raise);outline:2px solid var(--paper);border-radius:var(--r-ctl)}
+.rank em{font-size:13px;font-style:normal;background:var(--paper);color:var(--ink);padding:2px 6px;border-radius:var(--r-rund)}
+.teamrang>div,.team-bilder{display:flex;justify-content:center;flex-wrap:wrap;gap:14px;padding-block:18px}
+.teamrang strong,.team-bilder{width:100%;text-align:center;padding:0}
+.team-bilder .avatar{width:46px;height:46px}

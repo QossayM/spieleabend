@@ -39,7 +39,6 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .field input::placeholder{font:700 20px var(--body);letter-spacing:0}
 #code{font:800 24px var(--display);letter-spacing:.14em;text-transform:uppercase}
 #code::placeholder{letter-spacing:.02em;font:600 20px var(--body);text-transform:none}
-.bigteam{font:900 38px/1 var(--display);letter-spacing:-.04em;color:var(--c);margin:0}
 .mates{display:flex;flex-wrap:wrap;gap:6px}
 /* Wortbombe */
 .wb-topic{font:900 clamp(26px,8vw,40px)/1.05 var(--display);letter-spacing:-.03em;margin:0;text-wrap:balance}
@@ -70,7 +69,7 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .card:has(.builder) .logoimg{width:min(224px,58vw)}
 .card:has(.builder) .wait{font-size:15px;text-align:center}
 .builder{display:grid;gap:10px;text-align:center}
-.builder .portrait{width:128px;height:128px;outline:3px solid var(--gold);margin:5px auto}
+.builder .portrait,.beitritt .portrait{width:128px;height:128px;outline:3px solid var(--gold);margin:5px auto}
 .builder .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .builder .choice{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;align-items:center;background:var(--bg);border-radius:14px}
 .choice button{padding:0;height:52px;color:var(--gold);font-size:26px;background:none;border:0}
@@ -86,12 +85,6 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .avpick button[aria-pressed="true"]{background:color-mix(in srgb,var(--gold) 22%,transparent);color:var(--fg)}
 .avpick button[aria-pressed="true"] .avatar{outline:4px solid var(--gold);outline-offset:2px}
 .avpick button:disabled{opacity:.28;cursor:default}
-.meav{display:flex;align-items:center;gap:14px}
-.meav .avatar{width:clamp(60px,20vw,84px);height:clamp(60px,20vw,84px)}
-.meav > div{flex:1;min-width:0}
-.meav b{font:900 clamp(19px,6vw,24px)/1.1 var(--display);letter-spacing:-.03em;display:block;overflow-wrap:break-word}
-.meav .eyebrow{display:block}
-.meav .avbtn{margin-top:8px;padding:6px 12px;font-size:14px}
 .head .avatar{width:32px;height:32px}
 .head .me{min-width:0}.head .team{flex:none}   /* bei langen Namen kürzt der Name, nicht das Team */
 .dranknopf{flex:none;width:40px;height:40px;margin:-3px -6px -3px 0;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--fg);cursor:pointer}
@@ -112,11 +105,8 @@ body{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-rig
 .ans{font:900 28px/1.1 var(--display);letter-spacing:-.03em;color:var(--gold);margin:0}
 .full{width:100%}
 .clockline{display:flex;align-items:center;gap:12px}
-.clockline .clock{font-size:30px}
+.clockline .clock{font-size:30px;flex:none;white-space:nowrap}
 .secret{font-size:14px;font-weight:600;color:var(--muted);text-align:center;margin:0}
-.rank{display:flex;flex-direction:column;gap:6px}
-.rank div{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:12px;background:var(--ink);border-left:6px solid var(--c);font-weight:800}
-.rank .erster{background:color-mix(in srgb,var(--c) 22%,var(--ink))}
 form.row .big{padding:16px 20px}
 .padwrap{margin:0 -6px}
 .pad{touch-action:none;cursor:crosshair}
@@ -144,7 +134,6 @@ form.row .big{padding:16px 20px}
   box-shadow:0 4px 0 var(--ink);transition:transform .12s var(--press),box-shadow .12s}
 .vote button:active:not(:disabled){transform:translateY(4px);box-shadow:0 0 0 var(--ink)}
 .vote button .avatar{width:28px;height:28px;margin:-3px -4px -3px 0}
-.rank .avatar{margin-right:8px}
 .vote button b{flex:none;font:900 18px var(--display);color:var(--ink);background:var(--gold);border-radius:8px;padding:2px 8px 4px}
 .vote button[aria-pressed="true"]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 20%,var(--raise))}
 .vote button:disabled{opacity:.45}
@@ -162,8 +151,7 @@ form.row .big{padding:16px 20px}
 .card > p{margin-block:0}
 .card > .fanus-figur ~ :is(.q,.result,.ans,.wait){text-align:center}
 .card :is(.plgrid,.two,.vote,.actions) button{min-height:44px}
-.card :is(.rank,.vote) > *{gap:8px;align-items:center}
-.rank .num,.clockline .clock{flex:none;white-space:nowrap}
+.card .vote > *{gap:8px;align-items:center}
 form.row{align-items:stretch}
 form.row .text{min-width:min(100%,155px)}
 form.row .big{flex-grow:1}
@@ -437,14 +425,19 @@ function altImRahmen(c){
 }
 function renderEinstieg(c){
   const spiel = EINSTIEG[V.game], ende = V.phase === "probeEnde";
-  const { mitte } = handyRahmen(c, spiel, geheim() ? null : V.you, connOk);
-  c.classList.add("einstieg");
+  const { mitte, fuss } = handyRahmen(c, spiel, geheim() ? null : V.you, connOk);
+  c.classList.add("einstieg","sternseite");
   c.querySelector(".dranknopf")?.remove();
-  // Das Handy folgt der Tafel am Fernseher: gleicher Schritt, gleiches Bild, gleicher Satz.
+  if (ende){
+    mitte.append(handySymbol("haken"), handyAufgabe("Probe beendet. Runde 1 startet gleich am Fernseher."));
+    return;
+  }
   const schritt = Math.max(0, Math.min(2, V.schritt || 0));
-  mitte.append(el("p", "eyebrow einstieg-schritt", ende ? "Proberunde" : "Schritt " + (schritt + 1) + " von 3"),
-    handyAufgabe(ende ? "Probe beendet. Runde 1 startet gleich am Fernseher." : spiel.regeln[schritt]),
-    ende ? handySymbol("haken") : einstiegsBild(V.game, schritt));
+  const karte = el("div","regelkarte"), takt = el("div","regeltakt");
+  karte.append(einstiegsBild(V.game, schritt), handyAufgabe(spiel.regeln[schritt]));
+  spiel.regeln.forEach((_,i) => takt.append(el("i",i <= schritt ? "an" : "")));
+  mitte.append(el("h2",null,"So geht’s"), karte, "Schritt " + (schritt + 1) + " von 3", takt, el("p", null, spiel.satz));
+  fuss.append(handySymbol("tv"),"Gleich geht’s los.");
 }
 
 function render(){
@@ -549,7 +542,7 @@ function avPicker(cur, onPick){
   function choose(id){
     onPick(id);
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches){
-      document.querySelector(".builder .portrait")?.animate([
+      document.querySelector(".builder .portrait,.beitritt .portrait")?.animate([
         {transform:"scale(.92) rotate(-6deg)"},
         {transform:"scale(1.07) rotate(4deg)"},
         {transform:"none"}
@@ -599,29 +592,42 @@ function avPicker(cur, onPick){
   }
   return box;
 }
+function lobbyRahmen(c){
+  const { mitte, fuss } = handyRahmen(c, {id:"stern",name:"Spieleabend"}, V.you, connOk);
+  c.classList.add("sternseite","handy-lobby");
+  c.querySelector(".spiel").replaceWith(logoEl());
+  if (!V.you) c.querySelector(".handy-kopf").append(el("strong",null,"Raum " + V.code));
+  mitte.classList.add("alt-inhalt");
+  return { mitte, fuss };
+}
+
 function renderJoin(c){
-  c.appendChild(logoEl());
-  c.appendChild(el("p", "wait", "Wähle deine Figur. Wir teilen die Teams automatisch ein."));
-  const f = el("form"); f.style.cssText = "display:flex;flex-direction:column;gap:12px";
+  const { mitte } = lobbyRahmen(c);
+  const f = el("form","beitritt");
   const i = el("input", "text"); i.id = "name"; i.maxLength = 20; i.placeholder = "Dein Name"; i.autocomplete = "nickname";
   const taken = takenAv();
   if (!Figuren.decode(pickAv)) pickAv = Array.from({length:Figuren.count},(_,i)=>i).find(i=>!taken.has(i)) ?? 0;
   const b = el("button", "big full", "Mitspielen"), err = el("p", "err");
   b.disabled = taken.has(pickAv);
-  f.append(i, avPicker(pickAv, id => { pickAv = id; render(); }), b, err);
+  const picker = avPicker(pickAv, id => { pickAv = id; render(); });
+  const label = el("label",null,"Dein Name"); label.htmlFor = i.id;
+  f.append(picker.querySelector(".portrait"), el("h2",null,"Spiel mit!"), label, i,
+    el("strong",null,"Deine Figur"), picker, el("p",null,"Wir teilen die Teams ein."), b, err);
   err.id = "joinerr";
   f.onsubmit = async e => { e.preventDefault();
     try { const r = await post("join", { room, name:$("name").value, token, av:pickAv, strict:pickAv != null }); avGrid=false; store.set("spieleabend-av",r.av); token = r.token; store.set("spieleabend-token-" + room, token); start(); }
     catch(x){ const er = $("joinerr"); if (er) er.textContent = x.message; } };
-  c.appendChild(f);
+  mitte.append(f);
   focusOnce("name");
 }
 
 function renderLobby(c){
-  const t = V.teams[V.you.team];
-  const me = el("div", "meav"), nm = el("div"); nm.append(el("b", null, V.you.name), el("span", "eyebrow", Figuren.get(V.you.av)?.name || ""));
+  const { mitte, fuss } = lobbyRahmen(c), t = V.teams[V.you.team];
+  const me = el("div","mein-bild");
   const ch = el("button", "btn", avOpen ? "Abbrechen" : "Figur ändern"); ch.type = "button"; ch.onclick = () => { draftAv=V.you.av; avGrid=false; avOpen = !avOpen; render(); };
-  ch.classList.add("avbtn"); nm.appendChild(ch); me.append(spielerAvatar(V.you), nm); c.appendChild(me);
+  if (!avOpen) me.append(spielerAvatar(V.you), el("h2",null,V.you.name));
+  me.append(ch);
+  mitte.append(me);
   if (avOpen){
     const save = el("button","big full","Figur speichern");
     save.disabled=takenAv().has(draftAv);
@@ -635,16 +641,17 @@ function renderLobby(c){
         render();
       } catch(x){ toast(x.message); }
     };
-    c.append(avPicker(draftAv,id=>{draftAv=id;render();}),save);
+    mitte.append(avPicker(draftAv,id=>{draftAv=id;render();}),save);
+    return;
   }
-  c.appendChild(el("p", "eyebrow", "Du spielst in"));
-  c.appendChild(el("p", "bigteam", t.name));
-  const m = el("div", "mates");
-  t.members.forEach(x => { const s = withAv(el("span", "chip" + (x.id === V.you.id ? " done" : ""), x.name), x); s.style.setProperty("--c", TC(V.you.team)); m.appendChild(s); });
-  c.appendChild(m);
-  if (!avOpen){
-    c.appendChild(el("p", "wait", "Am großen Bildschirm wird das Spiel ausgewählt. Gleich geht’s los!"));
+  const gruppe = el("div","mein-team");
+  for (const x of t.members){
+    const person = el("div");
+    person.append(spielerAvatar(x), el("span",null,x.name));
+    gruppe.append(person);
   }
+  mitte.append(el("p",null,"Dein Team"), el("h3","teamband",t.name), gruppe);
+  fuss.append(handySymbol("tv"),"Spielauswahl am Fernseher");
 }
 
 /* ---------- Schätz-Duell ---------- */
@@ -2115,16 +2122,49 @@ function renderWords(c){
 }
 
 function renderEnd(c){
-  const r = V.ranking || [];
-  c.appendChild(el("p", "eyebrow", "Spielende"));
-  const rest = (V.feierAt || 0) - Date.now() - clockOffset;   // Siegerehrung läuft am Fernseher: Ergebnis noch nicht verraten
-  if (rest > 0){ c.appendChild(el("p", "title", "Schaut auf den Fernseher!")); return; }
-  const tie = r[1]?.rank === 1, alleGleich = tie && r.at(-1).rank === 1;
-  c.appendChild(el("p", "title", tie ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
-  const d = el("div", "rank");
-  r.forEach((x, i) => { const row = el("div", x.rank === 1 && !alleGleich ? "erster" : ""); row.style.setProperty("--c", isSolo(V) ? PC[i % PC.length] : TC(x.team));
-    const nm = el("span", null, (alleGleich ? "" : x.rank + ". ") + x.name); row.append(isSolo(V) ? withAv(nm, x) : nm, el("span", "num", x.score + " P")); d.appendChild(row); });
-  c.appendChild(d);
+  const { mitte, fuss } = handyRahmen(c, EINSTIEG[V.game], V.you, connOk);
+  c.classList.add("sternseite","handy-ende");
+  // Nur der Servertermin gibt das Ergebnis frei. avatarWechsel zeichnet danach neu.
+  if (V.feierAt > Date.now() + clockOffset){
+    const warten = el("div","end-warten");
+    warten.append(handySymbol("tv"),el("h2",null,"Schaut auf den Fernseher!"),el("p",null,"Gleich seht ihr den Endstand."));
+    mitte.append(warten);
+    return;
+  }
+  const r = V.ranking || [], solo = isSolo(V);
+  const ich = r.find(x => solo ? x.id === V.you.id : x.team === V.you.team);
+  const geteilt = r[1]?.rank === 1, gleich = geteilt && r.at(-1).rank === 1;
+  const sieg = ich?.rank === 1 && !gleich;
+  const oben = el("div","mein-platz aufl-wert" + (sieg ? " gewonnen" : ""));
+  if (ich){
+    const titel = gleich ? "Unentschieden!" : !sieg ? "Platz " + ich.rank + " von " + r.length
+      : geteilt ? "Ihr teilt Platz 1!" : solo ? "Du gewinnst!" : "Ihr gewinnt!";
+    const info = gleich ? "Alle haben " + endPunkte(ich.score) + "."
+      : !solo ? ich.name + " · " + endPunkte(ich.score)
+      : endPunkte(ich.score) + (sieg ? "" : geteilt ? " · Geteilter Sieg!" : " · " + r[0].name + " gewinnt!");
+    oben.append(endPortrait([spielerAvatar(V.you)], sieg && solo), el("h2",null,titel), el("p",null,info));
+  } else oben.append(el("h2",null,"Endstand"));
+  const liste = el("div","rank" + (solo ? "" : " teamrang"));
+  for (const x of r){
+    const row = el("div",x.rank === 1 && !gleich ? "erster" : "");
+    if (!gleich) row.append(el("span","nummer",x.rank + "."));
+    const bilder = endFiguren(x).map(m => avatarEl(m.av));
+    if (solo) row.append(...bilder);
+    row.append(el("b",null,x.name));
+    if (x === ich){
+      row.classList.add("eigene");
+      row.append(el("em",null,solo ? "Du" : "Ihr"));
+    }
+    if (!solo){
+      const team = el("span","team-bilder");
+      team.append(...bilder);
+      row.append(team);
+    }
+    row.append(el("strong",null,solo ? x.score + " P" : endPunkte(x.score)));
+    liste.append(row);
+  }
+  mitte.append(oben, liste);
+  fuss.append(handySymbol("tv"),"Am Fernseher geht’s weiter.");
 }
 
 start();

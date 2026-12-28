@@ -371,6 +371,24 @@ function handyRahmen(c, spiel, ich, online = true){
   c.append(handyKopf(spiel, ich, online), mitte, fuss);
   return { mitte, fuss };
 }
+// Sternenpodest. Die Teilnehmer kommen nur aus der öffentlichen Teamliste.
+const siegKrone=`<svg aria-hidden="true" class="siegKrone" viewBox="0 0 110 72" fill="var(--gold)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"><path d="M17 61 7 20l28 15L55 7l20 28 28-15-10 41Z"/><rect x="17" y="54" width="76" height="13" rx="6"/><circle cx="8" cy="19" r="6"/><circle cx="55" cy="8" r="6"/><circle cx="102" cy="19" r="6"/><path stroke="none" fill="var(--paper)" d="m55 23 8 12-8 12-8-12Z"/></svg>`;
+const siegZweig=`<path d="M104 162Q24 133 31 52" stroke="currentColor" stroke-width="3" fill="none"/>
+ <path d="M31 70Q12 48 36 23Q44 41 31 70M35 92Q8 86 5 54Q26 57 35 92M46 118Q14 120 3 92Q27 90 46 118M65 141Q31 153 15 128Q45 120 65 141M99 160Q69 179 41 158Q67 144 99 160M36 97Q36 68 56 54Q62 80 36 97M49 123Q41 103 64 84Q66 104 49 123M69 142Q56 123 75 107Q81 126 69 142"/>
+ <path fill="var(--paper)" d="M4 20Q16 19 16 6Q18 19 28 20Q18 22 16 34Q14 22 4 20M55 38Q62 37 63 29Q64 37 71 38Q64 39 63 47Q62 39 55 38"/>`;
+const siegKranz='<svg aria-hidden="true" class="siegKranz" viewBox="0 0 300 180" fill="currentColor">'+siegZweig+'<g transform="translate(300 0) scale(-1 1)">'+siegZweig+'</g></svg>';
+const endPunkte = n => n + (n === 1 ? " Punkt" : " Punkte");
+function endFiguren(x){
+  const leute = V.teams[x.team]?.members || [];
+  return isSolo(V) ? leute.filter(m => m.id === x.id) : leute;
+}
+function endPortrait(figuren, sieg, team = false){
+  const bild = el("div", "end-bild");
+  if (sieg) bild.innerHTML = (team ? "" : siegKranz) + siegKrone;
+  bild.append(...figuren);
+  return bild;
+}
+
 function handyAufgabe(text){ return el("p", "aufgabe", text); }
 function handyWert(zahl, einheit, tag = "div"){
   const wert = el(tag, "wert"), text = String(zahl).replace("-", "−");
@@ -420,7 +438,7 @@ function rundenwechsel(v, tv){
   if (vorher && vorher.game === game && vorher.phase === phase && vorher.round === round) return nichts;
   lichtStand = { game, phase, round };
   if (lichtBlende){ lichtBlende(); return nichts; }
-  if (document.documentElement.dataset.aufl) return nichts;   // die Auflösung hat ihren eigenen Moment, keine zweite Blende
+  if (phase === "end" || document.documentElement.dataset.aufl) return nichts;   // Podest und Auflösung haben ihr eigenes Licht
   if (!vorher || !game || phase === "einstieg" || phase === "probeEnde" || (!tv && !v.you) || matchMedia("(prefers-reduced-motion: reduce)").matches) return nichts;
 
   // Nur öffentliche Ansichten ausblenden. Keine Eingaben, Rollen oder verdeckten Karten kopieren.
@@ -445,12 +463,12 @@ function rundenwechsel(v, tv){
     Object.assign(rahmen.style, { top:oben+"px", height:(unten-oben)+"px", left:rect.left+"px", width:rect.width+"px" });
     if (alt) rahmen.append(alt);
     const id = ({ bluff:"blf", mafia:"maf" })[game] || game;
-    const name = { sch:"Schätz-Duell", leo:"Leopardy", act:!(phase === "end" && v.modes?.length > 1) && MODE_N[v.mode] || "Erklären / Pantomime / Zeichnen",
+    const name = { sch:"Schätz-Duell", leo:"Leopardy", act:MODE_N[v.mode] || "Erklären / Pantomime / Zeichnen",
       slf:"Stadt-Land-Fluss", blf:"Bluff", who:"Wer bin ich?", spy:"Spion", stn:"Stirnraten", wb:"Wortbombe", maf:"Mafia" };
     rahmen.style.setProperty("--spiel", "var(--" + id + ")");
     const motiv = el("div","licht-motiv"), titel = el("div","licht-spiel");
     titel.append(handySymbol(id), name[id]);
-    const text = phase === "end" ? "Ergebnis" : Number.isInteger(round) ? (game === "mafia" ? "Partie " : "Runde ") + (round + (game === "wb" ? 0 : 1))
+    const text = Number.isInteger(round) ? (game === "mafia" ? "Partie " : "Runde ") + (round + (game === "wb" ? 0 : 1))
       : ({ board:"Spielbrett", all:"Frage", result:"Auflösung", reveal:"Auflösung", write:"Personen ausdenken", play:"Los geht’s!",
            who:"Wer ist dran?", choose:"Auswahl", ready:"Bereit?", run:"Los!" })[phase] || "Weiter geht’s";
     const zier = el("div","licht-zier");

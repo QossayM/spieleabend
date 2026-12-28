@@ -458,8 +458,8 @@ i{border-radius:50%;font:900 25px/1 var(--disp);display:inline-grid;place-items:
 :scope .caption:before,:scope .caption:after{display:none}
 :scope .games{grid-template-columns:repeat(10,1fr);left:20px;right:20px;top:733px}
 :scope .game{flex-direction:column;gap:13px}
-:scope .gem,.token{width:87px;height:87px;background:var(--gc);border:4px solid #250f31;border-radius:50%;box-shadow:inset 0 0 0 4px #fff9,inset 0 -7px #451f5652,0 6px #160820;transform:rotate(var(--angle))}
-:scope .art{width:76%;filter:drop-shadow(0 3px #380e484a)}
+:scope .gem,.token{width:87px;height:87px;background:var(--gc);border:4px solid #250f31;border-radius:50%;box-shadow:inset 0 0 0 4px #fff9,inset 0 -7px #451f5652,0 6px #160820;transform:rotate(var(--angle,0deg))}
+:scope .gem svg{width:63%;height:63%;stroke-width:2.2;color:var(--ink)}
 :scope .gameTitle{font-size:17px;line-height:1.16}
 :scope .multi .gameTitle{font-size:16px}
 :scope .game:hover .gem{box-shadow:0 0 0 4px #fff2c2,0 7px #150625}
@@ -865,13 +865,6 @@ function render(){
       return;
     }
     if (inGame) renderScores(liste);
-    else if (openGame) for (const p of lobbyPlayers()){
-      const sc = el("div","sc");
-      sc.title = p.name;
-      sc.append(spielerAvatar(p,"sc-av"),el("span","n",p.name));
-      liste.append(sc);
-    }
-    if (openGame === "mafia" && !inGame) liste.classList.add("maf-liste");
     if (liste.childElementCount) foot.append(liste);
     if (aktionen.childElementCount) foot.append(aktionen);
   });
@@ -893,34 +886,40 @@ function sternenbuehne(st, aktionen){
   tafel.append(inhalt);
   const links = el("div","spielname"), titel = el("div");
   const namen = {sch:"Schätz-Duell",leo:"Leopardy",act:"Teamduell",slf:"Stadt-Land-Fluss",bluff:"Bluff-Runde",who:"Wer bin ich?",spy:"Spion",mafia:"Mafia",stn:"Stirnraten",wb:"Wortbombe"};
-  const neu = ["sch","leo","act","slf","bluff","who","spy","stn","wb"].includes(key) && !!V.game;   // Visuell 11–19: Zeichen statt Medaille
-  const zeichenId = key === "bluff" ? "blf" : key;
+  const zeichenId = EINSTIEG[key].id;
   const name = key === "act" && V.game && !(V.phase === "end" && V.modes?.length > 1) && MODE_N[V.mode] || namen[key];
-  titel.append(el("strong",null,setup && key !== "mafia" ? "Spieleabend" : name));
+  titel.append(el("strong",null,name));
   const info = inhalt.querySelector(":scope > .eyebrow, .gd-who");
   if (info){
     if (info.firstChild?.nodeType === 3) info.firstChild.data = info.firstChild.data.replace(name + " · ","").replace(name + ", ","");
     if (info.textContent === name) info.remove();
-    else titel.append(info);
+    else if (!setup && V.phase !== "end") titel.append(info);
   }
   if (V.probe) titel.append(el("span","probe",PROBE_TEXT));
   else if (letzteRunde(V) && !(key === "act" && V.phase !== "run")) titel.append(el("span","letzte",key === "leo" ? "Letzte Frage" : key === "mafia" ? "Letzte Partie" : "Letzte Runde"));   // Erklären sagt es vor dem Zug schon groß
-  links.style.setProperty("--gc",GAME_MEDALS[key].color);
   if (V.game === "sch" && V.phase === "reveal"){
     st.classList.add("sch-aufloesung");
     links.append(handySymbol("sch"), titel);
     info.className = "sch-thema";
     st.append(info);
-  } else if (neu){
+  } else {
     const zeichen = el("span","zeichen");
     zeichen.append(handySymbol(zeichenId));
     links.classList.add("neu");
     links.style.setProperty("--spiel","var(--" + zeichenId + ")");
     links.append(zeichen, titel);
-  } else links.append(gameMedal(key), titel);
+  }
+  if (setup || V.phase === "end"){
+    st.classList.add("fest", setup ? "spielwahl" : "finale");
+    const kopf = el("header","festkopf");
+    kopf.append(links, inhalt.querySelector(".festtitel"), info);
+    st.append(kopf, tafel);
+    for (const b of inhalt.querySelectorAll(":scope > button,.gd-go")) aktionen.append(b);
+    return;
+  }
   const uhr = inhalt.querySelector(":scope > .clock, .dh-clock .clock");
   const balken = uhr?.nextElementSibling?.matches(".bar") ? uhr.nextElementSibling : null;
-  const pose = V.phase === "end" ? "sieg" : fanusReaktion(V, setup ? key : null, key === "mafia" ? mafiaFreigabe() : 9);
+  const pose = fanusReaktion(V, setup ? key : null, key === "mafia" ? mafiaFreigabe() : 9);
   const kopf = el("div","rundenkopf");
   const figur = inhalt.querySelector(":scope > .kopf-figur"), seite = inhalt.querySelector(":scope > .seite-text");
   kopf.append(figur || fanusFigur(pose, balken ? uhr : null));
@@ -937,11 +936,11 @@ function sternenbuehne(st, aktionen){
   const punkte = inhalt.querySelector(".punktestern");
   if (punkte) tafel.append(punkte);
   // Knöpfe mit ihren bestehenden Aktionen verschieben. Interaktive Felder bleiben in der Tafel.
-  for (const e of inhalt.querySelectorAll(":scope > button,:scope > .ctrl,:scope > .row,.gd-go")) aktionen.append(e);
+  for (const e of inhalt.querySelectorAll(":scope > button,:scope > .ctrl,:scope > .row")) aktionen.append(e);
   if (inhalt.querySelector(".leo-zeilen")) st.classList.add("leo-brett");
   if (inhalt.querySelector(".slf-gruppe,.blf-doppel,.stn-doppel")) st.classList.add("leo-brett", "ohne-tafel");   // Visuell 14/15/18: Antworten direkt auf der Bühne
   if (inhalt.querySelector(".board-wrap")) st.classList.add("act-zeichnen");
-  if (inhalt.querySelector(".board,.board-wrap,.slf-table,.bopts,.stn-doppel,.spy-akte,.glist,.podium,.dense,.slf-fahrkarte,.maf-rollen")) st.classList.add("breit");
+  if (inhalt.querySelector(".board,.board-wrap,.slf-table,.bopts,.stn-doppel,.spy-akte,.glist,.slf-fahrkarte,.maf-rollen")) st.classList.add("breit");
 }
 
 function fitStage(){
@@ -989,6 +988,23 @@ function fitStage(){
   }
   st.style.zoom = "";
   const tafel = st.querySelector(".tafel"), inhalt = st.querySelector(".inhalt");
+  if (st.classList.contains("fest")){
+    // Bei langen Namen und vielen Optionen die komplette Gruppe zwischen Kopf und Tasten einpassen.
+    inhalt.style.zoom = "";
+    // Auch zwei lange Namen auf demselben Rang bekommen gleich hohe Sockel.
+    for (const name of inhalt.querySelectorAll(".sockel b")){
+      name.style.fontSize = "";
+      const schrift = parseFloat(getComputedStyle(name).fontSize);
+      for (let groesse = schrift; groesse > 16 && name.offsetHeight > groesse * 2.3; ){
+        groesse -= 2;
+        name.style.fontSize = groesse + "px";
+      }
+    }
+    const platz = tafel.clientHeight - 8;
+    const z = Math.min(tafel.clientWidth / inhalt.offsetWidth, platz / inhalt.offsetHeight);
+    inhalt.style.zoom = Math.max(.1, z);
+    return;
+  }
   const kopf = st.querySelector(".rundenkopf"), links = st.querySelector(".spielname");
   st.classList.remove("kompakt");
   inhalt.style.zoom = "";
@@ -1132,34 +1148,10 @@ function opt(label, node){ const d = el("div", "opt"); d.append(el("span", "lbl"
    Ein Spiel antippen öffnet seine Seite (Einstellungen + ein Starten-Knopf). */
 let openGame = null, seenPl = null;
 const newPl = new Map();                         // Spieler-ID -> Beitrittszeit, für „ist da!“
-const GAME_MEDALS = {
-  sch: { color:"#ffca53", svg:'<circle cx="45" cy="56" r="37" fill="#ff596e"/><circle cx="45" cy="56" r="26" fill="#fff5db"/><circle cx="45" cy="56" r="13" fill="#ff596e"/><path d="M45 56 84 17M67 34 68 18 84 5 84 17 96 18 82 34Z" fill="#54eec9"/>' },
-  leo: { color:"#73ceff", svg:'<rect x="7" y="12" width="86" height="62" rx="12" fill="#6554cf"/>'+Array.from({length:6},(_,i)=>'<rect x="'+(15+i%3*25)+'" y="'+(20+Math.floor(i/3)*23)+'" width="20" height="18" rx="4" fill="#9decff"/>').join('')+'<path d="M24 80 Q25 55 50 55 Q75 55 76 80" fill="#ff505b"/><rect x="17" y="78" width="66" height="13" rx="6" fill="#ffc448"/><path d="M38 66 44 63" stroke="white"/>' },
-  act: { color:"#ff9cca", svg:'<path fill="#fff9dc" d="M9 35 Q5 14 29 14 H61 Q82 14 80 37 Q79 57 56 56 H38 L18 72 22 54 Q9 51 9 35Z"/><path d="M25 35H29M42 35H46M59 35H63"/><path fill="#ffbf3f" d="M32 93 41 70 82 29 96 44 55 85Z"/><path d="M41 70 55 85M75 37 88 51M37 84 41 88"/>' },
-  slf: { color:"#65e8c1", svg:'<circle cx="46" cy="53" r="39" fill="#65c8ff"/><path d="M12 38 31 30 33 17 51 15 59 30 41 43 23 43 29 54 46 58 51 69 36 88 30 64 12 53Z" fill="#80df67"/><path fill="#ffdd48" d="M80 5 46 52 66 52 55 92 96 38 76 38Z"/>' },
-  bluff: { color:"#ff9273", svg:'<g transform="rotate(-16 50 50)"><rect x="14" y="8" width="51" height="70" rx="9" fill="#ff526d"/><path d="M28 22 36 34 28 46 20 34Z" fill="white"/></g><g transform="rotate(13 60 50)"><rect x="35" y="16" width="51" height="73" rx="9" fill="#fff4dd"/><path d="M49 42 C49 23 79 29 70 44 L60 53 V58 M60 69V70" fill="none" stroke-width="8"/></g>' },
-  who: { color:"#c8eb69", svg:'<path d="M10 91 Q11 62 50 62 Q89 62 90 91Z" fill="#9676ff"/><circle cx="50" cy="37" r="31" fill="#fffadd"/><path d="M39 29 C39 13 67 15 61 31 L50 40 V43 M50 54V55" fill="none" stroke-width="7"/>' },
-  spy: { color:"#ff819f", svg:'<path d="M58 62 85 89" stroke-width="19"/><path d="M58 62 85 89" stroke="#fdad44" stroke-width="10"/><circle cx="42" cy="42" r="34" fill="#8feaff"/><path d="M16 43 Q42 12 68 43 Q42 74 16 43Z" fill="white"/><circle cx="42" cy="43" r="11"/><circle cx="46" cy="39" r="4" fill="white" stroke="none"/>' },
-  mafia: { color:"#bb9bff", svg:'<path d="M63 9 A42 42 0 1 0 92 67 Q42 76 63 9Z" fill="#ffdc68"/><path d="M79 9 83 21 94 25 83 30 79 42 74 30 63 25 74 21Z" fill="white"/><path d="M24 53 Q50 62 82 53 Q78 89 53 73 Q29 89 24 53Z"/><path d="M36 64 44 67 M62 67 70 64" stroke="white"/>' },
-  wb: { color:"#ff8a5c", svg:'<path d="M66 28 Q76 8 90 10" fill="none" stroke="#e8c896" stroke-width="7"/><circle cx="90" cy="10" r="8" fill="#ffe14d"/><rect x="52" y="22" width="22" height="16" rx="4" transform="rotate(35 63 30)" fill="#5b4470"/><circle cx="44" cy="62" r="34" fill="#5b4470"/><ellipse cx="32" cy="48" rx="9" ry="6" transform="rotate(-35 32 48)" fill="#ffffff66" stroke="none"/>' },
-  stn: { color:"#ffb36b", svg:`
-    <circle cx="14" cy="61" r="9" fill="#ffb57d"/><circle cx="86" cy="61" r="9" fill="#ffb57d"/>
-    <rect x="14" y="18" width="72" height="75" rx="33" fill="#ffd199"/>
-    <path d="M14 52 Q4 29 24 20 Q36 7 55 17 Q84 9 89 38 L85 53 73 37 26 42Z" fill="#533058"/>
-    <g fill="#fffdf3" stroke-width="3"><circle cx="35" cy="57" r="12"/><circle cx="65" cy="57" r="12"/></g>
-    <g stroke="none"><circle cx="39" cy="53" r="6"/><circle cx="61" cy="53" r="6"/>
-      <circle cx="40" cy="51" r="2" fill="white"/><circle cx="62" cy="51" r="2" fill="white"/>
-      <ellipse cx="26" cy="72" rx="6" ry="4" fill="#ff827c"/><ellipse cx="74" cy="72" rx="6" ry="4" fill="#ff827c"/></g>
-    <path d="M40 77 Q50 85 60 74" fill="none"/>
-    <g transform="rotate(-8 49 23)">
-      <path d="M24 5 H74 V31 L63 42 H24Z" fill="#fff26e"/>
-      <path d="M63 42 V31 H74" stroke-width="3" fill="#ffac46"/>
-      <path d="M41 18 C41 8 58 8 56 18 Q56 21 49 24 V26 M49 34 V34.2" fill="none" stroke-width="5.5"/>
-    </g>` }
-};
 function gameMedal(key){
-  const art = GAME_MEDALS[key], medal = el("span","medal");
-  medal.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true" fill="#28132f" stroke="#28132f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${art.svg}</svg>`;
+  const medal = el("span","gem"), id = EINSTIEG[key].id;
+  medal.style.setProperty("--gc", "var(--" + id + ")");
+  medal.append(handySymbol(id));
   return medal;
 }
 const GAME_MIN = { sch:1, slf:1, who:1, bluff:2, spy:3, mafia:4, stn:2 };   // leo und act: 2 Teams mit Leuten
@@ -1360,8 +1352,10 @@ const arc=`<svg class="arc" viewBox="0 0 150 66" fill="none" stroke="#ffdf84" st
   const lastRanking = V.lastResult?.ranking;
   const winner = lastRanking?.[1]?.rank === 1 ? null : lastRanking?.[0];
   if (lastRanking?.length){
-    const last = el("div","last",winner ? "🏆  Letzter Sieg  " : "Letztes Spiel  ");
-    last.appendChild(el("b",null,winner ? winner.name : "Unentschieden"));
+    const geteilt = !winner && lastRanking.at(-1).rank !== 1;
+    const last = el("div","last");
+    if (winner || geteilt) last.append(handySymbol("pokal"));
+    last.append(winner ? "Letzter Sieg · " : "Letztes Spiel · ", el("b",null,winner ? winner.name : geteilt ? "Geteilter Sieg" : "Unentschieden"));
     L.appendChild(last);
   }
   if (newRoomNote) L.appendChild(el("p", "notice", newRoomNote));
@@ -1458,15 +1452,10 @@ const arc=`<svg class="arc" viewBox="0 0 150 66" fill="none" stroke="#ffdf84" st
 
   const shelf = el("div", "games");
   shelf.inert = lobbySettings;
-  G.forEach((g,i) => {
+  G.forEach(g => {
     const b=el("button","game gmini"+(["act","slf"].includes(g.key)?" multi":"")+(g.locked?" locked":""));
     b.dataset.g=g.key;
-    b.style.setProperty("--gc",GAME_MEDALS[g.key].color);
-    b.style.setProperty("--angle",[-9,6,-5,9,-7,4,-3,6,-8,8][i]+"deg");
-    const medal=gameMedal(g.key);
-    medal.className="gem";
-    medal.firstChild.setAttribute("class","art");
-    b.append(medal,el("span","gameTitle",g.title));
+    b.append(gameMedal(g.key),el("span","gameTitle",g.title));
     b.title=g.need+" · "+g.tag+(g.locked?" · Erzähler einrichten":"");
     b.setAttribute("aria-label",g.title+" · "+b.title);
     b.onclick = () => { openGame = g.key; klangLaden(g.key); render(); window.scrollTo(0, 0); };
@@ -1512,7 +1501,8 @@ function renderEinstieg(st){
     taste.textContent = "Runde 1 starten";
     taste.onclick = () => host("runde1");
   } else {
-    const fort = el("div","fortschritt",ruhig ? "So geht’s" : "Schritt "+(V.schritt+1)+" von 3");
+    innen.append(el("h2","festtitel","So geht’s"));
+    const fort = el("div","fortschritt","Schritt "+(V.schritt+1)+" von 3");
     const balken = el("span","balken");
     spiel.regeln.forEach((text,i) => {
       const teil = el("div","schritt");
@@ -1521,11 +1511,8 @@ function renderEinstieg(st){
       mitte.append(teil);
       balken.append(el("i",i <= V.schritt ? "an" : ""));
     });
-    if (!ruhig) fort.append(balken);
-    kopf.append(fort);
-    const plan = el("div",null,"Danach");
-    plan.append(el("strong",null,V.probe ? "Proberunde ohne Punkte" : "Runde 1"));
-    fuss.append(plan);
+    if (!ruhig){ kopf.append(fort); fuss.append(balken); }
+    if (V.probe) fuss.append(el("strong",null,PROBE_TEXT));
     taste.textContent = ruhig ? (V.probe ? "Proberunde starten" : "Runde 1 starten") : "Regeln überspringen";
     taste.onclick = () => host("ueberspringen");
   }
@@ -1538,16 +1525,15 @@ function renderEinstieg(st){
 // Showbühne mit dem Abzeichen aus der Spielauswahl
 function renderGamePage(st, g){
   const d = el("div","gd");
-  d.style.setProperty("--gc",GAME_MEDALS[g.key].color);
   const hero = el("div","gd-hero"), all = lobbyPlayers();
-  const count = all.length ? all.length + (all.length===1 ? " Person dabei" : " Personen dabei") : "Noch niemand da";
-  if (g.key !== "mafia") hero.append(el("h1",g.title.length>18?"long":"",g.title));
-  hero.append(el("div","gd-who",count+" · "+g.need));
+  const titel = el("h1","festtitel","So spielt ");
+  titel.append(el("b",null,"ihr!"));
+  hero.append(titel, el("div","gd-who",all.length + " dabei"), gameMedal(g.key),
+    el("p", null, g.tag), el("small", null, g.need));
   const side = el("div","gd-side");
   if (g.locked) side.appendChild(g.locked);
   const box = el("div", "gt-body"); g.settings(box); side.appendChild(box);
   d.classList.toggle("dense",box.querySelectorAll(".opt").length>2);
-  if (g.key==="sch") box.appendChild(el("p","gt-note",g.tag));
   const go = el("div", "gd-go");
   const b = el("button", "big start", "Starten"); b.onclick = () => vorstart(g);
   if (g.locked){ b.disabled = true; b.title = "Erst den Erzähler einrichten"; }
@@ -1556,8 +1542,7 @@ function renderGamePage(st, g){
   if (g.key==="mafia") d.classList.add("mafia-setup");
   if (["mafia","stn","spy","leo","bluff","act","wb"].includes(g.key)){
     const note=box.querySelector(".gt-note"), text=note.textContent;
-    if (g.key==="mafia") note.remove();
-    else note.textContent=g.tag;
+    note.remove();
     const rules=el("button","btn gd-rules","Spielregeln");
     rules.setAttribute("aria-haspopup","dialog");
     rules.onclick=()=>showGameRules(g.title,text);
@@ -3231,21 +3216,83 @@ function renderMafia(st){
 
 /* ---------- Ende ---------- */
 function renderEnd(st){
-  const r = V.ranking || [];
-  const tie = r[1]?.rank === 1, alleGleich = tie && r.at(-1).rank === 1;
-  st.append(el("p", "eyebrow", "Endstand"),
-    el("p", "huge sieger", !ehrungZeigt(1) ? "Und gewonnen hat …" : tie ? "Unentschieden!" : (r[0]?.name || "–") + " gewinnt!"));
-  const p = el("div", "podium");
-  for (const x of r){
-    const zeile = el("div", (x.rank === 1 && !alleGleich ? "erster" : "") + (ehrung ? ehrungZeigt(x.rank) ? " auf" : " zu" : ""));
-    if (!isSolo(V)) zeile.style.setProperty("--team", TC(x.team));
-    if (!alleGleich) zeile.append(el("span","platz", x.rank + "."));
-    if (isSolo(V)) zeile.append(...avs(x,"pod-av"));
-    zeile.append(el("span","pod-name",x.name), el("span","num",x.score + " P"));
-    p.append(zeile);
+  const r = V.ranking || [], solo = isSolo(V), sichtbar = ehrungZeigt(1);
+  const geteilt = r[1]?.rank === 1, gleich = geteilt && r.at(-1).rank === 1;
+  const titel = el("h1","festtitel sieger");
+  if (!sichtbar) titel.append("Wer gewinnt?");
+  else if (!r.length || gleich) titel.append(gleich ? "Unentschieden!" : "Endstand");
+  else if (geteilt) titel.append(el("b",null,"Geteilter Sieg!"));
+  else titel.append(el("b",null,r[0].name), solo || /^Team\b/i.test(r[0].name) ? " gewinnt!" : " gewinnen!");
+  st.append(el("p","eyebrow","Endstand"), titel);
+  const oben = r.filter(x => x.rank <= 3);
+  const gross = r.length > 8 || (!solo && (r.length > 3 || r.some(x => endFiguren(x).length > 5)));
+  if (gross || (!gleich && oben.length > 3)){
+    const liste = el("div","podium");
+    for (const x of r){
+      const zeile = el("div");
+      if (!ehrungZeigt(x.rank)) zeile.className = "zu";
+      else {
+        if (x.rank === 1 && !gleich) zeile.classList.add("erster");
+        if (ehrung && x.rank <= 3) zeile.classList.add("auf");
+        if (!solo) zeile.style.setProperty("--team", TC(x.team));
+        if (!gleich) zeile.append(el("span","platz",x.rank + "."));
+        if (solo) zeile.append(...endAvatare(x,"pod-av"));
+        zeile.append(el("span","pod-name",x.name), el("span","num",x.score + " P"));
+      }
+      liste.append(zeile);
+    }
+    st.append(liste);
+  } else if (gleich){
+    const gruppe = el("div","gleichstand" + (solo ? "" : " teamwertung"));
+    for (const x of r){
+      const eintrag = el("div");
+      eintrag.append(endPortrait(endAvatare(x), false), el("b",null,x.name));
+      gruppe.append(eintrag);
+    }
+    st.append(gruppe, el("p","gleichpunkte","Alle haben " + endPunkte(r[0].score) + "."));
+  } else {
+    const podest = el("div","podeste" + (solo ? "" : " teamwertung"));
+    // Vor der Freigabe bleiben Form und Anordnung auch bei geteiltem Sieg gleich.
+    const reihe = oben.slice();
+    if (reihe.length === 3 && !(geteilt && sichtbar)) [reihe[0],reihe[1]] = [reihe[1],reihe[0]];
+    for (const x of reihe){
+      const frei = ehrungZeigt(x.rank), rang = frei ? x.rank : oben.indexOf(x) + 1;
+      const stufe = el("div","stufe platz" + rang);
+      const basis = el("div","sockel");
+      if (frei){
+        if (rang === 1) stufe.classList.add("aufl-wert");
+        else if (ehrung) stufe.classList.add("auf");
+        stufe.append(endPortrait(endAvatare(x), rang === 1, !solo));
+        basis.append(el("span","rangzahl",rang), el("b",null,x.name), el("span",null,endPunkte(x.score)));
+      } else {
+        stufe.classList.add("zu");
+        const frage = el("span","frage");
+        frage.setAttribute("role","img");
+        frage.setAttribute("aria-label","Noch verdeckt");
+        stufe.append(endPortrait([frage],false));
+        basis.append(handySymbol("stern"));
+      }
+      stufe.append(basis);
+      podest.append(stufe);
+    }
+    st.append(podest);
+    if (r.length > oben.length){
+      const rest = el("div","weitere");
+      for (const x of r.slice(oben.length)){
+        const eintrag = el("div");
+        eintrag.append(el("span",null,x.rank + "."), ...endAvatare(x), el("b",null,x.name), el("strong",null,x.score + " P"));
+        rest.append(eintrag);
+      }
+      st.append(rest);
+    }
   }
-  st.appendChild(p);
-  const b = el("button", "big", "Zurück zur Lobby"); b.onclick = () => host("lobby"); st.appendChild(b);
+  const b = el("button", "big", "Zurück zur Lobby"); b.onclick = () => host("lobby"); st.append(b);
+}
+
+// Am TV nur die Siegerpose, nie Trauer oder Hinweise auf geheime Rollen.
+function endAvatare(x, klasse){
+  const lob = x.rank === 1 && V.ranking.at(-1).rank > 1 && ehrungZeigt(1) && !["spy","mafia"].includes(V.game);
+  return endFiguren(x).map(m => avatarEl(m.av, klasse, lob ? "lob" : ""));
 }
 
 setInterval(() => fetch("/ping").catch(() => {}), 4 * 60 * 1000);   // Gratis-Hoster schlafen nach 15 Min. ohne Anfragen ein

@@ -166,15 +166,15 @@ setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 120000);
   await ev(`__k.length = 0; host("finish")`); await bis(`V.phase === "end"`);
   const gleich = await ev(`V.ranking.at(-1).rank === 1`);
   if (!gleich){
-    check(await ev(`document.querySelectorAll(".podium .zu").length`) > 0 && !/gewinnt/.test(await ev(`document.querySelector(".sieger").textContent`)), "Sieger zuerst verdeckt");
+    check(await ev(`document.querySelectorAll(":is(.podium,.podeste) .zu").length`) > 0 && await ev(`document.querySelector(".sieger").textContent === "Wer gewinnt?" && !document.querySelector(".siegKrone,.zu .avatar")`), "Sieger zuerst verdeckt");
     check(await ev(`V.feierAt > Date.now()`), "Handys warten auf die Siegerehrung");
-    check(await bis(`ehrung && ehrung.ab === 1`, 7000) && await ev(`!document.querySelector(".podium .zu") && /gewinnt|Unentschieden/.test(document.querySelector(".sieger").textContent)`), "Danach alles sichtbar");
+    check(await bis(`ehrung && ehrung.ab === 1`, 7000) && await ev(`!document.querySelector(":is(.podium,.podeste) .zu") && /gewinnt|gewinnen|Geteilter Sieg/.test(document.querySelector(".sieger").textContent)`), "Danach alles sichtbar");
     check(!/stumm/.test(await ev(`__k.join()`)), "Siegerehrung: " + await ev(`__k.join()`));
   } else check(false, "ABBRUCH: alle gleich");
   await ev(`host("lobby")`); await bis(`!V.game`); check(await ev(`ehrung === null`), "Zurück in der Lobby: Fanfare aus");
   await ev(`klangAn = false; klangMelden(); __k.length = 0; host("start", { game:"sch", opts:{ mode:"solo", rounds:2, time:60, cats:[] } })`); await bis(`V.phase === "guess"`);
   await guess(0, 1); await sleep(300); await ev(`host("finish")`); await bis(`V.phase === "end"`);
-  check(await ev(`!V.feierAt && !document.querySelector(".podium .zu") && __k.every(x => /stumm/.test(x))`), "Effekte aus: still, Endstand sofort");
+  check(await ev(`!V.feierAt && !document.querySelector(":is(.podium,.podeste) .zu") && __k.every(x => /stumm/.test(x))`), "Effekte aus: still, Endstand sofort");
   // Wortbombe: echter Wecker, nach 30 s hektischer, dann der Knall
   await ev(`host("lobby")`); await bis(`!V.game`);
   await ev(`klangAn = true; host("start", { game:"wb", opts:{ goal:3, fuse:"lang", art:"teile" } })`); await bis(`V.game === "wb" && KLANG_WB.every(x => klangBufs[x])`);

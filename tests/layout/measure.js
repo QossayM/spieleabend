@@ -99,7 +99,20 @@ async function tab(url, w, h, mobile){
       if (teile.some(q => q.bottom > leiste.top + 1 || q.left < 0 || q.right > W)) bad.push("Szenenteil außerhalb");
       if (Math.min(...[...maf.querySelectorAll("*")].filter(e => !e.children.length && e.textContent.trim() && !e.closest("svg")).map(e => e.getBoundingClientRect().height)) < innerHeight * .015) bad.push("Schrift zu klein");
     }
-    if (!lobby && !maf && (V.game || openGame)){
+    if (stage.classList.contains("fest")){
+      const rect = sel => document.querySelector(sel)?.getBoundingClientRect();
+      const titel = rect(".festtitel"), name = rect(".spielname"), status = rect(".festkopf > :last-child"), tafel = rect(".tafel"), inhalt = rect(".inhalt");
+      if (!titel || !name || !status || !tafel || !inhalt) bad.push("Festbühne fehlt");
+      else {
+        if (name.right > titel.left + 1 || titel.right > status.left + 1 || status.right > rect("#menue").left) bad.push("Kopfzeile");
+        if (Math.max(titel.bottom,name.bottom,status.bottom) > tafel.top + 1 || inhalt.top < tafel.top - 1 ||
+            inhalt.bottom > rect("#scores").top + 1 || inhalt.left < tafel.left - 1 || inhalt.right > tafel.right + 1) bad.push("Festbühne");
+        for (const e of stage.querySelectorAll(".gd-side button,.siegKrone,.sockel,.weitere,.podium>div,.gleichstand>div")){
+          const r=e.getBoundingClientRect();
+          if (r.width && (r.top < tafel.top - 1 || r.bottom > tafel.bottom + 1)) bad.push("Außerhalb:" + e.className);
+        }
+      }
+    } else if (!lobby && !maf && (V.game || openGame)){
       const rect = sel => document.querySelector(sel)?.getBoundingClientRect();
       const figur = rect(".rundenkopf .fanus-figur,.rundenkopf .kopf-figur"), tafel = rect(".tafel"), name = rect(".spielname");
       if (!figur || !tafel || !name) bad.push("Bühne fehlt");
@@ -155,6 +168,37 @@ async function tab(url, w, h, mobile){
   const lobby = async () => { await h.ev(`host("lobby"); 1`); await sleep(800); };
   const mafiaPruefen = (tag, extra) => require("./mafia.js")({ hs, ps, h, start, next, lobby, sleep, measure, post, tokens, extra, tag, bilder:+process.env.MAF_BILDER || 0 }).then(ok => { if (!ok) failed = true; });
   if (TEIL === "spiele"){
+  // Gleicher Raum, aber vorübergehend feste Punktestände für die seltenen Podestformen.
+  for (const [x,n] of [...hs,...ps]){
+    await x.ev("window.__lobby = V; 1");
+    for (const [fall,punkte] of Object.entries({
+      sieg:[14,12,10,9,7,6,5,3], geteilt:[14,14,10,9,7,6,5,3], alle:Array(8).fill(6),
+      liste:[9,7,7,7,6,4,3,2], teams:[45,21], warten:[14,12,10,9,7,6,5,3]
+    })){
+      const ok = await x.ev(`(() => {
+        const v = __lobby, fall = "${fall}", team = fall === "teams", punkte = [${punkte}];
+        const alle = v.teams.flatMap((t,team) => t.members.map(m => ({ ...m, team })));
+        const leute = v.you ? [v.you, ...alle.filter(m => m.id !== v.you.id)] : alle;
+        const teams = v.teams.slice(0,2).map((t,i) => ({...t, members:leute.slice(i*4,i*4+4)}));
+        const ranking = punkte.map((score,i) => ({name:team ? teams[i].name : leute[i].name, id:team ? null : leute[i].id,
+          team:team ? i : Math.floor(i/4), score, rank:punkte.indexOf(score)+1}));
+        V = { ...v, teams, game:"sch", phase:"end", mode:team ? "team" : "solo", ranking, feierAt:fall === "warten" ? Date.now()+10000 : null };
+        render();
+        const anzahl = sel => document.querySelectorAll(sel).length;
+        if (v.you) return fall === "warten" ? anzahl(".end-warten") && !anzahl(".rank,.mein-platz,.siegKrone") :
+          anzahl(".rank>div") === punkte.length && anzahl(".rank .eigene") === 1 && (fall !== "alle" || !anzahl(".nummer,.erster,.siegKrone"));
+        if (fall === "liste") return anzahl(".podium>div") === punkte.length;
+        if (fall === "alle") return anzahl(".gleichstand>div") === punkte.length && !anzahl(".rangzahl,.siegKrone");
+        const erste = [...document.querySelectorAll(".stufe.platz1")];
+        return anzahl(".siegKrone") === (fall === "geteilt" ? 2 : 1) &&
+          new Set(erste.map(e => e.offsetHeight)).size === 1 &&
+          anzahl(".stufe,.weitere>div") === punkte.length && (!team || anzahl(".stufe .avatar") === 8);
+      })()`);
+      if (!ok) throw Error("Sternenpodest: " + fall + " auf " + n);
+      console.log("Ende " + fall, n, await measure(x));
+    }
+    await x.ev("V = __lobby; delete window.__lobby; render(); 1");
+  }
   const games = ["sch","leo","act","slf","bluff","who","spy","mafia","stn","wb"];
   for (const g of games){
     await h.ev(`openGame = "${g}"; render(); 1`);

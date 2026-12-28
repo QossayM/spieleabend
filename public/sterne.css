@@ -335,3 +335,101 @@ body.show{
 .maf-spricht{display:flex;align-items:center;gap:calc(22 * var(--u));margin-left:auto;color:var(--silber);font:750 calc(28 * var(--u)) var(--body);white-space:nowrap}
 .maf-spricht .handy-symbol{width:calc(54 * var(--u));height:calc(54 * var(--u))}
 .maf-fusstext ~ .aktionen .btn.neben{background:var(--raise);color:var(--fg);box-shadow:inset 0 calc(3 * var(--u)) var(--rand),0 calc(6 * var(--u)) var(--bg)}
+
+/* Sternenpodest – Spielwahl und Endstand teilen sich Kopfzeile und freie Bühne. */
+.v1 .last{display:flex;align-items:center;gap:8px}
+.v1 .last svg{color:var(--gold)}
+.fest,.regelblatt{--rand:color-mix(in srgb,var(--paper) 24%,transparent);--dunkel:color-mix(in srgb,var(--ink) 70%,transparent);--kante:color-mix(in srgb,var(--gold) 55%,var(--ink))}
+.show .stage.fest{justify-content:flex-start}
+.festkopf{width:93%;min-height:16vh;display:grid;grid-template-columns:26% minmax(0,1fr) 26%;align-items:center}
+.festkopf .spielname{position:static;max-width:none;gap:.65vw}
+.festkopf .spielname strong{font-size:min(1.55vw,2.8vh)}
+.festkopf .spielname .zeichen{background:none;border:none;box-shadow:none;color:var(--spiel);width:3.3vw}
+.festkopf .zeichen svg{width:100%;height:100%}
+.festkopf :is(.gd-who,.eyebrow){justify-self:end;margin:0 max(5vw,55px) 0 0;padding:.6vw 1.15vw;border:2px solid var(--rand);background:var(--panel);color:var(--fg);font:800 min(1.55vw,2.7vh)/1.2 var(--body);border-radius:var(--r-rund);letter-spacing:0;text-transform:none}
+.festtitel{font:900 min(3.7vw,6.6vh)/1.12 var(--display);letter-spacing:-.05em;color:var(--fg);text-shadow:0 .4vw var(--ink);margin:0;overflow-wrap:anywhere;text-wrap:balance}
+.festtitel b{color:var(--gold)}
+.fest .tafel{width:94vw;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0;border:0;background:none;box-shadow:none}
+.stern.fest .tafel::before,.stern.fest .tafel::after{display:none}
+.fest .inhalt{flex:none;width:1500px;color:var(--fg);font:700 28px/1.23 var(--body);gap:36px}
+.show:has(.fest) .scores{min-height:15vh}
+.show:has(.finale) .aktionen .big{padding-inline:2.5vw}
+.show:has(.fest) .aktionen,.show:has(.fest) .gd-go{justify-content:center}
+.spielwahl .gd{display:grid;grid-template-columns:38% minmax(0,1fr);gap:55px;width:1380px;--space:14px}
+.spielwahl .gd-hero{gap:26px;font-size:32px;text-wrap:balance}
+.spielwahl .gd-hero small{color:var(--muted)}
+.spielwahl .gem{display:grid;place-items:center;background:var(--gc);border-radius:50%;box-shadow:0 0 0 9px var(--paper),0 20px var(--dunkel);rotate:-8deg;width:224px;height:224px;color:var(--ink);margin:12px 0 24px}
+.spielwahl .gem svg{width:63%;height:63%;stroke-width:2.2}
+.spielwahl .gd-side{background:var(--panel);padding:26px;border:3px solid var(--rand);border-radius:var(--r-panel);box-shadow:0 8px var(--dunkel)}
+.spielwahl .gd:not(.mafia-setup) .gt-body{display:flex;flex-direction:column;gap:15px}
+.spielwahl .gd .opt{background:none;padding:0;gap:6px;display:grid;text-align:left;width:100%;justify-content:stretch;grid-template-columns:minmax(0,1fr)}
+.spielwahl .gd .opt .lbl,.spielwahl .gt-note,.spielwahl .muted{color:var(--muted);font:750 22px/1.2 var(--body)}
+.spielwahl .gd .seg{background:none;gap:8px;padding:0;justify-content:start}
+.spielwahl .gd .seg button{background:var(--raise);color:var(--fg);font-size:21px;padding:10px 12px;white-space:normal;max-width:100%}
+.spielwahl .gd .seg button:hover{outline:2px solid var(--muted)}
+.spielwahl .gd .seg button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+.spielwahl .gd.mafia-setup{grid-template-columns:22% minmax(0,1fr);gap:32px;--space:12px}
+.spielwahl .mafia-setup .gd-hero{font-size:26px}
+.spielwahl .mafia-setup .gem{width:170px;height:170px}
+.spielwahl .mafia-setup .gt-body{gap:14px}
+.spielwahl .mafia-setup .opt.maf-gruppe{grid-template-columns:200px 1fr}
+.spielwahl .mafia-setup .opt .lbl{padding:0}
+.spielwahl .mafia-setup .seg button{font-size:19px;padding:10px 11px}
+.spielwahl .mafia-setup .tafel-titel{font-size:21px;color:var(--fg)}
+.spielwahl .mafia-setup .narr-setup{font-size:20px}
+.regelblatt .festtitel{position:absolute;inset:5% 25% auto;font-size:3.75cqw}
+.regelblatt h1,.regelblatt h1.lang{font-size:1.55cqw;max-width:23cqw;text-align:left}
+.regelblatt h1 svg{width:3.2cqw;height:3.2cqw}
+.regelblatt .regeln:not(.fertig){inset:24% 6% 20%;align-items:stretch}
+.regelblatt .schritt{justify-content:center;background:var(--panel);border:3px solid var(--rand);border-radius:var(--r-panel);box-shadow:0 8px var(--dunkel);padding:1cqw}
+.regelblatt .schritt::after{display:none}
+.regelblatt .schritt .nr{position:absolute;top:1.25cqw;left:1.25cqw;margin-top:0;width:3cqw}
+.regelblatt .schritt p{font-size:1.9cqw;text-shadow:none;margin:0}
+.regelblatt .schritt.aktuell{background:var(--paper);color:var(--ink);outline:6px solid var(--gold)}
+.regelblatt .einstiegsbild{color:var(--gold);width:18cqw}
+.regelblatt footer{justify-content:center;flex-direction:column;gap:1cqw}
+.regelblatt .weiter{margin:0;background:var(--gold);color:var(--ink);box-shadow:0 5px var(--kante),0 8px var(--ink)}
+.regelblatt .weiter:active{box-shadow:0 2px var(--ink)}
+.finale .podium{width:100%;gap:10px;font-size:28px}
+.finale .podium:has(> :nth-child(19)){font-size:24px}
+.finale .podium:has(> :nth-child(25)){font-size:22px}
+.finale .podium .zu{min-height:2.56em}
+.finale .podium:has(.erster) .erster{color:var(--ink)}
+.finale .podium .auf{animation-duration:var(--dur-move);animation-timing-function:var(--ease-soft)}
+.podeste{display:flex;align-items:end;justify-content:center;gap:14px;padding-top:70px;padding-bottom:16px}
+.stufe{--av:145px;--ring:5px;width:345px;min-width:0}
+.stufe.platz1{--av:202px;--ring:7px;width:410px;z-index:1}
+.stufe .end-bild{margin-bottom:28px}
+.sockel{position:relative;display:grid;align-content:center;gap:7px;border-radius:var(--r-panel) var(--r-panel) var(--weg) var(--weg);min-height:126px;background:linear-gradient(115deg,var(--bg-hi),var(--panel));border:3px solid var(--rand);box-shadow:inset 0 6px var(--rand),0 10px var(--ink);padding:10px 24px 10px 100px;text-align:left}
+.sockel b{font:850 31px/1.1 var(--display);letter-spacing:-.043em}
+.rangzahl{position:absolute;left:20px;top:50%;translate:0 -50%;width:61px;height:61px;display:grid;place-items:center;border-radius:50%;background:var(--bg);border:3px solid var(--rand);font-size:33px}
+.platz2 .sockel{min-height:162px}
+.platz1 .sockel{min-height:188px;color:var(--ink);background:linear-gradient(120deg,var(--paper) -35%,var(--gold) 60%);border-color:var(--paper);box-shadow:inset 0 8px var(--rand),0 10px var(--kante),0 16px var(--ink);padding-left:123px;font-size:33px}
+.platz1 .rangzahl{color:var(--gold);width:80px;height:80px;font-size:43px;border:4px solid var(--paper)}
+.platz1 .sockel b{font-size:42px}
+.stufe.zu .sockel{padding:0;place-items:center;background:var(--panel);box-shadow:0 10px var(--ink);border-color:var(--rand);color:var(--muted);font-size:52px}
+.stufe .frage::before{content:"?"}
+.stufe .frage{color:var(--paper);display:grid;place-items:center;width:100%;height:100%;font-size:88px;border-radius:50%;background:var(--panel);border:5px dashed var(--rand)}
+.weitere{display:flex;justify-content:center;padding:18px 22px;background:var(--dunkel);border-radius:var(--r-panel)}
+.weitere>div{display:flex;align-items:center;gap:13px;font-size:26px;padding:0 24px;min-width:0;flex:1 1 auto}
+.weitere>div+div{border-left:2px solid var(--rand)}
+.weitere .avatar{width:46px;height:46px;box-shadow:0 0 0 2px var(--paper)}
+.weitere strong{margin-left:auto;white-space:nowrap}
+.weitere span:first-child{color:var(--muted)}
+.gleichstand{display:flex;flex-wrap:wrap;justify-content:center;gap:48px 80px;--av:135px;--ring:5px}
+.gleichstand>div{width:285px}
+.gleichstand b{display:block;font-size:34px;margin-top:12px}
+.gleichpunkte{margin:0;font-size:32px}
+.teamwertung{gap:40px;padding-top:94px}
+.teamwertung .stufe{width:505px;--av:86px;--ring:4px}
+.teamwertung .platz1{--av:102px}
+.teamwertung:has(.stufe:nth-child(3)) .stufe{--av:78px}
+.teamwertung:has(.avatar:nth-of-type(5)) .platz1{--av:86px}
+.teamwertung .platz1 .sockel{min-height:232px}
+.teamwertung .end-bild{gap:4px;margin-bottom:45px}
+.teamwertung .siegKrone{top:-83%;width:115%}
+.teamwertung.gleichstand{--av:76px;padding:0}
+.teamwertung.gleichstand>div{width:440px}
+@media(prefers-reduced-motion:reduce){
+  .finale .podium .auf{animation:none}
+}

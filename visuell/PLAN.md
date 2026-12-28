@@ -69,8 +69,8 @@ Je Spiel ein Paket: Regelblatt und Bausteine aus 3–9 anwenden, TV und Handy zu
 - 17 Spion (`spy`) ✓ (23.12., A „Ortsakte“: Orte auf heller Tafel, am Handy halten, loslassen, verdeckt bestätigen; gleiche Tasten für alle Rollen)
 - 18 Stirnraten (`stn`) ✓ (23.12., B „Doppelliste“: zwei Spalten am TV, Handy-Liste beginnt bei der Person am Zug)
 - 19 Wortbombe (`wb`) ✓ (23.12., A „Am Zug“: Bombe bei Person und Team, WEITER/EINSPRUCH einzeilig, Knall in `AUFL`)
-- ✓ 20 Mafia (`maf`): A „Über den Dächern“ eingebaut (27.12., lokal), Sonderrollen mit gleichem zweitem Schritt für alle Handys. Offen: echte Handys.
-- 21 Lobby und Ende/Siegerehrung angleichen (Lobby „Sternenbühne“ ist schon live)
+- ✓ 20 Mafia (`maf`): A „Über den Dächern“ eingebaut (27.12., live), Sonderrollen mit gleichem zweitem Schritt für alle Handys. Offen: echte Handys.
+- 21 Lobby und Ende/Siegerehrung angleichen ✓ (28.12., A „Sternenpodest“: Podest mit Krone am TV, eigener Platz am Handy)
 
 ## Danach (nicht visuell, eigene Pläne)
 - Turnier über den ganzen Abend (siehe `UEBERGABE.md`, „Idee für später“). Baut auf 8 und 21 auf.
