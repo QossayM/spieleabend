@@ -459,7 +459,7 @@ i{border-radius:50%;font:900 25px/1 var(--disp);display:inline-grid;place-items:
 :scope .games{grid-template-columns:repeat(10,1fr);left:20px;right:20px;top:733px}
 :scope .game{flex-direction:column;gap:13px}
 :scope .gem,.token{width:87px;height:87px;background:var(--gc);border:4px solid #250f31;border-radius:50%;box-shadow:inset 0 0 0 4px #fff9,inset 0 -7px #451f5652,0 6px #160820;transform:rotate(var(--angle,0deg))}
-:scope .gem svg{width:63%;height:63%;stroke-width:2.2;color:var(--ink)}
+:scope .art{width:76%;filter:drop-shadow(0 3px #380e484a)}
 :scope .gameTitle{font-size:17px;line-height:1.16}
 :scope .multi .gameTitle{font-size:16px}
 :scope .game:hover .gem{box-shadow:0 0 0 4px #fff2c2,0 7px #150625}
@@ -1148,6 +1148,38 @@ function opt(label, node){ const d = el("div", "opt"); d.append(el("span", "lbl"
    Ein Spiel antippen öffnet seine Seite (Einstellungen + ein Starten-Knopf). */
 let openGame = null, seenPl = null;
 const newPl = new Map();                         // Spieler-ID -> Beitrittszeit, für „ist da!“
+// Bunte Spielbilder für die Leiste unten in der Lobby; alle anderen Seiten nutzen die Zeichen aus gameMedal.
+const GAME_MEDALS = {
+  sch: { color:"#ffca53", svg:'<circle cx="45" cy="56" r="37" fill="#ff596e"/><circle cx="45" cy="56" r="26" fill="#fff5db"/><circle cx="45" cy="56" r="13" fill="#ff596e"/><path d="M45 56 84 17M67 34 68 18 84 5 84 17 96 18 82 34Z" fill="#54eec9"/>' },
+  leo: { color:"#73ceff", svg:'<rect x="7" y="12" width="86" height="62" rx="12" fill="#6554cf"/>'+Array.from({length:6},(_,i)=>'<rect x="'+(15+i%3*25)+'" y="'+(20+Math.floor(i/3)*23)+'" width="20" height="18" rx="4" fill="#9decff"/>').join('')+'<path d="M24 80 Q25 55 50 55 Q75 55 76 80" fill="#ff505b"/><rect x="17" y="78" width="66" height="13" rx="6" fill="#ffc448"/><path d="M38 66 44 63" stroke="white"/>' },
+  act: { color:"#ff9cca", svg:'<path fill="#fff9dc" d="M9 35 Q5 14 29 14 H61 Q82 14 80 37 Q79 57 56 56 H38 L18 72 22 54 Q9 51 9 35Z"/><path d="M25 35H29M42 35H46M59 35H63"/><path fill="#ffbf3f" d="M32 93 41 70 82 29 96 44 55 85Z"/><path d="M41 70 55 85M75 37 88 51M37 84 41 88"/>' },
+  slf: { color:"#65e8c1", svg:'<circle cx="46" cy="53" r="39" fill="#65c8ff"/><path d="M12 38 31 30 33 17 51 15 59 30 41 43 23 43 29 54 46 58 51 69 36 88 30 64 12 53Z" fill="#80df67"/><path fill="#ffdd48" d="M80 5 46 52 66 52 55 92 96 38 76 38Z"/>' },
+  bluff: { color:"#ff9273", svg:'<g transform="rotate(-16 50 50)"><rect x="14" y="8" width="51" height="70" rx="9" fill="#ff526d"/><path d="M28 22 36 34 28 46 20 34Z" fill="white"/></g><g transform="rotate(13 60 50)"><rect x="35" y="16" width="51" height="73" rx="9" fill="#fff4dd"/><path d="M49 42 C49 23 79 29 70 44 L60 53 V58 M60 69V70" fill="none" stroke-width="8"/></g>' },
+  who: { color:"#c8eb69", svg:'<path d="M10 91 Q11 62 50 62 Q89 62 90 91Z" fill="#9676ff"/><circle cx="50" cy="37" r="31" fill="#fffadd"/><path d="M39 29 C39 13 67 15 61 31 L50 40 V43 M50 54V55" fill="none" stroke-width="7"/>' },
+  spy: { color:"#ff819f", svg:'<path d="M58 62 85 89" stroke-width="19"/><path d="M58 62 85 89" stroke="#fdad44" stroke-width="10"/><circle cx="42" cy="42" r="34" fill="#8feaff"/><path d="M16 43 Q42 12 68 43 Q42 74 16 43Z" fill="white"/><circle cx="42" cy="43" r="11"/><circle cx="46" cy="39" r="4" fill="white" stroke="none"/>' },
+  mafia: { color:"#bb9bff", svg:'<path d="M63 9 A42 42 0 1 0 92 67 Q42 76 63 9Z" fill="#ffdc68"/><path d="M79 9 83 21 94 25 83 30 79 42 74 30 63 25 74 21Z" fill="white"/><path d="M24 53 Q50 62 82 53 Q78 89 53 73 Q29 89 24 53Z"/><path d="M36 64 44 67 M62 67 70 64" stroke="white"/>' },
+  wb: { color:"#ff8a5c", svg:'<path d="M66 28 Q76 8 90 10" fill="none" stroke="#e8c896" stroke-width="7"/><circle cx="90" cy="10" r="8" fill="#ffe14d"/><rect x="52" y="22" width="22" height="16" rx="4" transform="rotate(35 63 30)" fill="#5b4470"/><circle cx="44" cy="62" r="34" fill="#5b4470"/><ellipse cx="32" cy="48" rx="9" ry="6" transform="rotate(-35 32 48)" fill="#ffffff66" stroke="none"/>' },
+  stn: { color:"#ffb36b", svg:`
+    <circle cx="14" cy="61" r="9" fill="#ffb57d"/><circle cx="86" cy="61" r="9" fill="#ffb57d"/>
+    <rect x="14" y="18" width="72" height="75" rx="33" fill="#ffd199"/>
+    <path d="M14 52 Q4 29 24 20 Q36 7 55 17 Q84 9 89 38 L85 53 73 37 26 42Z" fill="#533058"/>
+    <g fill="#fffdf3" stroke-width="3"><circle cx="35" cy="57" r="12"/><circle cx="65" cy="57" r="12"/></g>
+    <g stroke="none"><circle cx="39" cy="53" r="6"/><circle cx="61" cy="53" r="6"/>
+      <circle cx="40" cy="51" r="2" fill="white"/><circle cx="62" cy="51" r="2" fill="white"/>
+      <ellipse cx="26" cy="72" rx="6" ry="4" fill="#ff827c"/><ellipse cx="74" cy="72" rx="6" ry="4" fill="#ff827c"/></g>
+    <path d="M40 77 Q50 85 60 74" fill="none"/>
+    <g transform="rotate(-8 49 23)">
+      <path d="M24 5 H74 V31 L63 42 H24Z" fill="#fff26e"/>
+      <path d="M63 42 V31 H74" stroke-width="3" fill="#ffac46"/>
+      <path d="M41 18 C41 8 58 8 56 18 Q56 21 49 24 V26 M49 34 V34.2" fill="none" stroke-width="5.5"/>
+    </g>` }
+};
+function lobbyMedal(key){
+  const art = GAME_MEDALS[key], medal = el("span","gem");
+  medal.style.setProperty("--gc", art.color);
+  medal.innerHTML = `<svg class="art" viewBox="0 0 100 100" aria-hidden="true" fill="#28132f" stroke="#28132f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${art.svg}</svg>`;
+  return medal;
+}
 function gameMedal(key){
   const medal = el("span","gem"), id = EINSTIEG[key].id;
   medal.style.setProperty("--gc", "var(--" + id + ")");
@@ -1452,10 +1484,11 @@ const arc=`<svg class="arc" viewBox="0 0 150 66" fill="none" stroke="#ffdf84" st
 
   const shelf = el("div", "games");
   shelf.inert = lobbySettings;
-  G.forEach(g => {
+  G.forEach((g,i) => {
     const b=el("button","game gmini"+(["act","slf"].includes(g.key)?" multi":"")+(g.locked?" locked":""));
     b.dataset.g=g.key;
-    b.append(gameMedal(g.key),el("span","gameTitle",g.title));
+    b.style.setProperty("--angle",[-9,6,-5,9,-7,4,-3,6,-8,8][i]+"deg");
+    b.append(lobbyMedal(g.key),el("span","gameTitle",g.title));
     b.title=g.need+" · "+g.tag+(g.locked?" · Erzähler einrichten":"");
     b.setAttribute("aria-label",g.title+" · "+b.title);
     b.onclick = () => { openGame = g.key; klangLaden(g.key); render(); window.scrollTo(0, 0); };
