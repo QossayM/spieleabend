@@ -1,5 +1,5 @@
 // Mafia-Zustände für measure.js: alle Phasen an TV und Handy, dazu jede Rolle an jedem Handy.
-// Wichtig ist hier vor allem: Außen sehen alle Handys gleich aus. Aufgabe und Ergebnis stehen nur im gehaltenen Feld.
+// Handy-Nacht: außen gleich. „Augen zu“: nur aufgerufene Rollen sehen die Wahl.
 const PH = `window.__maf = {
   // Zustand nachstellen, ohne den Server zu bemühen: Felder von V und V.mine überschreiben
   setz(v, mine){ V = { ...V, ...v, mine:{ ...V.mine, ...mine } }; gehalten = null; mafWahl = { key:"" }; render(); return 1; },
@@ -64,11 +64,30 @@ module.exports = async ({ hs, ps, h, start, next, lobby, sleep, measure, post, t
     ["Detektiv", mine("det", { targets:ids, act:langId, checks:[{ night:N, name:LANG, mafia:true }] })], ["Seher", mine("seer", { targets:ids, act:langId, visions:[{ night:N, name:LANG, role:"Totenbeschwörer" }] })],
     ["Hexe", mine("witch", { targets:ids, potions:{ heal:true, poison:true, healNow:false }, prey:LANG })], ["Hexe leer", mine("witch", { potions:{ heal:false, poison:false, healNow:false }, prey:LANG })], ["Amor", mine("cupid", { love:[langId] })], ["Amor später", mine("cupid")],
     ["Vigilante", mine("vig", { targets:ids, bullet:true })], ["Kugel weg", mine("vig", { bullet:false })], ["Totenbeschwörer", mine("medium", { medium:true })], ["Raus", mine("cit", { alive:false })], ["Geist", mine("cit", { alive:false, ghostCall:{ tip:null, targets:ids } })], ["Geist fertig", mine("cit", { alive:false, ghostCall:{ tip:LANG, targets:ids } })]];
-  for (const nightMode of ["phone", "eyes"]){
-    const v = { nightMode, step:nightMode === "eyes" ? "witch" : null }, va = (tun, aufruf) => nachtRollen.map(([k, m]) => [k, v, { ...m, myStep:aufruf && nightMode === "eyes" }, tun]);
-    for (const s of [0, 1]){ await gleich(`Nacht ${nightMode} Schritt ${s + 1}`, false, [...va(`__maf.reiter(${s})`), ...va(`__maf.reiter(${s})`, true)]);
-      await gleich(`Nacht ${nightMode} Schritt ${s + 1} gehalten`, true, va(`__maf.reiter(${s}); __maf.halt(1)`, true));
-      await gleich(`Nacht ${nightMode} Schritt ${s + 1} vorgemerkt`, true, va(`__maf.reiter(${s}); __maf.tippe(${namen.indexOf(LANG)}); __maf.halt(1)`, true)); } }
+  const verdeckt = tun => nachtRollen.map(([k, m]) => [k, { nightMode:"phone", step:null }, m, tun]);
+  for (const s of [0, 1]){
+    await gleich(`Handy-Nacht Schritt ${s + 1}`, false, verdeckt(`__maf.reiter(${s})`));
+    await gleich(`Handy-Nacht Schritt ${s + 1} gehalten`, true, verdeckt(`__maf.reiter(${s}); __maf.halt(1)`));
+    await gleich(`Handy-Nacht Schritt ${s + 1} vorgemerkt`, true, verdeckt(`__maf.reiter(${s}); __maf.tippe(${namen.indexOf(LANG)}); __maf.halt(1)`));
+  }
+  await gleich("Augen zu", false, nachtRollen.filter(([, m]) => !m.ghostCall).map(([k, m]) => [k, { nightMode:"eyes", step:"det" }, m]));
+  const aufrufe = [
+    ...nachtRollen.filter(([k]) => ["Mafia","Mafia einig","Erpresser","Arzt","Detektiv","Seher","Hexe","Vigilante","Geist","Geist fertig"].includes(k)),
+    ...["doc","det","guard","seer","tracker","killer","medium"].map(r => [r, mine(r, { targets:ids })]),
+    ["Amor", mine("cupid", { love:[langId], targets:ids })],
+    ["Hexe Gift", mine("witch", { targets:ids, potions:{ heal:true, poison:true, decided:true, healNow:true }, prey:LANG })],
+    ["Hexe nur Heiltrank", mine("witch", { potions:{ heal:true, poison:false }, prey:LANG })],
+    ["Detektiv abgelenkt", mine("det", { act:langId, checks:[{ night:N, blocked:true }] })]
+  ];
+  await ph(`(() => { const echt = V, fehler = [];
+    for (const [k, m] of ${JSON.stringify(aufrufe)}){
+      __maf.setz({ nightMode:"eyes", step:m.ghostCall ? "medium" : m.role }, { ...m, myStep:m.alive });
+      const f = document.querySelector(".maf-aufruf"), l = f?.querySelector(".maf-liste");
+      if (!f || f.scrollWidth > f.clientWidth + 1 || f.querySelector(".maf-reiter, .maf-privat") ||
+          [...f.querySelectorAll("strong, .aufgabe, .maf-name span")].some(e => e.scrollWidth > e.clientWidth + 1) ||
+          (l && l.clientHeight < 58)) fehler.push(k);
+    }
+    V = echt; render(); return fehler.join(", "); })()`, "Aufruf zu eng");
   if (bilder){ await ph(`__maf.setz(${JSON.stringify({ nightMode:"phone", step:null })}, ${JSON.stringify(nachtRollen[5][1])}); __maf.tippe(3); __maf.halt(1)`); await ps[0][0].shot(`maf-${tag}-gehalten-ph.png`); }
   // Augen zu: Ansage, Aufruf, tote Rolle
   const setV = async v => { const j = JSON.stringify(v); await tv(`V = { ...V, ...${j} }; render(); 1`); await ph(`__maf.setz(${j}, {})`); };

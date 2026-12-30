@@ -63,6 +63,25 @@ for (const night of ["eyes", "phone"]) for (const mafia of [false, true]) for (c
   uhren.clear();
 }
 
+// Getrennte Mafia und späte Folgefragen („Augen zu“)
+{
+  wo = "Einigung und Folgezeit";
+  const r = S.createRoom([]), rollen = ["mafia", "mafia", "medium", "town", "town", "town", "town"];
+  rollen.forEach((role, i) => r.players.push({ id:"p" + i, name:"N" + i, conns:1 }));
+  S.mafStart(r, { rounds:1, time:120, night:"eyes", extra:[] });
+  const g = r.g; rollen.forEach((role, i) => g.roles["p" + i] = role); g.roles.p6 = "town"; g.alive.p6 = false;
+  S.mafNight(r); S.mafStep(r, 1); S.mafNarrDone(r);
+  S.mafAct(r, r.players[1], "p4"); r.players[1].conns = 0; S.mafAct(r, r.players[0], "p3");
+  pruef(g.einig === "p3", "Einigung der Verbundenen nicht festgehalten");
+  lauf(2000);
+  pruef(g.pending && g.pending.victim === "p3", "Opfer weicht von der Ansage am Handy ab", () => JSON.stringify(g.pending));
+  pruef(g.step === "medium", "Totenbeschwörer nicht aufgerufen", g.step);
+  S.mafNarrDone(r); lauf(18000); S.mafAct(r, r.players[2], "p6"); lauf(8000);
+  pruef(g.step === "medium", "Spät gerufener Geist hat keine Zeit mehr");
+  lauf(3000); pruef(g.step !== "medium", "Verlängerung endet nicht");
+  uhren.clear();
+}
+
 function partie(i){
   uhren = new Map(); log = [];
   const n = 4 + Math.floor(rnd() * 13), augen = ja(.5), tv = ja(.85), kicks = ja(.25), extra = ja(.3) ? S.MAF_EXTRA.slice() : S.MAF_EXTRA.filter(() => ja(.45));

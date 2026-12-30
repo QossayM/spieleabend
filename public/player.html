@@ -1811,13 +1811,12 @@ function mafZiel(auf, ziele, fest, senden, { skip, text = mafName, tot } = {}){
 }
 // Was Schritt s der Nacht für mich bedeutet (nur für das gehaltene Feld)
 function mafAufgabe(s){
-  const me = V.mine, w = mafWahl, augen = V.nightMode === "eyes";
-  const mehr = () => augen || !mafOffen(1 - s) ? {} : { mehr:true };   // Handy-Nacht: Schritt 2 steht noch aus, bitte warten
+  const me = V.mine, w = mafWahl;
+  const mehr = () => !mafOffen(1 - s) ? {} : { mehr:true };   // Handy-Nacht: Schritt 2 steht noch aus, bitte warten
   const wahl = id => act("mafAct", { id, ...mehr() }), wahl2 = id => act("mafAct2", { id });
   if (me.ghostCall) return s ? mafLeer() : me.ghostCall.tip ? mafStarr("Bestätigt · " + me.ghostCall.tip, "Danke, Geist.")
     : mafZiel(["Du wurdest gerufen", "Wen verdächtigst du?"], me.ghostCall.targets, null, id => act("mafTip", { id }));
   if (!me.alive) return mafStarr("Du schaust zu", "Keine Aufgabe.");
-  if (augen && !me.myStep) return mafStarr("Augen zu", "Hör auf den Erzähler.");
   if (mafEvil(me.role)){
     if (!s) return { ...mafZiel(["Gemeinsames Opfer", MAF_EINE], me.targets, me.act, wahl), partner:mafPartner(me) };
     const frage = { sab:"Wen sabotieren?", bomber:"Bombe legen?", blackmail:"Wen erpressen?" }[me.role];
@@ -1828,11 +1827,11 @@ function mafAufgabe(s){
   if (me.role === "witch"){
     if (s) return me.potions.poison ? mafZiel(["Wen vergiften?", "Name oder „Niemand“."], me.targets, me.act, wahl, { skip:"Kein Gift", text:id => "Gift · " + mafName(id) }) : mafStarr("Gifttrank verbraucht", MAF_NIEMAND);
     if (V.mafiaWeg) return mafStarr("Kein Opfer", "Die Mafia ist raus.");   // nur noch der Serienmörder: nichts zu heilen
-    if (!me.potions.heal) return mafStarr("Heiltrank verbraucht", me.prey ? "Opfer · " + me.prey : augen ? "Kein Opfer." : "Opfer noch offen.");
+    if (!me.potions.heal) return mafStarr("Heiltrank verbraucht", me.prey ? "Opfer · " + me.prey : "Opfer noch offen.");
     const opfer = me.prey ? mafId(me.prey) : null;
-    return { auf:me.prey ? [me.prey + " heilen?", me.prey + " oder „Niemand“."] : augen ? ["Kein Opfer", MAF_NIEMAND] : ["Opfer noch offen", "Prüfe später erneut."],
+    return { auf:me.prey ? [me.prey + " heilen?", me.prey + " oder „Niemand“."] : ["Opfer noch offen", "Prüfe später erneut."],
       fest:me.potions.healNow ? opfer : w.lokal[0] === "skip" ? "skip" : null, ziel:opfer,
-      pruef:id => id === "skip" || (opfer && id === opfer) ? null : !me.prey ? (augen ? MAF_NIEMAND : "Opfer noch offen.") : me.prey + " oder „Niemand“.",
+      pruef:id => id === "skip" || (opfer && id === opfer) ? null : !me.prey ? "Opfer noch offen." : me.prey + " oder „Niemand“.",
       text:id => id !== "skip" ? me.prey + " heilen" : me.prey ? me.prey + " nicht heilen" : "Nicht heilen",
       senden:id => { w.lokal[0] = id; return (id !== "skip") !== !!me.potions.healNow ? act("mafHeal") : null; } };
   }
@@ -1912,26 +1911,26 @@ async function mafSenden(aufgabe, s){
 // Alle echten Entscheidungen getroffen: dem Server Bescheid geben. Detektiv und Seher erst, nachdem sie ihr Ergebnis gesehen haben.
 function mafMelden(){
   const me = V.mine, w = mafWahl;
-  if (V.phase !== "night" || !me || !me.alive || !me.role) return;
+  if (V.phase !== "night" || V.nightMode === "eyes" || !me || !me.alive || !me.role) return;
   const heil = me.role === "witch" && me.potions;
   if (heil && heil.healNow && w.lokal[0] && w.lokal[0] !== "skip" && w.lokal[0] !== mafId(me.prey)){ w.lokal[0] = null; act("mafHeal"); return; }   // anderes Opfer: Heiltrank erst neu prüfen
   if (heil && heil.healNow && !w.lokal[0]) w.lokal[0] = mafId(me.prey);
   if (me.love && me.love.length === 2 && !w.lokal[0] && !w.lokal[1]) w.lokal = me.love.slice();   // nach dem Neuladen
-  if (w.fertig || me.done || me.stepEnd || (V.nightMode === "eyes" && !me.myStep)) return;
+  if (w.fertig || me.done || me.stepEnd) return;
   const a = [mafAufgabe(0), mafAufgabe(1)];
   if (!a.some(x => x.ergebnis || x.getan || (!x.starr && !x.nurLokal)) || mafOffen(0) || mafOffen(1) || (a[0].ergebnis && !w.gesehen)) return;
   if (me.role === "cupid" && me.love && me.love.length !== 2) return;
   w.fertig = true; act("mafDone");
 }
-function mafListe(ids){
-  const liste = el("div", "maf-liste"), namen = ids.map(mafName), gewaehlt = mafGewaehlt();
+function mafListe(ids, tippen = mafTipp, gewaehlt = mafGewaehlt()){
+  const liste = el("div", "maf-liste"), namen = ids.map(mafName);
   ids.forEach((id, i) => {
     const p = V.prog.find(x => x.id === id), b = el("button", "maf-name"), n = namen[i];
     b.type = "button";
     b.append(...avs(p), el("span", null, n));
-    if (n.length > 10 && namen.some((x, j) => j !== i && x.slice(0, 8) === n.slice(0, 8))) b.append(el("small", null, i + 1));   // gekürzt sonst nicht zu unterscheiden
+    if (tippen === mafTipp && n.length > 10 && namen.some((x, j) => j !== i && x.slice(0, 8) === n.slice(0, 8))) b.append(el("small", null, i + 1));   // gekürzt sonst nicht zu unterscheiden
     b.setAttribute("aria-pressed", id === gewaehlt);
-    b.onclick = () => mafTipp(id);
+    b.onclick = () => tippen(id);
     liste.append(b);
   });
   return liste;
@@ -1988,13 +1987,88 @@ function mafSzene(mitte, { himmel = "mond", wer, titel, text, mehr = [] }, rand)
   if (rand) mitte.append(mafBild("stadt", "maf-horizont", "300 0 1320 410"));
 }
 function mafAbschluss(fuss, text, klein){ const d = el("div", "maf-abschluss", text); if (klein) d.append(el("small", null, klein)); fuss.append(d); }
-const mafHaelt = () => V.game === "mafia" && V.mine && V.mine.role && !V.hold && (["roles", "day", "vote"].includes(V.phase) || (V.phase === "night" && V.step !== "sleep") || (V.phase === "morning" && mafWahl.geheim) || !!V.mine.hunting);
+const mafHaelt = () => V.game === "mafia" && V.mine && V.mine.role && !V.hold && (["roles", "day", "vote"].includes(V.phase) || (V.phase === "night" && V.nightMode !== "eyes") || (V.phase === "morning" && mafWahl.geheim) || !!V.mine.hunting);
 function mafStand(){   // Vormerkungen gelten bis zum nächsten gemeinsamen Abschnitt
   const key = [V.code, V.you.id, V.round, V.night, V.phase, V.step].join("|");
   if (mafWahl.key !== key) mafWahl = { key, s:0, wahl:[null, null], lokal:[null, null], zuletzt:[null, null], fehler:false, gesehen:false, fertig:false, geheim:false };
 }
 function mafNotiz(){   // öffentliche Hinweise für den Tag
   return [V.clown && "🤡 Der Clown hat " + V.clown.name + " aufgedeckt: " + V.clown.role + "!", V.mayor && "👑 " + V.mayor + " ist Bürgermeister, die Stimme zählt doppelt.", V.muted && "🤐 " + V.muted + " wurde erpresst: kein Wort und keine Stimme."].filter(Boolean);
+}
+let mafSperre = { ort:"" };   // neue Folgefrage: kurz gesperrt, damit ein Doppeltipp sie nicht gleich beantwortet
+// „Augen zu“: Der Serverstand bestimmt die nächste Frage, auch nach einem Verbindungsabbruch.
+function mafAufruf(mitte, fuss, kopf, nacht){
+  const me = V.mine, geist = me.ghostCall, rolle = me.role, name = mafName(me.act);
+  mitte.classList.add("maf-aufruf");
+  kopf(nacht, geist ? "Geist" : me.roleName, !me.stepEnd);
+  function frage(titel, ids, { aktion = "mafAct", skip, info, gewaehlt, hinweis = "Tippe auf einen Namen." } = {}){
+    const senden = id => act(aktion, { id, skip:id === "skip" });
+    const text = el("div", "maf-meldung");
+    text.append(el("strong", null, titel), el("span", null, hinweis));
+    if (info) text.append(el("p", null, info));
+    const liste = mafListe(ids, senden, gewaehlt || null);
+    liste.id = "maf-" + aktion + "-" + ids.length;   // neue Frage beginnt oben in der Liste
+    mitte.append(text, liste);
+    const nein = skip && mafTaste(skip, () => senden("skip"));
+    if (nein) fuss.append(nein);
+    const ort = [V.code, V.night, V.step].join("|"), neu = aktion + titel;
+    if (mafSperre.ort !== ort) mafSperre = { ort, frage:neu, bis:0 };
+    else if (mafSperre.frage !== neu){ mafSperre = { ort, frage:neu, bis:Date.now() + 700 }; setTimeout(render, 720); }
+    if (Date.now() < mafSperre.bis) [...liste.querySelectorAll("button"), ...(nein ? [nein] : [])].forEach(b => b.disabled = true);
+  }
+  function fertig(titel, text = "Augen zu.", wer){
+    mafSzene(mitte, { titel, text, wer }, true);
+    mafAbschluss(fuss, "Hör auf den Erzähler.");
+  }
+  if (geist) return geist.tip ? fertig("Du verdächtigst " + geist.tip + ".") : frage("Wen verdächtigst du?", geist.targets, { aktion:"mafTip" });
+  if (mafEvil(rolle)){
+    const partner = me.mates.filter(m => m.alive && V.prog.some(p => p.id === m.id && p.online));
+    if (me.stepEnd && (!me.act || partner.some(m => m.pick && m.pick !== name))) return fertig("Die Mafia hat gewählt.");   // gerade neu verbunden
+    if (!me.stepEnd && (!me.act || partner.some(m => m.pick !== name))){
+      return frage("Wen soll die Mafia töten?", me.targets, {
+        gewaehlt:me.act, info:mafPartner(me),
+        hinweis:partner.length ? "Ihr müsst alle dieselbe Person wählen. " + (me.act ? "Tippe zum Ändern auf einen Namen." : "Tippe auf einen Namen.") : undefined
+      });
+    }
+    const opfer = "Euer Opfer ist " + name + ".";
+    if (!me.targets2.length || (me.stepEnd && !me.act2)) return fertig(opfer);
+    const ziel = mafName(me.act2);
+    const [titel, satz] = {
+      sab:["Wen willst du sabotieren?", "Du sabotierst " + ziel + "."],
+      bomber:["Bei wem legst du die Bombe?", "Deine Bombe liegt bei " + ziel + "."],
+      blackmail:["Wen willst du erpressen?", "Du erpresst " + ziel + "."]
+    }[rolle];
+    if (!me.act2) return frage(titel, me.targets2, { aktion:"mafAct2", skip:"Heute nicht", info:opfer });
+    return me.act2 === "skip" ? fertig(opfer) : fertig(satz, opfer + " Augen zu.");
+  }
+  if (rolle === "cupid"){
+    const [a, b] = me.love;
+    if (b) return fertig(mafName(a) + " und " + mafName(b) + " sind verliebt.");
+    return frage(a ? "In wen verliebt sich " + mafName(a) + "?" : "Wer soll sich verlieben?", me.targets.filter(id => id !== a), { aktion:"mafLove" });
+  }
+  if (rolle === "witch"){
+    const p = me.potions, heilen = p.heal && me.prey && mafId(me.prey);
+    if (heilen && !p.decided) return frage("Willst du " + me.prey + " heilen?", [heilen], { aktion:"mafHeal", skip:"Nicht heilen" });
+    const heil = heilen ? (p.healNow ? "Du heilst " + me.prey + "." : "Du behältst den Heiltrank.") : "";
+    if (!p.poison) return fertig(heil);
+    if (!me.act) return frage("Wen willst du vergiften?", me.targets, { skip:"Kein Gift", info:heil });
+    return fertig(me.act === "skip" ? "Du behältst das Gift." : "Du vergiftest " + name + ".", (heil ? heil + " " : "") + "Augen zu.");
+  }
+  if (rolle === "det" || rolle === "seer"){
+    if (!me.act) return frage(rolle === "det" ? "Wen willst du prüfen?" : "Wessen Rolle willst du sehen?", me.targets);
+    const e = (me.checks || me.visions).find(x => x.night === V.night);
+    if (!e || e.blocked) return fertig("Du wurdest abgelenkt.", "Kein Ergebnis. Augen zu.");
+    return fertig(rolle === "seer" ? name + " ist " + e.role + "." : name + (e.mafia ? " gehört zur Mafia." : " gehört nicht zur Mafia."), "Augen zu.", name);
+  }
+  const [titel, satz, skip, verzicht] = {
+    doc:["Wen willst du schützen?", "Du schützt " + name + "."],
+    guard:["Wen willst du beschützen?", "Du beschützt " + name + "."],
+    killer:["Wen willst du töten?", "Du greifst " + name + " an."],
+    tracker:["Wem willst du folgen?", "Du folgst " + name + "."],
+    vig:["Auf wen willst du schießen?", "Du schießt auf " + name + ".", "Nicht schießen", "Du behältst die Kugel."],
+    medium:["Wessen Geist willst du rufen?", "Du rufst den Geist von " + name + ".", "Keinen Geist rufen", "Du rufst keinen Geist."]
+  }[rolle];
+  return me.act ? fertig(me.act === "skip" ? verzicht : satz) : frage(titel, me.targets, { skip });
 }
 function renderMafia(c){
   const me = V.mine || {}, w = mafWahl, { mitte, fuss } = handyRahmen(c, { id:"maf", name:"Mafia" }, V.you, connOk);
@@ -2030,13 +2104,16 @@ function renderMafia(c){
     return;
   }
   if (V.phase === "night"){
-    if (V.step === "sleep"){
-      kopf(nacht, "Schließ die Augen.", false); mafSzene(mitte, { titel:"Die Stadt schläft.", text:"Hör auf den Erzähler." }, true);
-      mafAbschluss(fuss, "Lass die Augen zu.", "Warte, bis deine Rolle aufgerufen wird."); return;
+    if (augen && (me.myStep || me.ghostCall)) return mafAufruf(mitte, fuss, kopf, nacht);
+    if (augen){
+      kopf(nacht, V.step === "sleep" ? "Schließ die Augen." : "Augen zu.", false); mafSzene(mitte, { titel:"Die Stadt schläft.", text:"Hör auf den Erzähler." }, true);
+      if (raus && (V.steps || []).includes("medium")) mafAbschluss(fuss, "Du bist raus.", "Schau ab und zu aufs Handy: Vielleicht ruft dich der Totenbeschwörer.");
+      else mafAbschluss(fuss, "Lass die Augen zu.", "Warte, bis deine Rolle aufgerufen wird.");
+      return;
     }
-    kopf(nacht, augen ? "Hör auf den Erzähler." : "Erledige deine Nachtaufgabe.", !augen);
+    kopf(nacht, "Erledige deine Nachtaufgabe.");
     mitte.append(mafReiter(["Schritt 1", "Schritt 2"], i => { w.s = i; w.fehler = false; gehalten = null; render(); }));
-    mafAuswahl(mitte, fuss, { ids:alle.map(p => p.id), aufgabe:() => mafAufgabe(mafWahl.s), hinweis:augen ? "Nur die aufgerufene Rolle schaut hin." : "Prüfe beide Schritte durch Halten." });
+    mafAuswahl(mitte, fuss, { ids:alle.map(p => p.id), aufgabe:() => mafAufgabe(mafWahl.s), hinweis:"Prüfe beide Schritte durch Halten." });
     return;
   }
   if (me.hunting){                                     // Mujahid: letzter Schuss, das wissen schon alle

@@ -29,19 +29,21 @@ async function until(fn, ms = 8000){ const t = Date.now(); while (Date.now() - t
   ok(M.every(p => me(p).mine.myStep && me(p).mine.targets.length === 4) && [DET, DOC, ...CIT].every(p => !me(p).mine.myStep && !me(p).mine.targets.length), "nur die Mafia sieht ihre Aufgabe");
   await act(DOC, "mafAct", { id:id(CIT[0]) }); await act(DET, "mafAct", { id:id(M[0]) });
   await sleep(150); ok(!(me(DET).mine.checks || []).length, "Arzt und Detektiv können außerhalb ihres Schritts nichts tun");
-  for (const m of M) await act(m, "mafAct", { id:id(CIT[0]) });
-  await sleep(300); ok(V().step === "mafia", "Schritt endet nicht vorzeitig, auch wenn die Mafia fertig ist");
+  await act(M[0], "mafAct", { id:id(CIT[0]) }); await act(M[1], "mafAct", { id:id(CIT[1]) });
+  await sleep(300); ok(V().step === "mafia" && !me(M[0]).mine.stepEnd && M.every(p => me(p).mine.done), "Uneinig: trotz beider Tipps noch Zeit zum Ändern");
   ok(V().prog.every(p => !p.acted), "Fernseher zeigt nicht, wer getippt hat");
-  await act(DOC, "mafDone"); await act(M[0], "mafDone"); await sleep(300);
-  ok(V().step === "mafia" && me(M[0]).mine.done, "„Fertig“ von nur einem Mafioso schaltet nicht weiter");
-  const f0 = Date.now(); for (const m of M.slice(1)) await act(m, "mafDone");
+  const f0 = Date.now(); await act(M[1], "mafAct", { id:id(CIT[0]) });
   ok(await until(() => V().step === "doc" && P.every(p => me(p).step === "doc"), 4000), "alle Mafiosi „Fertig“ → gleich weiter zum Arzt (" + Math.round((Date.now() - f0) / 100) / 10 + " s)");
   ok(me(DOC).mine.myStep && M.every(p => !me(p).mine.myStep) && !me(DOC).mine.done, "Arzt ist dran, „Fertig“ ist zurückgesetzt");
-  await act(DOC, "mafAct", { id:id(CIT[0]) }); await act(DOC, "mafDone");
+  await until(() => V().endAt);
+  ok(Math.abs(V().endAt - Date.now() - 20000) < 500, "Arzt hat 20 Sekunden ab Ende der Ansage");
+  await act(DOC, "mafAct", { id:id(CIT[0]) });
   ok(await until(() => V().step === "det" && P.every(p => me(p).step === "det"), 4000), "Arzt „Fertig“ → weiter zum Detektiv");
   await act(DET, "mafAct", { id:id(M[1]) }); await sleep(150);
   ok(me(DET).mine.checks.length === 1 && me(DET).mine.checks[0].mafia, "Detektiv sieht sein Ergebnis");
-  await host("next"); ok(await until(() => V().phase === "morning"), "danach wird es Morgen");
+  const rest = V().endAt - Date.now();
+  ok(rest > 3300 && rest <= 4000 && me(DET).mine.stepEnd, "Detektiv hat vier Sekunden zum Lesen");
+  ok(await until(() => V().phase === "morning", 5000), "danach wird es automatisch Morgen");
   ok(V().news.saved && !V().news.victim, "Arzt hat gerettet");
   // Tag: Arzt rauswählen, dann prüfen, dass sein Schritt trotzdem kommt und gleich lang dauert
   await host("next"); await until(() => V().phase === "day"); await host("next"); await until(() => V().phase === "vote");

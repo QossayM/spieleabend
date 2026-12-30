@@ -1,5 +1,4 @@
-// Mafia am Handy: echte Bedienung in echten Browser-Tabs (antippen, halten, loslassen, verdeckt bestätigen), jede Person ein Tab.
-// Partie 1 „alle wählen am Handy“ mit 13 Personen, Partie 2 „Augen zu“ mit 8 Personen bis in die zweite Nacht. Beide laufen gleichzeitig.
+// Mafia in echten Handy-Tabs: verdeckte Handy-Nacht, „Augen zu“ mit einem Tipp und Sonderrollen.
 const { spawn } = require("child_process"), path = require("path"), os = require("os");
 const S = path.join(process.env.TMPDIR || os.tmpdir(), "spieleabend-tests"), SP = 3061, PORT = 9371;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -7,7 +6,7 @@ let gut = 0, bad = 0; const check = (c, m) => { c ? gut++ : bad++; console.log((
 const srv = spawn(process.execPath, [path.join(__dirname, "../server.js")], { env:{ ...process.env, PORT:SP, VOICE_KEY:"" }, stdio:"ignore" });
 const chrome = spawn(process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=" + PORT, "--user-data-dir=" + path.join(S, "chrome-mafwahl-" + process.pid), "--no-first-run", "--mute-audio", "about:blank"], { stdio:"ignore" });
 const done = () => { try { chrome.kill(); srv.kill(); } catch(e){} console.log(`\n${gut}/${gut + bad} bestanden`); process.exit(bad ? 1 : 0); };
-setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 110000);
+setTimeout(() => { check(false, "ABBRUCH: zu lange"); done(); }, 150000);
 async function tab(url, mobil){
   const t = await (await fetch(`http://localhost:${PORT}/json/new?about:blank`, { method:"PUT" })).json(), ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
   let n = 0; const wait = new Map(), errs = [];
@@ -17,7 +16,12 @@ async function tab(url, mobil){
   const ev = async e => { const r = await cmd("Runtime.evaluate", { expression:e, returnByValue:true, awaitPromise:true }); if (r.result.exceptionDetails) throw Error(JSON.stringify(r.result.exceptionDetails).slice(0, 400)); return r.result.result.value; };
   const bis = async (e, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms){ try { if (await ev(e)) return true; } catch(x){} await sleep(50); } return false; };
   await cmd("Page.navigate", { url }); await bis(`document.readyState === "complete" && typeof V !== "undefined" && !!V`);
-  return { ev, bis, errs };
+  const bild = async name => {
+    if (!process.env.MAF_BILDER) return;
+    const r = await cmd("Page.captureScreenshot", { format:"png" });
+    require("fs").writeFileSync(path.join(S, name + ".png"), Buffer.from(r.result.data, "base64"));
+  };
+  return { ev, bis, errs, bild };
 }
 const HELFER = `window.T = {
   taste(t){ const b = [...document.querySelectorAll("button")].find(b => b.textContent.trim() === t); if (!b) throw Error("Taste fehlt: " + t + " in " + document.body.innerText.slice(0, 200)); b.click(); return 1; },
@@ -74,29 +78,88 @@ async function handyNacht(){
   } catch(e){ ok(false, "ABBRUCH " + e.message.slice(0, 400)); }
   G.ende();
 }
+const sichtbar = (p, text) => p.t.bis(`T.aussen().includes(${JSON.stringify(text)})`, 3500);
+async function tipp(p, ziel, danach){
+  if (!await p.t.bis(`[...document.querySelectorAll(".maf-aufruf button:enabled, .handy-fuss button:enabled")].some(e => e.textContent.trim() === ${JSON.stringify(ziel.name || ziel)} || e.querySelector("span:last-of-type")?.textContent === ${JSON.stringify(ziel.name || ziel)})`, 2500)) throw Error(p.rolle + ": Taste fehlt in " + await p.t.ev("T.aussen()"));
+  await p.t.ev(`T.${typeof ziel === "string" ? "taste" : "tippe"}(${JSON.stringify(ziel.name || ziel)})`);
+  if (!await sichtbar(p, danach)) throw Error(p.rolle + ": erwartet „" + danach + "“, gesehen " + await p.t.ev("T.aussen()"));
+}
+async function neu(p){
+  await p.t.ev("location.reload(); 1");
+  if (!await p.t.bis("V && V.mine && V.mine.myStep && document.readyState === 'complete' && !window.T")) throw Error("Neuladen: " + p.rolle);
+  await p.t.ev(HELFER);
+}
 async function augenZu(){
   const G = await partie(2, "Augen zu", "Ada Bob Cleo Dino Ella Finn Gina Hugo".split(" "), ["sab", "vig", "medium", "hunter"], "eyes"), { P, wer, ok, schritt } = G;
   const dran = async (step, p) => { await G.phase("night", step); return p.t.bis(`V.step === "${step}" && V.mine.myStep`); };
   try {
     await Promise.all(P.map(p => p.t.ev(`T.taste("Ich bin bereit")`))); ok(await G.phase("night"), "Nacht beginnt");
     const sab = wer("sab"), maf = wer("mafia"), opfer = wer("cit").name, det = wer("det");
-    await dran("mafia", sab); ok(/Augen zu/.test(await det.t.ev("T.halte()")), "wer nicht dran ist, liest „Augen zu“");
-    ok(await det.t.ev("T.aussen()").then(a => a.replace(det.name, "")) === await sab.t.ev("T.aussen()").then(a => a.replace(sab.name, "")), "Aufgerufene und Schlafende sehen außen dasselbe");
-    await schritt(sab, 0, opfer); let t = await schritt(maf, 0, opfer); ok(t.includes(sab.name + " wählt " + opfer), "Partnerwahl steht im gehaltenen Feld: " + t); await schritt(sab, 1, "Niemand");
-    ok(await G.tv.bis(`V.step !== "mafia"`, 6000), "Mafia fertig: der Erzähler geht weiter");
-    const nacht = { doc:() => schritt(wer("doc"), 0, wer("doc").name), det:() => schritt(det, 0, sab.name), medium:() => schritt(wer("medium"), 0, "Niemand"), vig:() => schritt(wer("vig"), 0, "Niemand") };
-    for (const k of (await G.tv.ev("V.steps")).filter(k => nacht[k])){ await dran(k, wer(k)); t = await nacht[k](); ok(/Bestätigt|Kein Geist/.test(t), k + ": " + t); }
+    await dran("mafia", sab);
+    ok(await sichtbar(det, "Augen zu") && await det.t.ev('!document.querySelector(".maf-name, .maf-reiter, [data-halten]")'), "Schlafende sehen nur den Hinweis");
+    await tipp(sab, wer("cit"), "Tippe zum Ändern");
+    ok(await sichtbar(maf, sab.name + " wählt " + opfer), "Partnerwahl steht offen da");
+    await tipp(maf, det, "Tippe zum Ändern");
+    ok(await sichtbar(sab, maf.name + " wählt " + det.name) && await sichtbar(sab, "dieselbe Person"), "Uneinig: Partnerwahl und Hinweis");
+    await tipp(maf, wer("cit"), "Euer Opfer");
+    ok(await sichtbar(sab, "Wen willst du sabotieren?"), "Erst nach Einigung kommt die zweite Frage");
+    ok(await sab.t.ev('[...document.querySelectorAll(".maf-aufruf .maf-name, .handy-fuss button")].every(b => b.disabled)'), "Zweite Frage ist kurz gesperrt (Doppeltipp)");
+    await tipp(sab, "Heute nicht", "Augen zu");
+    ok(await G.tv.bis('V.step !== "mafia"', 6000), "Mafia fertig: der Erzähler geht weiter");
+    const doc = wer("doc"), vig = wer("vig");
+    await dran("doc", doc); await tipp(doc, doc, "Du schützt " + doc.name + ".");
+    await dran("det", det);
+    ok(await sichtbar(det, "Wen willst du prüfen?") && await det.t.ev(`!document.querySelector(".maf-reiter, [data-halten], .handy-fuss button") &&
+      [...document.querySelectorAll(".maf-name span:last-of-type")].map(e => e.textContent).join() === V.mine.targets.map(mafName).join() &&
+      document.querySelector(".maf-liste").scrollHeight <= document.querySelector(".maf-liste").clientHeight + 1`), "Detektiv: nur erlaubte Ziele, ohne Scrollen oder Bestätigung");
+    await det.t.bild("detektiv-wahl");
+    const ergebnis = sab.name + " gehört zur Mafia.";
+    await tipp(det, sab, ergebnis); await det.t.bild("detektiv-ergebnis");
+    await neu(det);
+    ok(await sichtbar(det, ergebnis) && await det.t.ev('!document.querySelector(".maf-name")'), "Ergebnis bleibt nach dem Neuladen");
+    await dran("vig", vig); await tipp(vig, "Nicht schießen", "Du behältst die Kugel.");
+    let t;
     ok(await G.phase("morning") && await G.tv.ev("V.news.victim") === opfer, "Morgen: das Opfer stimmt");
     await G.tv.ev(`host("next")`); await G.phase("day"); await G.tv.ev(`host("next")`); await G.phase("vote");
     const ziel = wer("hunter"); await Promise.all(P.filter(p => p.rolle !== "cit" && p !== ziel).map(async p => { await p.t.bis(`V.phase === "vote"`); p.wahl = await schritt(p, null, ziel.name, "Stimme bestätigen"); }));
     await ziel.t.bis(`V.phase === "vote"`); await schritt(ziel, null, "Niemand", "Stimme bestätigen");
     ok(det.wahl.includes("Stimme · " + ziel.name), "Stimme: " + det.wahl); ok(await G.phase("verdict") && await G.tv.ev("V.verdict.out") === ziel.name, "alle haben gewählt: Urteil");
     await G.tv.ev(`host("next")`); ok(await G.phase("hunt", "aim"), "der Mujahid darf schießen"); await ziel.t.bis("!!V.mine.hunting"); t = await schritt(ziel, null, maf.name); ok(await G.phase("hunt", "shot") && await G.tv.ev("V.hunt.target") === maf.name, "letzter Schuss trifft: " + t.slice(0, 90));
-    ok(await G.phase("night"), "zweite Nacht"); await dran("mafia", sab); await schritt(sab, 0, wer("doc").name); await schritt(sab, 1, wer("vig").name);
-    const geist = P.find(p => p.rolle === "cit"), md = wer("medium"); await dran("medium", md); t = await schritt(md, 0, geist.name); ok(t.includes(geist.name), "Geist rufen: " + t);
-    ok(await geist.t.bis("!!V.mine.ghostCall"), "der Geist wird gerufen"); t = await schritt(geist, 0, sab.name); ok(/Danke, Geist/.test(t), "und verrät einen Verdacht: " + t);
+    ok(await G.phase("night"), "zweite Nacht"); await dran("mafia", sab);
+    await tipp(sab, doc, "Wen willst du sabotieren?"); await tipp(sab, vig, "Du sabotierst " + vig.name);
+    await dran("doc", doc);
+    ok(!await doc.t.ev('V.mine.targets.includes(V.you.id)'), "Arzt darf sich nicht erneut schützen");
+    await tipp(doc, det, "Du schützt " + det.name);
+    await dran("det", det); await tipp(det, doc, doc.name + " gehört nicht zur Mafia.");
+    const geist = wer("cit"), md = wer("medium"); await dran("medium", md); await tipp(md, geist, "Du rufst den Geist");
+    ok(await sichtbar(geist, "Wen verdächtigst du?"), "Geist bekommt die Frage offen");
+    await tipp(geist, sab, "Du verdächtigst " + sab.name);
+    await dran("vig", vig);
+    ok(await sichtbar(geist, "Augen zu") && !await geist.t.ev("V.mine.ghostCall"), "Geist schläft danach wieder");
+  } catch(e){ ok(false, "ABBRUCH " + e.message.slice(0, 400)); }
+  G.ende();
+}
+async function sonderrollen(){
+  const G = await partie(3, "Augen zu mit Sonderrollen", "Ida Jan Kai Lea Mia Noa Oli Pia".split(" "), ["cupid","witch","seer","bomber","blackmail"], "eyes"), { wer, ok } = G;
+  try {
+    const amor = wer("cupid"), hexe = wer("witch"), bm = wer("bomber"), er = wer("blackmail"), ziel = wer("cit");
+    await Promise.all(G.P.map(p => p.t.ev('T.taste("Ich bin bereit")')));
+    await G.phase("night", "cupid"); await tipp(amor, ziel, "In wen verliebt sich " + ziel.name);
+    await neu(amor);
+    ok(await sichtbar(amor, "In wen verliebt sich " + ziel.name) && await amor.t.ev('document.querySelectorAll(".maf-name").length === 7'), "Amor: erste Person nach Neuladen ausgeschlossen");
+    await tipp(amor, hexe, "sind verliebt.");
+    await G.phase("night", "mafia"); await tipp(bm, ziel, "Tippe zum Ändern"); await tipp(er, ziel, "Wen willst du erpressen?");
+    await tipp(er, wer("doc"), "Du erpresst "); await tipp(bm, "Heute nicht", "Augen zu");
+    await G.phase("night", "witch"); await tipp(hexe, "Nicht heilen", "Wen willst du vergiften?");
+    await neu(hexe);
+    ok(await sichtbar(hexe, "Wen willst du vergiften?"), "Hexe: nach Neuladen beim Gift");
+    await tipp(hexe, "Kein Gift", "Du behältst das Gift.");
+    await G.phase("night", "doc"); await tipp(wer("doc"), wer("doc"), "Du schützt ");
+    await G.phase("night", "det"); await tipp(wer("det"), er, "gehört zur Mafia.");
+    await G.phase("night", "seer"); await tipp(wer("seer"), hexe, hexe.name + " ist Hexe.");
+    ok(await G.phase("morning"), "Alle Zusatzfragen und Seher erledigt");
   } catch(e){ ok(false, "ABBRUCH " + e.message.slice(0, 400)); }
   G.ende();
 }
 (async () => { for (let i = 0; i < 40; i++){ try { await fetch(`http://localhost:${PORT}/json/list`); await fetch(`http://localhost:${SP}/ping`); break; } catch(e){ await sleep(250); } }
-  await Promise.all([handyNacht(), augenZu()]); done(); })().catch(e => { check(false, "ABBRUCH " + e.message); done(); });
+  await Promise.all([handyNacht(), augenZu()]); await sonderrollen(); done(); })().catch(e => { check(false, "ABBRUCH " + e.message); done(); });

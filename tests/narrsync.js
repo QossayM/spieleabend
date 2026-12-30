@@ -26,7 +26,7 @@ async function until(fn, ms = 8000){ const t = Date.now(); while (Date.now() - t
   const left = V().endAt - t0; ok(left > 4000 && left < 6200, "„Augen zu“ dauert insgesamt mindestens 7 s (Rest " + (left / 1000).toFixed(1) + " s)");
   ok(await until(() => V().step === "mafia", 8000), "danach wird die Mafia aufgerufen");
   await sleep(500); const t1 = Date.now(); await host("narrDone", { key:V().narrKey }); await until(() => V().endAt);
-  const l2 = V().endAt - t1; ok(l2 > 26500 && l2 < 28100, "Mafia-Schritt dauert in der 1. Nacht wie bisher 28 s (" + (l2 / 1000).toFixed(1) + " s)");
+  const l2 = V().endAt - t1; ok(l2 >= 31000 && l2 < 31500, "Mafia hat nach der Ansage 25 s plus 6 s in der ersten Nacht (" + (l2 / 1000).toFixed(1) + " s)");
   await host("next"); await until(() => V().step === "doc");
   ok(V().step === "doc" && V().narrating, "Host-Knopf „Weiter“ geht auch während einer Ansage");
   console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`); process.exit(fail ? 1 : 0);

@@ -668,6 +668,17 @@ body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}
 .handy button.maf-name.niemand{justify-content:center;min-height:44px;margin:0 var(--abstand)}
 .niemand .handy-symbol{width:24px;height:24px}
 .handy .maf-hinweis{margin:0 var(--abstand);text-align:center;color:var(--muted);font:650 15px/1.25 var(--body)}
+/* „Augen zu“: eine offene Frage, nur gültige Namen, kein Halten. */
+.maf-seite .maf-aufruf > .aufgabe{text-align:center;color:var(--maf);font:800 clamp(22px,6.8cqw,29px)/1.2 var(--display);letter-spacing:-.035em}
+.maf-aufruf > .maf-meldung{padding:10px var(--abstand) 14px}
+.maf-aufruf > .maf-meldung strong{font:800 clamp(24px,7cqw,29px)/1.16 var(--body);letter-spacing:-.02em}
+.maf-aufruf > .maf-meldung span{font-size:17px;color:var(--muted)}
+.maf-aufruf > .maf-meldung p{font:750 17px/1.26 var(--body);color:var(--maf)}
+.maf-seite .maf-aufruf > .maf-liste{min-height:80px;gap:14px 12px}
+.handy .maf-aufruf button.maf-name{min-height:clamp(58px,8cqh,72px);padding-block:7px}
+.handy .maf-aufruf button.maf-name:disabled, .maf-seite .handy-fuss button:disabled{opacity:.45}
+.maf-aufruf .maf-name span{white-space:normal;overflow-wrap:anywhere;text-align:left}
+.maf-aufruf + .handy-fuss:empty{padding-top:0;background:transparent}
 .maf-seite .kartenplatz{flex:1 0 auto;padding-block:6px 14px}
 .maf-seite .geheimkarte{width:min(66cqw,clamp(170px,45cqh - 122px,255px))}
 .maf-seite .kartenhilfe{padding-bottom:0}
