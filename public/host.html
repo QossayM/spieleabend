@@ -6,8 +6,9 @@
 <title>Spieleabend Host</title>
 <link rel="icon" type="image/png" href="/img/favicon.png?v=3">
 <link rel="apple-touch-icon" href="/img/icon.png?v=3">
-<link rel="preload" as="image" href="/img/fanus-raten.png" fetchpriority="low">
-<link rel="preload" as="image" href="/img/fanus-spannung.png" fetchpriority="low">
+<link rel="preload" as="image" href="/img/logo.png">
+<link rel="preload" as="image" href="/img/lobby.svg">
+<link rel="preload" as="image" href="/img/fanus-lobby.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Figtree:wght@500;600;700;800&display=swap">
@@ -1367,7 +1368,7 @@ const arc=`<svg class="arc" viewBox="0 0 150 66" fill="none" stroke="#ffdf84" st
   control("Vollbild","full",()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{}));
   const einladung = el("div", "einladung fanus");
   const figur = el("img", "fanus-lobby");
-  figur.src = "/img/fanus-lobby.png";
+  figur.src = "/img/fanus-lobby.webp";
   figur.alt = "";
   const q = el("div", "q"); q.appendChild(qrImg(joinUrl(), 8));
   // Feste Laufweite auf dem Sockel, auch bei vier breiten Buchstaben.
@@ -3329,6 +3330,7 @@ function endAvatare(x, klasse){
 }
 
 setInterval(() => fetch("/ping").catch(() => {}), 4 * 60 * 1000);   // Gratis-Hoster schlafen nach 15 Min. ohne Anfragen ein
+vorladen(["/img/handy.svg#sch", "/img/mafia.svg#stadt", "/img/sternenbuehne.svg", "/img/punktestern.svg", "/img/fanus.webp", "/img/fanus-raten.webp", "/img/fanus-ergebnis.webp", "/img/fanus-spannung.webp", "/img/fanus-reaktionen.webp"]);
 boot().catch(e => { $("stage").innerHTML = ""; $("stage").appendChild(el("p", "err", "Server nicht erreichbar: " + e.message)); });
 </script>
 </body>

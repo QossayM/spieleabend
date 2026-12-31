@@ -2005,6 +2005,23 @@ function body(req){
 function json(res, code, obj){ res.writeHead(code, { "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store" }); res.end(JSON.stringify(obj)); }
 const FILES = { "/":"player.html", "/host":"host.html", "/style.css":"style.css", "/sterne.css":"sterne.css", "/common.js":"common.js", "/einstieg.js":"einstieg.js", "/qrcode.js":"qrcode.js", "/avatars.js":"avatars.js", "/klang.js":"klang.js", "/musik.js":"musik.js", "/dran.js":"dran.js" };
 const TYPES = { ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"text/javascript; charset=utf-8" };
+// Bilder, CSS und Skripte tragen beim Ausliefern eine Kennung aus ihrem Inhalt (?v=…). So darf der Browser sie dauerhaft
+// behalten und lädt sie nach einer Änderung trotzdem sofort neu. Neu gebaut wird nur, wenn sich eine Datei geändert hat.
+const IMMER = "public, max-age=31536000, immutable", IMG = path.join(ROOT, "public", "img");
+const kennung = d => crypto.createHash("sha1").update(d).digest("hex").slice(0, 10);
+let paket = { stempel:"" };
+function dateien(){
+  const bilder = fs.readdirSync(IMG).filter(n => /^[\w-]+\.(svg|png|webp)$/.test(n)), namen = [...new Set(Object.values(FILES))];
+  const stempel = [...bilder.map(n => path.join(IMG, n)), ...namen.map(n => path.join(ROOT, "public", n))].map(f => f + fs.statSync(f).mtimeMs).join();
+  if (stempel === paket.stempel) return paket;
+  const v = {}, inhalt = {};
+  for (const n of bilder) v["/img/" + n] = kennung(fs.readFileSync(path.join(IMG, n)));
+  const mitV = (ganz, u) => v[u] ? u + "?v=" + v[u] : ganz;
+  for (const n of namen) inhalt[n] = fs.readFileSync(path.join(ROOT, "public", n), "utf8").replace(/(\/img\/[\w-]+\.(?:svg|png|webp))(?:\?v=\w+)?/g, mitV);
+  for (const n of namen) if (!n.endsWith(".html")) v["/" + n] = kennung(inhalt[n]);
+  for (const n of namen) if (n.endsWith(".html")) inhalt[n] = inhalt[n].replace(/((?:src|href)=")(\/[\w-]+\.(?:css|js))(?=")/g, (g, a, u) => a + mitV(u, u));
+  return paket = { stempel, v, inhalt };
+}
 const Figuren = require("./public/avatars.js");
 const AVATAR_COUNT = Figuren.count;
 function freeAvatar(r){ const used = new Set(r.players.map(p => p.av)), free = [...Array(AVATAR_COUNT).keys()].filter(i => !used.has(i));
@@ -2014,18 +2031,19 @@ const cleanName = s => String(s || "").replace(/\s+/g, " ").trim().slice(0, 20);
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   if (req.method === "GET" && FILES[url.pathname]){
-    const f = path.join(ROOT, "public", FILES[url.pathname]);
-    res.writeHead(200, { "Content-Type":TYPES[path.extname(f)], "Cache-Control":"no-store" });
-    return fs.createReadStream(f).pipe(res);
+    const p = dateien(), n = FILES[url.pathname], v = url.searchParams.get("v");
+    res.writeHead(200, { "Content-Type":TYPES[path.extname(n)], "Cache-Control":v && v === p.v[url.pathname] ? IMMER : "no-store" });
+    return res.end(p.inhalt[n]);
   }
   // Erzähler ohne Mac: Pocket TTS im Browser (/pocket/) und fertige Aufnahmen der Stimme „h“ (/pack/); Logo und Icon (/img/); Erzähler-Geräusche (/sfx/)
   const sd = req.method === "GET" && /^\/(pocket|pack|img|sfx)\/([\w.-]+)$/.exec(url.pathname);
   if (sd){
     const f = path.join(ROOT, "public", sd[1], sd[2]), ext = path.extname(f);
-    const type = { ".js":"text/javascript; charset=utf-8", ".json":"application/json; charset=utf-8", ".f32":"application/octet-stream", ".mp3":"audio/mpeg", ".png":"image/png", ".svg":"image/svg+xml" }[ext];
+    const type = { ".js":"text/javascript; charset=utf-8", ".json":"application/json; charset=utf-8", ".f32":"application/octet-stream", ".mp3":"audio/mpeg", ".png":"image/png", ".webp":"image/webp", ".svg":"image/svg+xml" }[ext];
+    const v = sd[1] === "img" && url.searchParams.get("v"), fest = v && v === dateien().v[url.pathname];
     return fs.stat(f, (err, s) => {
       if (err || !s.isFile() || !type){ res.writeHead(404); return res.end(); }
-      res.writeHead(200, { "Content-Type":type, "Content-Length":s.size, "Cache-Control":ext === ".mp3" || ext === ".f32" || ext === ".png" ? "public, max-age=86400" : "no-cache" });
+      res.writeHead(200, { "Content-Type":type, "Content-Length":s.size, "Cache-Control":fest ? IMMER : v ? "no-cache" : ext === ".mp3" || ext === ".f32" || ext === ".png" || ext === ".webp" ? "public, max-age=86400" : "no-cache" });
       fs.createReadStream(f).pipe(res);
     });
   }

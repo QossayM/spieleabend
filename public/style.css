@@ -97,7 +97,7 @@ button:disabled{opacity:.4;cursor:default}
 .mit-fanus{display:flex;align-items:center;justify-content:center;gap:12px;max-width:100%;overflow-wrap:anywhere}
 .mit-fanus::before,.fanus-start{
   content:"";display:block;flex:none;width:var(--fanus,64px);aspect-ratio:1;
-  background:url("/img/fanus.png?v=2") no-repeat 0 0 / 200% 200%;
+  background:url("/img/fanus.webp") no-repeat 0 0 / 200% 200%;
 }
 .fanus-sieg::before{background-position:right bottom}
 .fanus-start{background-position:right top;clip-path:inset(0 0 8%)}
@@ -106,7 +106,7 @@ button:disabled{opacity:.4;cursor:default}
 .fanus-figur{display:block;flex:none;pointer-events:none}
 .fanus-figur::before,.mit-fanus[data-pose]::before{
   content:"";display:block;flex:none;width:var(--fanus,64px);aspect-ratio:1;
-  background:url("/img/fanus-reaktionen.png?v=2") var(--pose,0 0) / 300% 300% no-repeat;
+  background:url("/img/fanus-reaktionen.webp") var(--pose,0 0) / 300% 300% no-repeat;
 }
 :is(.fanus-figur,.mit-fanus)[data-pose="psst"]{--pose:50% 0}
 :is(.fanus-figur,.mit-fanus)[data-pose="lupe"]{--pose:100% 0}
@@ -121,16 +121,16 @@ button:disabled{opacity:.4;cursor:default}
 :is(.fanus-figur,.mit-fanus)[data-pose="frage"]{--pose:left bottom}
 :is(.fanus-figur,.mit-fanus)[data-pose="sieg"]{--pose:right bottom}
 .fanus-figur:is([data-pose="winken"],[data-pose="start"],[data-pose="frage"],[data-pose="sieg"])::before{
-  background-image:url("/img/fanus.png?v=2");background-size:200% 200%;
+  background-image:url("/img/fanus.webp");background-size:200% 200%;
 }
 .fanus-figur[data-pose="start"]::before{clip-path:inset(0 0 8%)}
 
 /* Große Darstellung auf dem Host mit 724 Pixeln je Pose. */
 .stage .fanus-figur:not([data-pose="frage"],[data-pose="winken"],[data-pose="start"],[data-pose="sieg"])::before{
-  background-image:var(--bogen,url("/img/fanus-raten.png"));background-size:300% 100%;
+  background-image:var(--bogen,url("/img/fanus-raten.webp"));background-size:300% 100%;
 }
-.stage .fanus-figur:is([data-pose="staunen"],[data-pose="lob"],[data-pose="traurig"]){--bogen:url("/img/fanus-ergebnis.png")}
-.stage .fanus-figur:is([data-pose="schlaf"],[data-pose="nervoes"],[data-pose="lachen"]){--bogen:url("/img/fanus-spannung.png")}
+.stage .fanus-figur:is([data-pose="staunen"],[data-pose="lob"],[data-pose="traurig"]){--bogen:url("/img/fanus-ergebnis.webp")}
+.stage .fanus-figur:is([data-pose="schlaf"],[data-pose="nervoes"],[data-pose="lachen"]){--bogen:url("/img/fanus-spannung.webp")}
 
 /* Handy-Grundgerüst. Die normale Karte der anderen Spiele bleibt unverändert. */
 body.handy-aktiv,body.handy-aktiv.reakt-an{padding:0;overflow:hidden}

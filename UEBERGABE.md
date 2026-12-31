@@ -5,9 +5,10 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 ## In Arbeit
 
 ## Stand und offene Punkte
-- **Remote/live (28.12. geprüft, Handy- und TV-Seite identisch):** Code = 20ecd6d (Visuell 21) auf `origin/main`, `fork/main` und Render (Handyseite identisch).
+- **Remote/live (30.12. geprüft: Handy-, TV-Seite, style.css):** Code = 9776c65 auf `origin/main`, `fork/main` und Render.
 - **Offen, Test durch den Nutzer:** Probepartie mit echten Handys und Box (Mafia: Auswahl, Mujahid, „Augen auf“/Vögel, Spielende, Hexensatz); Visuell 5–20 an echten Geräten.
 - **Offen, Bau:** Sound 13 (Nachtmodus) und 14 (schneller laden). Ungeklärt: Höchstzeit Wortbombe; Handys decken nach 45 s auf, auch wenn der Erzähler noch spricht.
+- **Wackeltest `wortbombe`:** „alle anderen Teams +1“ rot, wenn die Bombe (Zufallszeit) knallt, bevor der Test den Punktestand liest; Spiel richtig, nur der Test.
 - **Entwürfe:** `Designideen/` ist lokal und gehört nicht ins Repo.
 - **TV-Spiel-Linie (Visuell-Paket 2, 22.12.):** Nutzer wählt Entwurf **A „Sternenbühne“** aus `Designideen/TV-Spiel/Vergleich.html` (dunkle Nachtbühne, Sterne, Gold, wie Live-Lobby); B „Spielkarten“ verworfen.
 - **Mac-Stimme:** Qwen3 + Vorlage `bruder` (`q3`), Paket `public/pack/` 481 Stücke. Mac-App nach Slang-Änderung: `stimme/App-einrichten.command`. Details: `stimme/HINWEISE.md`.
@@ -17,7 +18,8 @@ Kurz halten: höchstens etwa 50 Zeilen. Im Verlauf eine Zeile pro Aufgabe (unter
 - **Sounddesign:** Staffeln 1–3 live, vom Nutzer an Box/Handys angehört (22.12.): passt. Vierte Staffel 13 Nachtmodus, 14 schneller laden, 15 Stille vor Auflösungen eingebaut (lokal, 23.12.); 13, 14 offen.
 
 ## Verlauf (neueste oben, Langfassung im Archiv)
-- 30.12. Claude+Codex – Mafia-Handy „Augen zu“ (ein Tipp, offen, 20 s/25 s), Opus-Prüfung, 5 Fehler behoben. server.js, player.html, style.css, tests. Volle Reihe + measure mafia grün. Lokal. Offen: echte Handys.
+- 31.12. Claude – Bilder/Icons laden sofort: Kennung `?v=` + dauerhaft speichern (`dateien()`), `vorladen`, Fanus als WebP (9,3 → 2,0 MB). server.js, common.js, host/player.html, style.css, tests/bilder.js. Alle Gruppen + measure grün außer `wortbombe` (wackelt). Lokal.
+- 30.12. Claude+Codex – Mafia-Handy „Augen zu“ (ein Tipp, offen, 20 s/25 s), Opus-Prüfung, 5 Fehler behoben. server.js, player.html, style.css, tests. Volle Reihe + measure mafia grün. Als 9776c65 (Lobby-Bilder 9d21112) gepusht und live. Offen: echte Handys.
 - 30.12. Claude – Lobby am TV: bunte Spielbilder von vor Visuell 21 in der Leiste unten zurück (`GAME_MEDALS`, `lobbyMedal`, host.html); Spielseiten behalten die Zeichen. Test: measure spiele. Lokal.
 - 28.12. Claude+Codex – Einbau Visuell 21 A „Sternenpodest“ (Lobby, Spielwahl, Einstieg, Podest, Handy-Platz): host/player.html, common.js, style/sterne.css, tests/klang.js, measure.js. measure grün, volle Reihe 21/23 (mafia, passt unter Last rot, einzeln grün). Als 20ecd6d gepusht (origin+fork), live geprüft. Offen: echte Geräte.
 - 28.12. Claude+Codex – Visuell 21 Entwurf (Codex): `Designideen/Visuell/Paket-21/` nur A „Sternenpodest“ (Podest mit Krone, Handy eigener Platz), 24 PNG. Keine Tests. Offen: Freigabe durch Nutzer, dann Einbau.

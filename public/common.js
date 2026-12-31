@@ -331,6 +331,26 @@ function fanusFigur(pose, uhr){
   return figur;
 }
 
+// Bilder schon in der Lobby holen, nacheinander und erst nach dem Seitenaufbau. Die Verweise bleiben, damit der Browser sie behält.
+// SVG-Vorlagen hängen zusätzlich unsichtbar in der Seite, sonst fehlt ein neu gezeichnetes Symbol kurz.
+const vorrat = [];
+function vorladen(bilder){
+  const los = async () => {
+    const ns = "http://www.w3.org/2000/svg", halter = document.createElementNS(ns, "svg");
+    halter.setAttribute("aria-hidden", "true");
+    halter.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none";
+    for (const u of bilder.filter(u => u.includes("#"))){
+      const use = document.createElementNS(ns, "use"); use.setAttribute("href", u); halter.append(use);
+    }
+    document.body.append(halter);
+    for (const u of bilder.filter(u => !u.includes("#"))){
+      const i = new Image(); i.src = u; vorrat.push(i);
+      await i.decode().catch(() => {});
+    }
+  };
+  if (document.readyState === "complete") los(); else addEventListener("load", los, { once:true });
+}
+
 // Handy: Die Mitte darf scrollen, Kopf und Hauptaktion bleiben sichtbar.
 function handySymbol(id){
   const ns = "http://www.w3.org/2000/svg";

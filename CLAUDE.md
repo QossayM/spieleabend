@@ -42,6 +42,7 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
 - `public/musik.js`: Hintergrundmusik am TV (`musikWahl` = welches Stück in welcher Phase: Lobby, Nachdenken, mitwachsende Spuren bei laufender Uhr (`musikSpuren`), Mafia-Nacht, Mafia-Abstimmung; `musikRede` = leiser, solange der Erzähler spricht; `musikVol`, Überblendung `musikSync`; Lobby und Nachdenken haben je drei Fassungen, reihum über `musikFassung`). Stücke baut `klang/musik.py` (120 BPM, C-Dur). Offene Sound-Pakete: `klang/PLAN.md`.
 - `visuell/PLAN.md`: Plan für die visuelle Linie (Pakete, Ablauf). Gestaltung führt immer ein Codex-Agent.
 - `public/dran.js`: leises „Du bist dran“ am Handy (`dranKey` = wann, nie bei Spion/Mafia), Glocke in der Kopfzeile schaltet es ab.
+- Bilder/CSS/JS: `dateien()` in server.js hängt beim Ausliefern `?v=<Kennung>` an (nie von Hand), Browser speichert dauerhaft. Neue Bilder in die `vorladen([...])`-Liste in host/player.html. Fanus wird als `.webp` ausgeliefert, die `.png` sind die Originale.
 - `public/common.js` (`$`, `el`, `post`), `public/avatars.js` (`avatarEl`, `avs`, `withAv`), `public/style.css` (gemeinsam).
 - `ai.js`: Gemini/Groq-Helfer, ohne Schlüssel aus; `AI_MOCK=1` für Tests. `match.js`: Tippfehler-tolerante Antwortprüfung.
 - `stimme/` (Mac-TTS, Qwen3, Stimme „bruder“), `public/pocket/` (Browser-TTS), `public/pack/` (Stimmpaket):
@@ -51,7 +52,7 @@ Antworten, Kommentare, UI-Texte und Commit-Messages: Deutsch.
 
 ## Tests
 `tests/run.sh` startet die nötigen Server selbst und gibt pro Test eine Zeile aus (Details nur bei Fehlern).
-`tests/run.sh roles e2e` für einzelne. Tests: klang musik dran fanus roles rollen mafia eyes narrsync mafton mafwahl mafzufall mafbild passt tag full avtest stirn wortbombe randfaelle waketest endtest e2e.
+`tests/run.sh roles e2e` für einzelne. Tests: klang musik dran bilder fanus roles rollen mafia eyes narrsync mafton mafwahl mafzufall mafbild passt tag full avtest stirn wortbombe randfaelle waketest endtest e2e.
 `randfaelle` (~3 Min.) spielt seltene Abläufe aller Spiele außer Mafia: Neuladen, Handy weg, Rauswurf, Doppelklick, 1–2 Personen, Geheimnisse; einzeln z. B. `node tests/randfaelle.js wortbombe stirnraten`.
 `mafton` spielt sechs Mafia-Partien gleichzeitig am echten TV-Bildschirm und prüft, dass Töne, Musik, Bild und Handys dem Erzähler nie vorauslaufen (`MAFTON_NR=0 MAFTON_LOG=1` = eine Partie mit Ablauf).
 `mafwahl` bedient Mafia mit echten Handy-Tabs („Augen zu“ mit einem Tipp, Handy-Nacht mit Halten und Bestätigen) mit den Sonderrollen.
