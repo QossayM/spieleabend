@@ -24,6 +24,7 @@ async function until(fn, ms = 8000){ const t = Date.now(); while (Date.now() - t
   ok(P.filter(p => me(p).isHolder).length === 1 && me(holder()).isHolder, "genau ein Handy hat die Bombe");
   await act(others()[0], "wbPass");
   ok(V().phase === "ready", "andere können nicht zünden");
+  const before = V().teamScores.slice();   // vor dem Zünden: die Bombe kann danach jederzeit knallen
   await act(holder(), "wbPass");
   await until(() => V().phase === "run");
   ok(V().phase === "run" && V().runAt && !("boomAt" in V()), "gezündet, Laufzeit bleibt geheim");
@@ -51,23 +52,8 @@ async function until(fn, ms = 8000){ const t = Date.now(); while (Date.now() - t
   ok(V().log[V().log.length - 1].obj, "Übergabe ist als Einspruch markiert");
   const nAfter = V().passN; await act(rival, "wbObject");
   ok(V().passN === nAfter && holder() === giver, "zweiter Einspruch zählt nicht");
-  await sleep(1050);
-  const np2 = V().passN; await act(holder(), "wbPass"); await until(() => V().passN === np2 + 1);
-  const late = P.find(p => team(p) !== team(giver)); const h2 = holder();
-  await sleep(4200);
-  await act(late, "wbObject");
-  ok(holder() === h2, "Einspruch nach 4 Sekunden zählt nicht");
-
-  console.log("Halter verlässt den Raum");
-  if (V().phase === "run"){
-    const gone = holder(), gtm = team(gone);
-    await host("kick", { id:id(gone) }); P.splice(P.indexOf(gone), 1);
-    await until(() => V().holder && V().holder.id !== id(gone));
-    ok(V().phase !== "run" || (holder() && team(holder()) === gtm), "Bombe geht an die nächste Person im selben Team");
-  }
 
   console.log("Knall");
-  const before = V().teamScores.slice();
   ok(await until(() => V().phase === "boom", 40000), "Bombe knallt");
   const bt = V().boom.team;
   ok(V().teamScores.every((s, i) => s === before[i] + (i === bt ? 0 : 1)), "alle anderen Teams +1, Team mit Bombe nichts");
@@ -75,8 +61,22 @@ async function until(fn, ms = 8000){ const t = Date.now(); while (Date.now() - t
   await host("next"); await until(() => V().phase === "ready");
   ok(V().round === 2 && V().turn === bt && team(holder()) === bt, "Runde 2: das explodierte Team fängt an");
 
-  console.log("Ende");
+  console.log("Später Einspruch");   // in Runde 2: frische Zündschnur (mindestens 15 s), hier knallt noch nichts
   await act(holder(), "wbPass"); await until(() => V().phase === "run");
+  await sleep(1050);
+  const np2 = V().passN, t2 = team(holder()); await act(holder(), "wbPass"); await until(() => V().passN === np2 + 1);
+  const late = P.find(p => team(p) !== t2); const h2 = holder();
+  await sleep(4200);
+  await act(late, "wbObject");
+  ok(V().phase === "run" && holder() === h2, "Einspruch nach 4 Sekunden zählt nicht");
+
+  console.log("Halter verlässt den Raum");
+  const gone = holder(), gtm = team(gone);
+  await host("kick", { id:id(gone) }); P.splice(P.indexOf(gone), 1);
+  await until(() => V().holder && V().holder.id !== id(gone));
+  ok(V().phase === "run" && holder() && team(holder()) === gtm, "Bombe geht an die nächste Person im selben Team");
+
+  console.log("Ende");
   await host("score", { team:(bt + 1) % 2, delta:5 });
   ok(await until(() => V().phase === "boom", 40000), "Bombe knallt wieder");
   await host("next"); await until(() => V().phase === "end");
